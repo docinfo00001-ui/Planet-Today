@@ -69,9 +69,11 @@ Automation must not publish unverified or unchecked material. A human approval g
 
 ## Project status
 
-**Development Days 1–4: complete and recorded.** The Day 1–4 master archive consolidates deliverables, test evidence, and completion boundaries. External integrations, Drive sync, production deployment, and live publishing remain unverified/not enabled.
+**Development Days 1–5: complete and recorded.** Day 5 adds deterministic multi-source research clustering for editor review; it does not verify truth or fetch live news. External integrations, Drive sync, production deployment, and live publishing remain unverified/not enabled.
 
-- [Day 1–4 Master Archive](docs/DAY_01_TO_04_MASTER_ARCHIVE.md)
+- [Development Master Archive — Days 1–5](docs/DAY_01_TO_04_MASTER_ARCHIVE.md)
+- [Day 5 Plan](docs/DAY_05_PLAN.md)
+- [Day 5 Progress](docs/DAY_05_PROGRESS.md)
 - [Day 1 Final Summary](docs/DAY_01_FINAL_SUMMARY.md)
 - [Day 2 Progress](docs/DAY_02_PROGRESS.md)
 - [Day 3 Progress](docs/DAY_03_PROGRESS.md)
