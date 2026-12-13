@@ -61,6 +61,16 @@ CREATE TABLE IF NOT EXISTS claim_evidence (
  FOREIGN KEY (claim_id) REFERENCES claims(claim_id),
  FOREIGN KEY (source_id) REFERENCES sources(source_id)
 );
+CREATE TABLE IF NOT EXISTS publisher_identities (
+ publisher_id TEXT PRIMARY KEY, canonical_name TEXT NOT NULL,
+ primary_domain TEXT NOT NULL UNIQUE, ownership_group TEXT,
+ identity_status TEXT NOT NULL DEFAULT 'UNVERIFIED'
+   CHECK (identity_status IN ('UNVERIFIED','VERIFIED','DISPUTED','REJECTED')),
+ evidence_json TEXT NOT NULL DEFAULT '[]',
+ reviewed_by TEXT, reviewed_at TEXT, review_notes TEXT,
+ created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_publisher_ownership ON publisher_identities(identity_status,ownership_group);
 CREATE TABLE IF NOT EXISTS research_briefs (
  brief_id TEXT PRIMARY KEY, candidate_title TEXT NOT NULL,
  payload_json TEXT NOT NULL,
