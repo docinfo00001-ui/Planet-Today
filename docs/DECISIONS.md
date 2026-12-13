@@ -1,0 +1,13 @@
+# Decision Log
+
+Record decisions that materially affect scope, architecture, cost, security, or delivery.
+
+| Date | Decision | Reason / impact | Status |
+|---|---|---|---|
+| 2026-12-13 | Use the brand name Planet Today | Chosen working brand for the global English-language news channel | Active |
+| 2026-12-13 | Use the tagline “The World. Today. Tomorrow.” | Brand direction | Active |
+| 2026-12-13 | Keep GitHub repository private | Protect project work during development | Active |
+| 2026-12-13 | Use Colab for development, not 24/7 production | Colab sessions are not a persistent production host | Active |
+| 2026-12-13 | Use Drive for working files/backups and GitHub for version control | Separate file storage from source/version history | Active |
+
+New decisions must include an owner or approval source where relevant. Superseded decisions should remain in this log and be marked superseded rather than silently removed.
