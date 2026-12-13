@@ -5,9 +5,10 @@ It does not fetch articles, determine truth, or assign publisher credibility.
 """
 from __future__ import annotations
 
-from collections import defaultdict
 from hashlib import sha256
 import re
+import sqlite3
+import unicodedata
 from typing import Iterable, Mapping
 
 _STOP_WORDS = {
@@ -18,7 +19,8 @@ _STOP_WORDS = {
 
 
 def _tokens(title: str) -> set[str]:
-    words = re.findall(r"[a-z0-9]+", (title or "").casefold())
+    normalized = unicodedata.normalize("NFKC", title or "").casefold()
+    words = re.findall(r"[^\\W_]+", normalized, flags=re.UNICODE)
     return {word for word in words if word not in _STOP_WORDS and len(word) > 1}
 
 
@@ -110,3 +112,35 @@ def build_research_briefs(
             ),
         })
     return briefs
+
+
+def build_research_briefs_from_database(
+    connection: sqlite3.Connection, threshold: float = 0.45
+) -> list[dict[str, object]]:
+    """Build research briefs directly from persisted stories and source records.
+
+    Only records already present in the local database are used. This function
+    performs no network requests and does not change editorial or claim status.
+    """
+    rows = connection.execute(
+        """
+        SELECT s.story_id, s.title, s.summary,
+               src.source_id, src.publisher, src.url, src.published_at
+        FROM stories AS s
+        JOIN sources AS src ON src.story_id = s.story_id
+        ORDER BY s.story_id, src.source_id
+        """
+    ).fetchall()
+    records = [
+        {
+            "story_id": row["story_id"],
+            "title": row["title"],
+            "summary": row["summary"],
+            "source_id": row["source_id"],
+            "publisher": row["publisher"] or "",
+            "url": row["url"],
+            "published_at": row["published_at"],
+        }
+        for row in rows
+    ]
+    return build_research_briefs(records, threshold=threshold)
