@@ -1,20 +1,28 @@
-# Day 3 — News Collection Progress and Verification
+# Day 3 — News Collection, Source Registry, and Evidence Review
 
 ## Implemented and committed
-- RSS 2.0 parser that accepts supplied XML content; no arbitrary URL fetching or web crawling.
-- Normalization of article title, description, publisher, URL, and publication date.
-- HTTP/HTTPS-only article URL validation; malformed or unsupported item links are skipped.
-- Stable story/source identifiers and idempotent persistence into the existing stories and sources tables.
-- Explicit boundary: discovery metadata is not factual verification. No trust scores or automatic claim approval are assigned.
+- RSS 2.0 parser for caller-supplied XML; no arbitrary network fetching or crawling.
+- Article title, summary, publisher, URL, and publication timestamp normalization.
+- HTTP(S)-only URL validation; malformed/unsafe item links are skipped.
+- Deterministic story/source identifiers and idempotent database ingestion.
+- Manual feed registry with UNREVIEWED, REVIEWED, and RESTRICTED states.
+- New feeds default to UNREVIEWED; restricted feeds are deactivated.
+- Ingestion now requires a registered, active, human-reviewed feed.
+- Every ingested source row retains its feed_id provenance.
+- Claim-evidence records link an excerpt to a specific claim and collected source.
+- Human evidence assessments: SUPPORTS, CONTRADICTS, CONTEXT.
+- Claim decisions require at least one reviewed evidence item.
+- Feed reviews, evidence reviews, and claim decisions are audit-logged.
+- No automatic credibility score or automatic truth determination is implemented.
 
-## Automated verification
-- GitHub Actions workflow: Python tests
-- Run: #21
-- Run ID: 49159929085
-- Commit: 2f4f257aaf75e4889f0105e5abf9ed66fe3599ad
+## Automated verification — GitHub Actions
+- Workflow: Python tests
+- Run: #28
+- Run ID: 49160285870
+- Commit: 45496b4f5d7e22ce95155519653e4f11c6787a96
 - Job: test — completed / success
-- GitHub-hosted log: `22 passed in 0.20s`
-- Run URL: https://github.com/docinfo00001-ui/Planet-Today/actions/runs/49159929085
+- GitHub-hosted test log: `31 passed in 0.19s`
+- Run URL: https://github.com/docinfo00001-ui/Planet-Today/actions/runs/49160285870
 
-## Day 3 status
-The first Day 3 work package (RSS parsing, normalization, URL validation, idempotent ingestion, and tests) is implemented and CI-verified. Day 3 as a whole remains IN PROGRESS; remaining work includes broader source registry operations, source/evidence review workflow, and further validation tests. No live feed polling, publisher API integration, claim fact-checking, or public publishing is enabled.
+## Completion boundary
+Day 3 scope is implemented and CI-verified. The feed registry and evidence review workflow are code foundations; actual feed onboarding, human publisher review, and editorial evidence decisions still require an authorized editor to perform them on real stories. Live feed polling, external publisher integrations, automated claim research, production deployment, and public publishing are not enabled.
