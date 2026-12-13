@@ -1,0 +1,87 @@
+import pytest
+
+from planet_today.database import connect_database, initialize_database
+from planet_today.fact_checking import create_claim, evaluate_claim
+from planet_today.source_registry import add_claim_evidence, review_claim_evidence
+
+
+def setup_case():
+    c = connect_database()
+    initialize_database(c)
+    c.execute("INSERT INTO stories (story_id, title) VALUES ('story', 'Test story')")
+    for i in range(1, 4):
+        c.execute(
+            "INSERT INTO sources (source_id, story_id, url, publisher) VALUES (?, 'story', ?, ?)",
+            (f"source-{i}", f"https://publisher{i}.example/article", f"Publisher {i}"),
+        )
+    c.commit()
+    create_claim(c, "claim-1", "story", "A specific testable statement.")
+    return c
+
+
+def attach_and_review(c, source_id, assessment):
+    evidence_id = add_claim_evidence(c, "claim-1", source_id, f"Excerpt from {source_id}")
+    review_claim_evidence(c, evidence_id, assessment, "editor-1")
+
+
+def test_no_evidence_remains_insufficient_and_unverified():
+    c = setup_case()
+    result = evaluate_claim(c, "claim-1", "editor-1")
+    assert result["verdict"] == "INSUFFICIENT_EVIDENCE"
+    assert result["automated_truth_determination"] is False
+    assert c.execute("SELECT verification_status FROM claims").fetchone()[0] == "UNVERIFIED"
+
+
+def test_one_supporting_source_is_not_enough():
+    c = setup_case()
+    attach_and_review(c, "source-1", "SUPPORTS")
+    result = evaluate_claim(c, "claim-1", "editor-1")
+    assert result["verdict"] == "INSUFFICIENT_EVIDENCE"
+
+
+def test_two_distinct_supporting_sources_meet_threshold():
+    c = setup_case()
+    attach_and_review(c, "source-1", "SUPPORTS")
+    attach_and_review(c, "source-2", "SUPPORTS")
+    result = evaluate_claim(c, "claim-1", "editor-1")
+    assert result["verdict"] == "SUPPORTED"
+    assert result["supporting_source_count"] == 2
+    assert c.execute("SELECT verification_status FROM claims").fetchone()[0] == "SUPPORTED"
+
+
+def test_contradicting_evidence_marks_claim_disputed():
+    c = setup_case()
+    attach_and_review(c, "source-1", "SUPPORTS")
+    attach_and_review(c, "source-2", "SUPPORTS")
+    attach_and_review(c, "source-3", "CONTRADICTS")
+    result = evaluate_claim(c, "claim-1", "editor-1")
+    assert result["verdict"] == "DISPUTED"
+    assert result["contradicting_source_count"] == 1
+
+
+def test_duplicate_evidence_from_same_source_does_not_count_as_independent():
+    c = setup_case()
+    for excerpt in ("First excerpt", "Second excerpt"):
+        evidence_id = add_claim_evidence(c, "claim-1", "source-1", excerpt)
+        review_claim_evidence(c, evidence_id, "SUPPORTS", "editor-1")
+    result = evaluate_claim(c, "claim-1", "editor-1")
+    assert result["supporting_source_count"] == 1
+    assert result["verdict"] == "INSUFFICIENT_EVIDENCE"
+
+
+def test_invalid_claim_reviewer_and_threshold_are_rejected():
+    c = setup_case()
+    with pytest.raises(KeyError):
+        evaluate_claim(c, "missing", "editor-1")
+    with pytest.raises(ValueError):
+        evaluate_claim(c, "claim-1", "")
+    with pytest.raises(ValueError):
+        evaluate_claim(c, "claim-1", "editor-1", minimum_independent_sources=1)
+
+
+def test_claim_creation_requires_text_and_existing_story():
+    c = setup_case()
+    with pytest.raises(ValueError):
+        create_claim(c, "blank", "story", " ")
+    with pytest.raises(Exception):
+        create_claim(c, "orphan", "missing-story", "Some claim")
