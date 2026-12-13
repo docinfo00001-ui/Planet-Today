@@ -1,0 +1,3 @@
+# Minimal development dependency set.
+# Add runtime packages only when their use is implemented and validated.
+pytest>=8.0,<9.0
