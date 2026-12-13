@@ -1,8 +1,8 @@
-# Planet Today — Day 1 to Day 4 Master Archive
+# Planet Today — Development Master Archive (Day 1 to Day 5)
 
 Archive date: 2026-12-13
 Repository: docinfo00001-ui/Planet-Today (private; main branch)
-Coverage: Day 1 through Day 4
+Coverage: Day 1 through Day 5
 
 This is the consolidated navigation and handover record. Detailed day reports remain the authoritative records for each day's work.
 
@@ -44,6 +44,13 @@ CI: Run #32 passed 38 tests; Run #33 passed 38 tests in 0.10s; final documentati
 Boundary: engine summarizes human assessments; it does not independently prove truth. No real-world claim processed yet, no live web research, cross-publisher independence verification, production deployment, or public publishing.
 Detailed reports: docs/DAY_04_PLAN.md and docs/DAY_04_PROGRESS.md
 
+## Day 5 — News research and multi-source intelligence
+Status: COMPLETE.
+Deliverables: deterministic headline-token normalization and Jaccard similarity candidate clustering; traceable story/source metadata retained; distinct story/source/publisher counts; deterministic cluster IDs; all briefs marked REVIEW_REQUIRED with explicit warning that similarity is not verification.
+CI: Run #37 ID 49161160288 completed/success, 38 passed in 0.13s; Run #38 ID 49161162954 completed/success, logs inspected, 47 passed in 0.24s.
+Boundary: no live fetching, crawling, AI summarization, source credibility scoring, source-independence proof, database-backed briefing orchestration, or publishing. Editor must confirm whether clustered reports describe the same event.
+Detailed reports: docs/DAY_05_PLAN.md and docs/DAY_05_PROGRESS.md
+
 ## Consolidated CI evidence
 | Day | GitHub Actions run ID | Result |
 |---|---:|---|
@@ -51,13 +58,14 @@ Detailed reports: docs/DAY_04_PLAN.md and docs/DAY_04_PROGRESS.md
 | 2 | 49131229442 | Success — 16 passed |
 | 3 | 49160285870 | Success — 31 passed |
 | 4 | 49160694840 | Success — 38 passed |
+| 5 | 49161162954 | Success — 47 passed |
 
 ## Code inventory
 - Foundation: src/planet_today/__init__.py, config.py, main.py
 - Core: database.py, agent_registry.py, task_manager.py, Supervisor service
-- News/source: news_collection.py, source_registry.py
+- News/source: news_collection.py, source_registry.py, research_intelligence.py
 - Fact-check: fact_checking.py
-- Tests: config, health, database, registry, task lifecycle, news collection, source/evidence review, fact-checking
+- Tests: config, health, database, registry, task lifecycle, news collection, source/evidence review, fact-checking, multi-source research intelligence
 - CI: .github/workflows/tests.yml
 
 ## Open work and constraints
