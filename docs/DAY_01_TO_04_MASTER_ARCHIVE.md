@@ -79,3 +79,6 @@ Detailed reports: docs/DAY_05_PLAN.md and docs/DAY_05_PROGRESS.md
 
 ## Recordkeeping rule
 Future work must append a day report or link it here, preserving commit/run IDs, exact test results, failures/root causes, corrections, and completion boundaries. Distinguish planned, implemented, committed, fetched/verified, CI-tested, integrated, and production-ready.
+
+## Day 5 extended capabilities (2026-12-13)
+Added controlled live RSS connector, publisher identity/ownership evidence registry, and evidence-grounded AI Research Analyst with OpenAI-compatible environment-configured provider. Tests cover connector safeguards, publisher review/ownership comparisons, source citation validation, and provider configuration. No real feed or live LLM API call has been verified; these require approved external feed and secret configuration. See `docs/RESEARCH_SUBSYSTEM_GUIDE.md` and `docs/DAY_05_PROGRESS.md`.
