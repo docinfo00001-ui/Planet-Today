@@ -77,10 +77,41 @@ CREATE TABLE IF NOT EXISTS audit_events (
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS feed_registry (
+    feed_id TEXT PRIMARY KEY,
+    publisher TEXT NOT NULL,
+    feed_url TEXT NOT NULL UNIQUE,
+    status TEXT NOT NULL DEFAULT 'UNREVIEWED'
+        CHECK (status IN ('UNREVIEWED', 'REVIEWED', 'RESTRICTED')),
+    active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+    review_notes TEXT,
+    reviewed_by TEXT,
+    reviewed_at TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS claim_evidence (
+    evidence_id TEXT PRIMARY KEY,
+    claim_id TEXT NOT NULL,
+    source_id TEXT NOT NULL,
+    excerpt TEXT NOT NULL,
+    assessment TEXT NOT NULL DEFAULT 'UNREVIEWED'
+        CHECK (assessment IN ('UNREVIEWED', 'SUPPORTS', 'CONTRADICTS', 'CONTEXT')),
+    reviewer TEXT,
+    reviewed_at TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (claim_id, source_id, excerpt),
+    FOREIGN KEY (claim_id) REFERENCES claims(claim_id),
+    FOREIGN KEY (source_id) REFERENCES sources(source_id)
+);
+
 CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status);
 CREATE INDEX IF NOT EXISTS idx_sources_story_id ON sources(story_id);
 CREATE INDEX IF NOT EXISTS idx_claims_story_id ON claims(story_id);
 CREATE INDEX IF NOT EXISTS idx_audit_target ON audit_events(target_type, target_id);
+CREATE INDEX IF NOT EXISTS idx_feed_registry_status ON feed_registry(status, active);
+CREATE INDEX IF NOT EXISTS idx_claim_evidence_claim ON claim_evidence(claim_id);
+CREATE INDEX IF NOT EXISTS idx_claim_evidence_source ON claim_evidence(source_id);
 """
 
 
