@@ -10,6 +10,7 @@ import sqlite3
 from typing import Any
 from planet_today.news_collection import ingest_feed_items, parse_rss_feed
 from planet_today.research_intelligence import build_research_briefs_from_database
+from planet_today.live_feed_connector import fetch_reviewed_feed
 
 
 def build_and_store_research_briefs(connection: sqlite3.Connection, threshold: float = 0.45,
@@ -92,3 +93,15 @@ def review_research_brief(connection: sqlite3.Connection, brief_id: str, decisio
            VALUES (?,'RESEARCH_BRIEF_REVIEWED','research_brief',?,?)""",
         (reviewer, brief_id, f"{decision}; {notes.strip()}"))
     connection.commit()
+
+
+
+def run_live_research_cycle(connection: sqlite3.Connection, feed_id: str,
+                            threshold: float = 0.45,
+                            actor: str = "research_subsystem") -> dict[str, Any]:
+    """Fetch one reviewed HTTPS feed with bounded controls, then ingest and analyze."""
+    rss_xml = fetch_reviewed_feed(connection, feed_id)
+    result = run_research_cycle(connection, feed_id, rss_xml, threshold, actor)
+    result["network_fetch_performed"] = True
+    result["fetch_mode"] = "HTTPS_PINNED_IP_NO_REDIRECT"
+    return result
