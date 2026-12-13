@@ -1,39 +1,56 @@
 # Day 5 Progress — News Research and Multi-Source Intelligence
 
 Date: 2026-12-13
-Status: COMPLETE — implementation, documentation, and GitHub Actions verification succeeded.
+Status: IMPLEMENTED AND CI-VERIFIED — extended research subsystem.
 
 ## Implemented
-- Added `src/planet_today/research_intelligence.py`.
-- Added deterministic title-token normalization and Jaccard similarity clustering.
-- Added candidate research briefs that retain story metadata and all source IDs, publisher labels, URLs, and timestamps.
-- Added separate story, source, and distinct-publisher counts.
-- Added deterministic cluster identifiers.
-- All briefs are explicitly marked `REVIEW_REQUIRED`; output warns that title similarity does not establish same-event identity or truth.
-- No network access or publishing behavior was added.
+- Deterministic headline token normalization and Jaccard candidate clustering.
+- Unicode NFKC normalization and case-folding for non-English headline tokenization.
+- Candidate briefs preserve story/source metadata, source IDs, publisher labels, URLs, and timestamps.
+- Separate story, source, and distinct publisher-label counts; deterministic cluster IDs.
+- SQLite-backed brief generation from persisted stories and sources.
+- New `research_briefs` table stores the brief payload, editorial status, generation time, reviewer, review time, and review notes.
+- New `research_subsystem.py` orchestrates supplied RSS XML parsing, reviewed-feed ingestion, database-backed brief generation, retrieval, and human editorial review.
+- Feed intake still requires an active, human-reviewed feed.
+- Generated briefs remain `REVIEW_REQUIRED`. Human approval/rejection is named and audit-logged; approval does not publish.
+- No autonomous truth determination or publisher-independence claim is made.
 
-## Tests added
-- Related headlines group into one candidate cluster.
-- Unrelated headlines remain separate.
-- Multiple source records for one story are preserved and counted.
-- Repeated source IDs are not counted twice.
-- Invalid thresholds and incomplete source metadata are rejected.
-- Cluster IDs remain stable when input order changes.
+## Tests and CI evidence
+- Original Day 5 CI Run #38: `49161162954` — success, 47 passed.
+- Extended Unicode/database-backed test attempt Run #45: `49161413046` — failure, 46 passed / 3 failed.
+- Root cause: tokenization regex was double-escaped as `r"[^\\W_]+"` rather than `r"[^\W_]+"`; matching failed for the intended Unicode word-token behavior.
+- Correction: regex fixed in commit `11f4606459917d3fec726a636f42708d32cde0ff`.
+- Corrected verification Run #46: `49161458969` — success, 49 passed in 0.12s.
+- Research subsystem database/schema commit: `ad14543456191f332e1873602709a12056c88558`.
+- Research subsystem implementation commit: `7d42fad5377a5034e43ff46985b46ac9bbb500d7`.
+- Research subsystem test commit: `7f9a87d08de8b58147eb25bacaa857234523e147`.
+- Subsystem CI Run #48: `49161975473` — success, 49 passed in 0.13s.
+- Final subsystem regression CI Run #49: `49161978849` — success, 54 passed in 0.20s.
+- Run #46 and Runs #48–#49 logs were inspected.
 
-## GitHub commits
-- Implementation: `26d9d44e5a9a717996d25abe0c4809894ca166ab`
-- Tests: `923ea5aff747b359e11576a88a5d5149d67c1ede`
+## Research subsystem workflow
+1. Register a feed; it starts UNREVIEWED.
+2. A named reviewer reviews it and marks it REVIEWED/active.
+3. Caller supplies RSS XML; this code does not fetch the URL.
+4. RSS is parsed and ingested with story/source provenance.
+5. Research briefs are built from SQLite records and persisted.
+6. Briefs enter REVIEW_REQUIRED.
+7. A named human reviewer may approve/reject; the decision and notes are audit-logged.
+8. No publication action exists in this subsystem.
 
-## CI evidence
-- Run #37: `49161160288` — completed/success; logs inspected: 38 passed in 0.13s.
-- Run #38: `49161162954` — completed/success; logs inspected: 47 passed in 0.24s.
-- Run #38 includes the new Day 5 tests plus all prior regression tests.
+## Resolved Day 5 gaps
+- Database-backed brief generation: implemented and tested.
+- Unicode-aware token normalization: implemented and tested with Bengali headline fixtures.
+- Research cycle orchestration over already-reviewed feeds and caller-supplied RSS: implemented and tested.
+- Persistent brief storage and human review lifecycle: implemented and tested.
+
+## Remaining limitations — not falsely marked solved
+- Live RSS/network fetching and scheduled polling are not implemented. Caller must supply RSS XML. This avoids introducing unsafe arbitrary URL fetching/SSRF exposure before a controlled fetcher, domain allowlist, timeout/size limits, and operational policy exist.
+- Publisher count is a count of publisher labels, not proof of distinct ownership, editorial independence, or independent reporting. That requires a verified publisher identity/ownership registry and documented methodology.
+- No LLM research synthesis, article-body extraction, claim extraction, or AI-generated narrative summaries are enabled.
+- Similarity clustering can create false positives and false negatives. Editors must confirm same-event grouping and inspect source material.
+- No real publisher feed onboarding or real-world editorial case study has been completed; tests use controlled fixtures.
+- No publication, scheduling, YouTube integration, production hosting, monitoring, or backup/restore is enabled.
 
 ## Completion decision
-Day 5 scope is complete and CI-verified. The test suite now contains 47 passing tests.
-
-## Boundaries / remaining
-- This is a deterministic candidate grouping utility, not a live research agent.
-- Similarity may create false positives or miss differently worded coverage; editor confirmation is mandatory.
-- Publisher count is descriptive only and does not prove editorial or ownership independence.
-- Database-backed report generation, real feed samples, language-aware matching, and live research integrations remain future work.
+The Day 5 local research pipeline is implemented and regression-tested. It is not a live autonomous research service or production-ready publishing system.
