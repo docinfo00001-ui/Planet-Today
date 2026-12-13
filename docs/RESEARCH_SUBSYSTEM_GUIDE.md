@@ -44,3 +44,28 @@ review_research_brief(db, pending[0]["cluster_id"], "APPROVED",
 
 ## Verification
 See `docs/DAY_05_PROGRESS.md` for exact CI run IDs, test counts, the regex failure root cause, and correction evidence.
+
+
+## Live RSS connector
+Use `run_live_research_cycle(connection, feed_id)` from `planet_today.research_subsystem`.
+It requires an active, reviewed feed with an HTTPS URL. The connector resolves the
+hostname, rejects non-global IPs, pins the socket to a validated public address,
+keeps TLS hostname verification, disables redirects/proxies, and enforces timeout
+and response-size limits. Only the exact registered feed URL is fetched. Tests
+mock network responses; no real publisher feed has yet been fetched in production.
+
+## Publisher identity and ownership
+Use `register_publisher` and `review_publisher_identity`. Verification requires
+a named reviewer and evidence references. `compare_publisher_independence`
+returns UNVERIFIED until every publisher has reviewed identity and an ownership
+group. It detects recorded shared ownership. Different recorded ownership groups
+are not proof of independent editorial decisions or independent reporting.
+
+## AI research analyst
+`analyze_research_brief(brief, model_callable)` builds an evidence-constrained
+prompt, validates the model's JSON shape, and rejects source IDs not present in
+the brief. Output is explicitly marked AI_DRAFT_REQUIRES_HUMAN_REVIEW.
+The OpenAI-compatible adapter is `planet_today.llm_provider.call_configured_model`.
+Configure `PLANET_TODAY_LLM_API_KEY`, `PLANET_TODAY_LLM_MODEL`, and optionally
+`PLANET_TODAY_LLM_BASE_URL` as runtime environment secrets. No key is committed.
+A real model account/key has not been connected or live-call verified.
