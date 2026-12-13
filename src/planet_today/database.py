@@ -61,6 +61,15 @@ CREATE TABLE IF NOT EXISTS claim_evidence (
  FOREIGN KEY (claim_id) REFERENCES claims(claim_id),
  FOREIGN KEY (source_id) REFERENCES sources(source_id)
 );
+CREATE TABLE IF NOT EXISTS research_briefs (
+ brief_id TEXT PRIMARY KEY, candidate_title TEXT NOT NULL,
+ payload_json TEXT NOT NULL,
+ editorial_status TEXT NOT NULL DEFAULT 'REVIEW_REQUIRED'
+   CHECK (editorial_status IN ('REVIEW_REQUIRED','APPROVED','REJECTED')),
+ generated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ reviewed_by TEXT, reviewed_at TEXT, review_notes TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_research_briefs_status ON research_briefs(editorial_status, generated_at);
 CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status);
 CREATE INDEX IF NOT EXISTS idx_sources_story_id ON sources(story_id);
 CREATE INDEX IF NOT EXISTS idx_claims_story_id ON claims(story_id);
