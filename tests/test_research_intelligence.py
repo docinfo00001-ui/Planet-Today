@@ -76,3 +76,47 @@ def test_cluster_id_is_deterministic():
     first = build_research_briefs(records, threshold=0.35)
     second = build_research_briefs(list(reversed(records)), threshold=0.35)
     assert first[0]["cluster_id"] == second[0]["cluster_id"]
+
+
+def test_unicode_headlines_can_be_clustered():
+    records = [
+        row("bn1", "বাংলাদেশে নতুন অর্থনৈতিক নীতি ঘোষণা", "src1", "Alpha"),
+        row("bn2", "নতুন অর্থনৈতিক নীতি ঘোষণা বাংলাদেশে", "src2", "Beta"),
+    ]
+    [brief] = build_research_briefs(records, threshold=0.5)
+    assert brief["story_count"] == 2
+
+
+def test_database_backed_briefs_read_persisted_story_and_sources():
+    import sqlite3
+
+    from planet_today.database import initialize_database
+    from planet_today.research_intelligence import build_research_briefs_from_database
+
+    connection = sqlite3.connect(":memory:")
+    connection.row_factory = sqlite3.Row
+    initialize_database(connection)
+    connection.execute(
+        "INSERT INTO stories (story_id, title, summary) VALUES (?, ?, ?)",
+        ("db1", "Parliament approves climate bill", "First report"),
+    )
+    connection.execute(
+        "INSERT INTO stories (story_id, title, summary) VALUES (?, ?, ?)",
+        ("db2", "Climate bill approved by parliament", "Second report"),
+    )
+    connection.execute(
+        "INSERT INTO sources (source_id, story_id, url, publisher, published_at) VALUES (?, ?, ?, ?, ?)",
+        ("source1", "db1", "https://alpha.example/a", "Alpha", "2026-12-13T10:00:00+00:00"),
+    )
+    connection.execute(
+        "INSERT INTO sources (source_id, story_id, url, publisher, published_at) VALUES (?, ?, ?, ?, ?)",
+        ("source2", "db2", "https://beta.example/b", "Beta", "2026-12-13T11:00:00+00:00"),
+    )
+    connection.commit()
+
+    [brief] = build_research_briefs_from_database(connection, threshold=0.35)
+    assert brief["story_count"] == 2
+    assert brief["source_count"] == 2
+    assert brief["publishers"] == ["Alpha", "Beta"]
+    assert brief["editorial_status"] == "REVIEW_REQUIRED"
+    connection.close()
