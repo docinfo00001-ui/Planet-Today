@@ -1,7 +1,7 @@
 # Day 5 Progress — News Research and Multi-Source Intelligence
 
 Date: 2026-12-13
-Status: IMPLEMENTED; CI VERIFICATION IN PROGRESS at report creation.
+Status: COMPLETE — implementation, documentation, and GitHub Actions verification succeeded.
 
 ## Implemented
 - Added `src/planet_today/research_intelligence.py`.
@@ -25,9 +25,12 @@ Status: IMPLEMENTED; CI VERIFICATION IN PROGRESS at report creation.
 - Tests: `923ea5aff747b359e11576a88a5d5149d67c1ede`
 
 ## CI evidence
-- Run #37: `49161160288` — started; result pending at report creation.
-- Run #38: `49161162954` — started; result pending at report creation.
-- Final test count and completion status must be recorded only after logs are inspected.
+- Run #37: `49161160288` — completed/success; logs inspected: 38 passed in 0.13s.
+- Run #38: `49161162954` — completed/success; logs inspected: 47 passed in 0.24s.
+- Run #38 includes the new Day 5 tests plus all prior regression tests.
+
+## Completion decision
+Day 5 scope is complete and CI-verified. The test suite now contains 47 passing tests.
 
 ## Boundaries / remaining
 - This is a deterministic candidate grouping utility, not a live research agent.
