@@ -65,10 +65,16 @@ Automation must not publish unverified or unchecked material. A human approval g
 2. Create a virtual environment.
 3. Install dependencies with `pip install -r requirements.txt`.
 4. Copy `.env.example` to `.env` and fill values locally. Never commit `.env`.
-5. Run tests with `python -m pytest` after the test suite is implemented.
+5. Run tests with `python -m pytest`.
 
 ## Project status
 
-Repository foundation created. Architecture and planning documents are being established. External integrations, credentials, deployment, and live publishing are not yet verified.
+**Development Days 1–4: complete and recorded.** The Day 1–4 master archive consolidates deliverables, test evidence, and completion boundaries. External integrations, Drive sync, production deployment, and live publishing remain unverified/not enabled.
 
-See [Day 1](docs/DAY_01.md), [Master Plan](docs/MASTER_PLAN.md), and [Architecture](docs/ARCHITECTURE.md).
+- [Day 1–4 Master Archive](docs/DAY_01_TO_04_MASTER_ARCHIVE.md)
+- [Day 1 Final Summary](docs/DAY_01_FINAL_SUMMARY.md)
+- [Day 2 Progress](docs/DAY_02_PROGRESS.md)
+- [Day 3 Progress](docs/DAY_03_PROGRESS.md)
+- [Day 4 Progress](docs/DAY_04_PROGRESS.md)
+- [Master Plan](docs/MASTER_PLAN.md)
+- [Architecture](docs/ARCHITECTURE.md)
