@@ -1,3 +1,7 @@
+import sqlite3
+
+import pytest
+
 from planet_today.database import connect_database, initialize_database, list_tables
 
 
@@ -19,13 +23,9 @@ def test_foreign_keys_are_enforced():
     connection = connect_database()
     initialize_database(connection)
 
-    try:
+    with pytest.raises(sqlite3.IntegrityError):
         connection.execute(
             "INSERT INTO sources (source_id, story_id, url) VALUES (?, ?, ?)",
             ("src-1", "missing-story", "https://example.com"),
         )
-        assert False, "Expected foreign-key violation"
-    except Exception as exc:
-        assert "FOREIGN KEY" in str(exc).upper()
-    finally:
-        connection.close()
+    connection.close()
