@@ -1,26 +1,30 @@
-# Day 3 — News Collection and Source Registry
+# Day 3 — News Collection, Source Registry, and Evidence Review
 
 ## Objective
-Build the first safe, testable news-ingestion foundation: parse supplied RSS 2.0 feed content, normalize article metadata, and persist stories and source records with deterministic identifiers.
+Build a safe news-ingestion and editorial evidence foundation. RSS metadata is a discovery lead, never proof of truth.
 
 ## Work packages
-1. RSS 2.0 parser that accepts feed XML as input (no unapproved network crawling).
-2. Normalize title, summary, publisher, article URL, publication timestamp, and feed metadata.
-3. Validate source links as HTTP(S) URLs; reject malformed or unsupported schemes.
-4. Deterministic IDs and idempotent persistence to the existing stories and sources tables.
-5. Automated tests for parsing, malformed XML, unsafe URLs, missing optional fields, duplicate ingestion, and database relationships.
-6. Update the source registry and Day 3 progress report with evidence.
+1. Parse supplied RSS 2.0 content and normalize article metadata.
+2. Validate article links as HTTP(S); create deterministic IDs and idempotent persistence.
+3. Maintain a manual feed registry with UNREVIEWED, REVIEWED, and RESTRICTED states.
+4. Permit ingestion only from active, human-reviewed feeds; retain feed provenance on each source record.
+5. Link claim records to source excerpts as evidence.
+6. Record human evidence assessments and auditable claim decisions.
+7. Verify behavior with automated tests and GitHub Actions.
 
 ## Safety and editorial constraints
-- RSS metadata is a discovery lead, not proof that a story is true.
-- Do not assign trust scores or mark claims verified automatically.
-- Preserve publisher and source URL provenance.
-- Do not scrape arbitrary sites or make external network requests in this phase.
-- Public publishing remains disabled; human editorial review is required.
+- No automatic source credibility scores.
+- New feeds start UNREVIEWED; RESTRICTED feeds are deactivated.
+- Ingestion requires a registered, active, REVIEWED feed.
+- Claim decisions require at least one human-reviewed evidence item.
+- Human assessments and decisions are audit-logged; they are not an automated truth guarantee.
+- No arbitrary crawling, live feed polling, or public publishing in this phase.
 
 ## Acceptance criteria
-- Valid RSS 2.0 entries are parsed and normalized.
-- Invalid XML and non-HTTP(S) article links are rejected safely.
-- Re-ingesting the same item does not create duplicate story/source rows.
-- Stored sources retain publisher, URL, and publication time where supplied.
-- Tests pass locally and in GitHub Actions, with run ID and log evidence recorded.
+- Valid RSS entries parse and persist idempotently.
+- Malformed XML and unsafe URLs are handled safely.
+- Feed registration is idempotent and defaults to UNREVIEWED.
+- Feed review and restriction are manual and auditable.
+- Sources retain feed, publisher, URL, and publication provenance.
+- Claims can link to evidence excerpts and cannot be decided before evidence review.
+- Full test suite passes in GitHub Actions with run ID and logs inspected.
