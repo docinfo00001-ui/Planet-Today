@@ -2,7 +2,7 @@
 
 Archive date: 2026-12-13
 Repository: docinfo00001-ui/Planet-Today (private; main branch)
-Coverage: Day 1 through Day 5
+Coverage: Day 1 through Day 5 (research subsystem extension)
 
 This is the consolidated navigation and handover record. Detailed day reports remain the authoritative records for each day's work.
 
@@ -58,12 +58,12 @@ Detailed reports: docs/DAY_05_PLAN.md and docs/DAY_05_PROGRESS.md
 | 2 | 49131229442 | Success — 16 passed |
 | 3 | 49160285870 | Success — 31 passed |
 | 4 | 49160694840 | Success — 38 passed |
-| 5 | 49161162954 | Success — 47 passed |
+| 5 initial | 49161162954 | Success — 47 passed |\n| 5 extension | 49161458969 | Success — 49 passed |\n| Research subsystem | 49161978849 | Success — 54 passed |
 
 ## Code inventory
 - Foundation: src/planet_today/__init__.py, config.py, main.py
 - Core: database.py, agent_registry.py, task_manager.py, Supervisor service
-- News/source: news_collection.py, source_registry.py, research_intelligence.py
+- News/source: news_collection.py, source_registry.py, research_intelligence.py, research_subsystem.py
 - Fact-check: fact_checking.py
 - Tests: config, health, database, registry, task lifecycle, news collection, source/evidence review, fact-checking, multi-source research intelligence
 - CI: .github/workflows/tests.yml
