@@ -20,7 +20,7 @@ _STOP_WORDS = {
 
 def _tokens(title: str) -> set[str]:
     normalized = unicodedata.normalize("NFKC", title or "").casefold()
-    words = re.findall(r"[^\\W_]+", normalized, flags=re.UNICODE)
+    words = re.findall(r"[^\W_]+", normalized, flags=re.UNICODE)
     return {word for word in words if word not in _STOP_WORDS and len(word) > 1}
 
 
