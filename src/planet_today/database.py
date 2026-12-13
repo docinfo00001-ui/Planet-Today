@@ -1,0 +1,106 @@
+"""SQLite development database and initial schema."""
+
+from pathlib import Path
+import sqlite3
+
+
+SCHEMA = """
+PRAGMA foreign_keys = ON;
+
+CREATE TABLE IF NOT EXISTS agents (
+    agent_id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    role TEXT NOT NULL,
+    enabled INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS tasks (
+    task_id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    task_type TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN (
+        'REQUESTED', 'PLANNED', 'READY', 'RUNNING',
+        'REVIEW_REQUIRED', 'APPROVED', 'COMPLETED',
+        'FAILED', 'RETRY_PENDING', 'BLOCKED'
+    )),
+    assigned_agent_id TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (assigned_agent_id) REFERENCES agents(agent_id)
+);
+
+CREATE TABLE IF NOT EXISTS stories (
+    story_id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    summary TEXT,
+    status TEXT NOT NULL DEFAULT 'COLLECTED',
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS sources (
+    source_id TEXT PRIMARY KEY,
+    story_id TEXT NOT NULL,
+    url TEXT NOT NULL,
+    publisher TEXT,
+    published_at TEXT,
+    retrieved_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (story_id) REFERENCES stories(story_id)
+);
+
+CREATE TABLE IF NOT EXISTS claims (
+    claim_id TEXT PRIMARY KEY,
+    story_id TEXT NOT NULL,
+    claim_text TEXT NOT NULL,
+    verification_status TEXT NOT NULL DEFAULT 'UNVERIFIED'
+        CHECK (verification_status IN ('UNVERIFIED', 'SUPPORTED', 'DISPUTED', 'REJECTED')),
+    FOREIGN KEY (story_id) REFERENCES stories(story_id)
+);
+
+CREATE TABLE IF NOT EXISTS approvals (
+    approval_id TEXT PRIMARY KEY,
+    task_id TEXT NOT NULL,
+    reviewer TEXT NOT NULL,
+    decision TEXT NOT NULL CHECK (decision IN ('APPROVED', 'REJECTED')),
+    notes TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (task_id) REFERENCES tasks(task_id)
+);
+
+CREATE TABLE IF NOT EXISTS audit_events (
+    event_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    actor TEXT NOT NULL,
+    action TEXT NOT NULL,
+    target_type TEXT NOT NULL,
+    target_id TEXT NOT NULL,
+    details TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status);
+CREATE INDEX IF NOT EXISTS idx_sources_story_id ON sources(story_id);
+CREATE INDEX IF NOT EXISTS idx_claims_story_id ON claims(story_id);
+CREATE INDEX IF NOT EXISTS idx_audit_target ON audit_events(target_type, target_id);
+"""
+
+
+def connect_database(path: str | Path = ":memory:") -> sqlite3.Connection:
+    """Create a SQLite connection with foreign-key enforcement enabled."""
+    connection = sqlite3.connect(str(path))
+    connection.row_factory = sqlite3.Row
+    connection.execute("PRAGMA foreign_keys = ON")
+    return connection
+
+
+def initialize_database(connection: sqlite3.Connection) -> None:
+    """Create the initial schema. Safe to call more than once."""
+    connection.executescript(SCHEMA)
+    connection.commit()
+
+
+def list_tables(connection: sqlite3.Connection) -> set[str]:
+    """Return user-defined table names for health and test checks."""
+    rows = connection.execute(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"
+    ).fetchall()
+    return {row["name"] for row in rows}
