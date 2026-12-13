@@ -54,3 +54,33 @@ Status: IMPLEMENTED AND CI-VERIFIED — extended research subsystem.
 
 ## Completion decision
 The Day 5 local research pipeline is implemented and regression-tested. It is not a live autonomous research service or production-ready publishing system.
+
+
+## Day 5 remaining three capabilities — implementation extension
+### Live RSS connector
+- Added `live_feed_connector.py` and `run_live_research_cycle`.
+- HTTPS-only; active human-reviewed feed required; exact registered URL; DNS answers must be globally routable; socket connects to validated IP with TLS hostname verification; redirects/proxies disabled; bounded timeout and response size.
+- No actual publisher feed has yet been fetched in a production environment. Automated tests mock the HTTP response.
+
+### Publisher identity and ownership verification
+- Added `publisher_identities` table and `publisher_identity.py`.
+- Human-reviewed evidence references and named reviewer are required for VERIFIED identity.
+- Ownership-group comparison identifies recorded shared ownership and returns UNVERIFIED when ownership data is missing.
+- Different recorded ownership groups do not prove independent editorial decisions or reporting.
+
+### AI Research Analyst
+- Added evidence-constrained prompt builder, structured JSON validation, and source-ID allowlist validation.
+- Added OpenAI-compatible provider adapter using runtime environment variables; no API key is stored in GitHub.
+- Output is marked AI_DRAFT_REQUIRES_HUMAN_REVIEW; factual point citations must match source IDs in the brief.
+- No live LLM account/key was supplied; provider adapter and analyst behavior are unit-tested, but a live model call is not verified.
+
+### CI evidence
+- Live connector + publisher identity + AI analyst tests: Run `49162452028`, success, 61 passed in 0.22s.
+- Research cycle integration: Run `49162448215`, success, 54 passed in 0.19s.
+- Provider adapter tests added after those runs; final CI verification is pending and must be checked before closeout.
+
+### Remaining real-world verification
+- Configure an LLM API key/model in the deployment secret store before a live AI analysis.
+- Onboard and review real publisher identity/ownership evidence.
+- Run a real reviewed HTTPS RSS feed through the connector in an approved environment.
+- These are external account/source operations and are not claimed complete by mocked tests.
