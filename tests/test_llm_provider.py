@@ -1,0 +1,39 @@
+import json
+from unittest.mock import patch
+import pytest
+from planet_today.llm_provider import call_configured_model
+
+
+def test_provider_requires_api_key_and_model():
+    with patch.dict("os.environ", {}, clear=True):
+        with pytest.raises(RuntimeError, match="API_KEY"):
+            call_configured_model("test")
+    with patch.dict("os.environ", {"PLANET_TODAY_LLM_API_KEY":"secret"}, clear=True):
+        with pytest.raises(RuntimeError, match="MODEL"):
+            call_configured_model("test")
+
+
+def test_provider_sends_configured_model_and_returns_content():
+    payload={"choices":[{"message":{"content":"{\"summary\":\"ok\"}"}}]}
+    class Response:
+        def __enter__(self): return self
+        def __exit__(self,*args): pass
+        def read(self,n): return json.dumps(payload).encode()
+    with patch.dict("os.environ", {
+        "PLANET_TODAY_LLM_API_KEY":"test-secret",
+        "PLANET_TODAY_LLM_MODEL":"test-model",
+        "PLANET_TODAY_LLM_BASE_URL":"https://llm.example/v1"}, clear=True):
+        with patch("planet_today.llm_provider.urlopen",return_value=Response()) as open_url:
+            assert call_configured_model("research prompt")=='{"summary":"ok"}'
+            req=open_url.call_args.args[0]
+            assert req.full_url=="https://llm.example/v1/chat/completions"
+            assert req.get_header("Authorization")=="Bearer test-secret"
+
+
+def test_provider_rejects_insecure_endpoint():
+    with patch.dict("os.environ", {
+        "PLANET_TODAY_LLM_API_KEY":"secret",
+        "PLANET_TODAY_LLM_MODEL":"model",
+        "PLANET_TODAY_LLM_BASE_URL":"http://insecure.example/v1"}, clear=True):
+        with pytest.raises(ValueError,match="HTTPS"):
+            call_configured_model("test")
