@@ -69,10 +69,10 @@ Automation must not publish unverified or unchecked material. A human approval g
 
 ## Project status
 
-**Development Days 1–5: complete and recorded.** Day 5 adds deterministic multi-source research clustering for editor review; it does not verify truth or fetch live news. External integrations, Drive sync, production deployment, and live publishing remain unverified/not enabled.
+**Development Days 1–5: complete and recorded.** The Day 5 research subsystem now supports Unicode-aware candidate clustering, SQLite-backed brief persistence, caller-supplied RSS ingestion from reviewed feeds, and an audited human review lifecycle. It does not fetch live news, verify publisher ownership independence, autonomously determine truth, or publish. External integrations, Drive sync, production deployment, and live publishing remain unverified/not enabled.
 
 - [Development Master Archive — Days 1–5](docs/DAY_01_TO_04_MASTER_ARCHIVE.md)
-- [Day 5 Plan](docs/DAY_05_PLAN.md)
+- [Research Subsystem Guide](docs/RESEARCH_SUBSYSTEM_GUIDE.md)\n- [Day 5 Plan](docs/DAY_05_PLAN.md)
 - [Day 5 Progress](docs/DAY_05_PROGRESS.md)
 - [Day 1 Final Summary](docs/DAY_01_FINAL_SUMMARY.md)
 - [Day 2 Progress](docs/DAY_02_PROGRESS.md)
