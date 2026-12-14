@@ -1,7 +1,7 @@
 # Planet Today — Master Project Plan
 
 ## Vision
-Build an English-language global news operation, beginning with a YouTube channel and designed for later expansion into a website, magazine, and wider media network.
+Build a bilingual (Bangla and English) global news operation, beginning with a YouTube channel and designed for later expansion into a website, magazine, and wider media network.
 
 **Brand:** Planet Today  
 **Tagline:** The World. Today. Tomorrow.
@@ -28,6 +28,9 @@ Build an English-language global news operation, beginning with a YouTube channe
 18. Controlled launch and improvement
 
 The sequence is a planning baseline. Changes must be recorded in the decision log with date, reason, impact, and status.
+
+## Core language requirement
+English and Bangla are both required for writing, voice/narration, captions, and video output. Each language version must preserve the same approved facts and source traceability. See `docs/BILINGUAL_REQUIREMENTS.md` for acceptance evidence.
 
 ## MVP
 Produce one complete, fact-checked, publish-ready news video package with traceable sources and a human approval gate. Public publishing remains disabled until the workflow passes end-to-end checks and receives explicit approval.
