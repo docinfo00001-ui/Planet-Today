@@ -9,6 +9,8 @@ def test_creates_bangla_unicode_svg_with_story_and_source_provenance(tmp_path):
     text = (tmp_path / "bn.svg").read_text(encoding="utf-8")
     assert "সংসদে জলবায়ু বিল পাস" in text
     assert "story-1" in text and "src-1" in text
+    assert "<foreignObject" not in text
+    assert "<tspan" in text
     assert result["format"] == "svg" and result["approved"] is True
 
 
