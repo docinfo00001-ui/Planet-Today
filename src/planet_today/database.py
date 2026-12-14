@@ -91,6 +91,22 @@ CREATE TABLE IF NOT EXISTS editorial_decisions (
 );
 CREATE INDEX IF NOT EXISTS idx_editorial_decisions_brief ON editorial_decisions(brief_id,created_at);
 CREATE INDEX IF NOT EXISTS idx_editorial_decisions_status ON editorial_decisions(decision,priority);
+CREATE TABLE IF NOT EXISTS ai_script_drafts (
+ draft_id TEXT PRIMARY KEY,
+ brief_id TEXT NOT NULL,
+ writer TEXT NOT NULL CHECK (length(trim(writer)) > 0),
+ analysis_json TEXT NOT NULL,
+ script_json TEXT NOT NULL,
+ status TEXT NOT NULL DEFAULT 'DRAFT_REVIEW_REQUIRED'
+   CHECK (status IN ('DRAFT_REVIEW_REQUIRED','APPROVED_FOR_PRODUCTION','REJECTED')),
+ created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ reviewed_by TEXT,
+ reviewed_at TEXT,
+ review_notes TEXT,
+ FOREIGN KEY (brief_id) REFERENCES research_briefs(brief_id)
+);
+CREATE INDEX IF NOT EXISTS idx_ai_script_drafts_brief ON ai_script_drafts(brief_id,created_at);
+CREATE INDEX IF NOT EXISTS idx_ai_script_drafts_status ON ai_script_drafts(status);
 CREATE TABLE IF NOT EXISTS script_drafts (
  draft_id TEXT PRIMARY KEY,
  brief_id TEXT NOT NULL,
@@ -116,7 +132,7 @@ CREATE INDEX IF NOT EXISTS idx_sources_feed_id ON sources(feed_id);
 """
 
 def connect_database(path: str | Path = ":memory:") -> sqlite3.Connection:
-    connection = sqlite3.connect(str(path))
+    connection = sqlite3.connect(str(path), check_same_thread=False)
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA foreign_keys = ON")
     return connection

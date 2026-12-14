@@ -71,9 +71,11 @@ Automation must not publish unverified or unchecked material. A human approval g
 
 ## Project status
 
-**Development Days 1–7: implemented and CI-verified in GitHub.** Day 7 includes source-traceable script drafting with reviewed Bangla and English variants. The latest code verification passed 79 tests in GitHub Actions run #90 (0.31s). This verifies deterministic localized script assembly only; TTS, video, YouTube, 24/7 hosting, and full end-to-end newsroom operation remain pending/unverified.
+**Development Days 1–7:** implemented and CI-verified. On 2026-12-14, Groq Free-tier inference and a live RSS-to-AI-analyst component path were verified in GitHub Actions. The AI analyst remains an evidence-referenced draft and does not independently verify truth.
 
-Live feed and LLM account operations still require external configuration and real-world verification; AI output remains a human-review draft and never publishes automatically. Google Drive sync, production deployment, live publishing, and real newsroom operation remain unverified/not enabled.
+**Private-beta newsroom dashboard:** a Streamlit app is now included at `app.py`. It supports human-reviewed RSS source registration, live feed collection, research briefs, Groq analysis, bilingual English/Bangla script drafts with source-ID validation, editorial review, and JSON export. Scripts remain unpublished until later production steps; a human approval gate is mandatory. Deployment instructions: `docs/STREAMLIT_DEPLOYMENT.md`.
+
+**Not included / not verified:** TTS/audio, video assembly, YouTube API publishing, channel analytics, durable database storage, automated scheduling, and 24/7 production reliability. Streamlit Community Cloud free storage is ephemeral; this beta is not a durable newsroom archive or a fully automated broadcast system.
 
 - Development Master Archive — Days 1–4: docs/DAY_01_TO_04_MASTER_ARCHIVE.md
 - Research Subsystem Guide: docs/RESEARCH_SUBSYSTEM_GUIDE.md
@@ -88,7 +90,7 @@ Live feed and LLM account operations still require external configuration and re
 - Master Plan: docs/MASTER_PLAN.md
 - Architecture: docs/ARCHITECTURE.md
 
-## Script drafting milestone
+## Private-beta dashboard\nSee `docs/STREAMLIT_DEPLOYMENT.md` for free hosting setup and required deployment secrets.\n\n## Script drafting milestone
 Day 7 adds an editorially gated, source-traceable script draft stage. Drafts
 are deterministic templates based on approved and selected research briefs;
 they are not yet LLM-generated. Each draft remains pending human review.
