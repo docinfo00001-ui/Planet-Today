@@ -22,6 +22,7 @@ from planet_today.research_subsystem import (
 )
 from planet_today.script_acceptance import apply_fact_parity_review
 from planet_today.source_registry import list_feeds, register_feed, review_feed
+from planet_today.newsroom_workflow import run_approved_newsroom_workflow
 
 st.set_page_config(page_title="Planet Today Newsroom", page_icon="🌍", layout="wide")
 st.title("🌍 Planet Today")
@@ -66,7 +67,7 @@ def run_model(prompt: str) -> str:
         raise RuntimeError("PLANET_TODAY_LLM_API_KEY is not configured in deployment secrets.")
     return call_configured_model(prompt)
 
-sources_tab, newsroom_tab, drafts_tab = st.tabs(["1 · Sources", "2 · Research desk", "3 · Script review"])
+sources_tab, newsroom_tab, drafts_tab, production_tab = st.tabs(["1 · Sources", "2 · Research desk", "3 · Script review", "4 · Production studio"])
 
 with sources_tab:
     st.subheader("Reviewed RSS sources")
@@ -251,6 +252,32 @@ with drafts_tab:
                             st.rerun()
                 st.download_button("Download bilingual script JSON", data=json.dumps(script, ensure_ascii=False, indent=2),
                                    file_name=f"planet-today-{draft['draft_id']}.json", mime="application/json")
+
+
+with production_tab:
+    st.subheader("Day 1–12 · Single production workflow")
+    st.caption("Approved research + selected story + approved bilingual script + Day 8 parity sign-off → visuals → voice → MP4 → technical QC. This workflow never publishes.")
+    approved_drafts = [d for d in list_ai_script_drafts(db) if d["status"] == "APPROVED_FOR_PRODUCTION"]
+    if not approved_drafts:
+        st.info("No script is approved for production. Complete research approval, editorial selection, bilingual fact-parity review, and script approval first.")
+    else:
+        choices = {f"{d['draft_id']} · {d['created_at']}": d for d in approved_drafts}
+        selected = st.selectbox("Choose approved bilingual script", list(choices), key="production_draft_choice")
+        chosen = choices[selected]
+        st.write("**Draft status:** APPROVED_FOR_PRODUCTION")
+        if st.button("Run complete newsroom production workflow", type="primary", key="run_single_newsroom_workflow"):
+            output_dir = Path(os.environ.get("PLANET_TODAY_OUTPUT_DIR", "outputs/production"))
+            try:
+                outcome = run_approved_newsroom_workflow(db, chosen["draft_id"], output_dir)
+                st.session_state["last_production_workflow"] = outcome
+                st.rerun()
+            except Exception as exc:
+                st.error(f"Production workflow failed: {type(exc).__name__}: {exc}")
+    if st.session_state.get("last_production_workflow"):
+        outcome = st.session_state["last_production_workflow"]
+        st.write(f"**Workflow status:** {outcome.get('status')}")
+        st.json(outcome)
+        st.warning("Owner approval is still required. Public upload/publishing is disabled; QC PASS does not publish content.")
 
 st.divider()
 st.caption("Private beta · Groq model access is controlled by the configured API key. SQLite storage on free hosting may be ephemeral. No audio/video generation, YouTube upload, scheduled publishing, or 24/7 reliability is claimed.")
