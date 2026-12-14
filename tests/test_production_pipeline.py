@@ -34,14 +34,30 @@ def setup_approved_draft():
     db.commit()
     review_research_brief(db, "brief-1", "APPROVED", "editor", "Reviewed source")
     decision_id = record_editorial_decision(db, "brief-1", "SELECTED", "editor", 5, "Selected")
+    fact_ledger = [{
+        "fact_id": "fact-1",
+        "canonical_fact": "A public institution issued a statement.",
+        "entities": ["Public institution"],
+        "quantities": [], "source_ids": ["source-1"],
+    }]
+    coverage = [{
+        "fact_id": "fact-1",
+        "excerpt": "A public institution issued a statement.",
+        "alignment_status": "MATCHED",
+        "entities": ["Public institution"],
+        "quantities": [],
+    }]
     script = {
+        "fact_ledger": fact_ledger,
+        "parity_review": {"decision": "APPROVED", "reviewer": "editor",
+                          "reviewed_at": "2026-12-14T20:00:00Z"},
         "languages": {
             "en": {"language": "en", "headline": "Institution issues statement",
                    "narration": "A public institution issued a statement, according to the cited report.",
-                   "source_ids": ["source-1"]},
+                   "source_ids": ["source-1"], "fact_coverage": coverage},
             "bn": {"language": "bn", "headline": "প্রতিষ্ঠান বিবৃতি প্রকাশ করেছে",
                    "narration": "প্রতিবেদন অনুযায়ী, একটি সরকারি প্রতিষ্ঠান বিবৃতি প্রকাশ করেছে।",
-                   "source_ids": ["source-1"]},
+                   "source_ids": ["source-1"], "fact_coverage": coverage},
         },
         "human_review_required": True, "publication_status": "NOT_PUBLISHED",
     }
@@ -84,3 +100,19 @@ def test_pipeline_never_marks_preview_as_published(tmp_path):
     assert result["publication_status"] == "NOT_PUBLISHED"
     assert result["human_review_required"] is True
     assert result["owner_approval_required"] is True
+
+
+
+def test_pipeline_blocks_missing_day08_parity_signoff(tmp_path):
+    db, draft_id, _ = setup_approved_draft()
+    row = db.execute("SELECT script_json FROM ai_script_drafts WHERE draft_id=?", (draft_id,)).fetchone()
+    script = json.loads(row["script_json"])
+    script.pop("parity_review")
+    db.execute("UPDATE ai_script_drafts SET script_json=? WHERE draft_id=?",
+               (json.dumps(script, ensure_ascii=False), draft_id))
+    db.commit()
+    try:
+        prepare_production_preview(db, draft_id, tmp_path, tts_engine=FakeEngine())
+        assert False, "production must be blocked without Day 8 parity signoff"
+    except ValueError as exc:
+        assert "parity review must be APPROVED" in str(exc)

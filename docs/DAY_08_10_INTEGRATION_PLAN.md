@@ -25,3 +25,15 @@ Status: IN PROGRESS — integration branch created 2026-12-14.
 
 ## Current limitations
 This branch is a workstream record, not evidence that integration or real neural audio is complete. No paid provider or credit is authorized.
+
+
+## Day 8 semantic parity implementation — 2026-12-14
+
+- Added a canonical fact ledger. Each fact has a stable fact ID, canonical statement, exact entity list, exact quantity/date/unit list, and source IDs.
+- Added per-language fact coverage. English and Bangla each require a supporting script excerpt for every fact, a MATCHED status, and exact entity/quantity preservation.
+- Enforced identical source provenance and editorial-decision IDs across both language versions.
+- Added a human editor parity attestation with reviewer identity and ISO-8601 timestamp. Meaning-level translation equivalence cannot be proven by string matching alone; the editor must compare both language excerpts against the canonical source facts.
+- Added a Script Review dashboard workflow to record the fact ledger and both language mappings. Saving a parity review resets the script's production approval so the revised package must be reviewed again.
+- Production preview now fails closed if any language, fact, source, entity, quantity, or parity sign-off is missing or inconsistent.
+- Added focused tests for missing Bangla facts, entity/quantity mismatch, source mismatch, duplicate fact IDs, missing sign-off, and parity review persistence.
+- Scope boundary: this verifies traceability and deterministic parity fields. It does not independently establish that the canonical facts are true; editors must verify them against source material. The actual news story still needs a real newsroom editor to complete the fact ledger and review.

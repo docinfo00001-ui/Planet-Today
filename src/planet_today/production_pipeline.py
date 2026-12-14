@@ -72,11 +72,17 @@ def prepare_production_preview(connection, draft_id: str, output_dir: str | Path
             "language": lang, "headline": version.get("headline", ""),
             "narration": version.get("narration", ""), "opening": opening, "closing": closing,
             "sources": sources_by_language.get(lang, []),
+            "fact_coverage": version.get("fact_coverage", []),
             "editorial_decision_id": decision["decision_id"],
             "human_review_required": True,
         }
-    package = {"language_versions": versions, "human_review_required": True,
-               "publication_status": "NOT_PUBLISHED"}
+    package = {
+        "language_versions": versions,
+        "fact_ledger": script.get("fact_ledger"),
+        "parity_review": script.get("parity_review"),
+        "human_review_required": True,
+        "publication_status": "NOT_PUBLISHED",
+    }
     defects = validate_bilingual_script_package(package)
     if defects:
         raise ValueError("Bilingual package validation failed: " + "; ".join(defects))
