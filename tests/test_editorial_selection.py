@@ -57,6 +57,8 @@ def test_only_allowed_decisions_and_priority_range_are_accepted():
         record_editorial_decision(db, "brief-1", "PUBLISHED", "chief-editor", 5, "reason")
     with pytest.raises(ValueError, match="priority"):
         record_editorial_decision(db, "brief-1", "DEFERRED", "chief-editor", 0, "reason")
+    with pytest.raises(ValueError, match="priority"):
+        record_editorial_decision(db, "brief-1", "DEFERRED", "chief-editor", True, "reason")
 
 
 def test_reviewer_and_rationale_are_required_and_unknown_brief_rejected():
