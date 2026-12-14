@@ -12,12 +12,10 @@ from urllib.error import HTTPError, URLError
 
 def call_configured_model(prompt: str, timeout: float = 30.0) -> str:
     api_key = os.environ.get("PLANET_TODAY_LLM_API_KEY", "").strip()
-    base_url = os.environ.get("PLANET_TODAY_LLM_BASE_URL", "https://api.openai.com/v1").rstrip("/")
-    model = os.environ.get("PLANET_TODAY_LLM_MODEL", "").strip()
+    base_url = os.environ.get("PLANET_TODAY_LLM_BASE_URL", "https://api.groq.com/openai/v1").rstrip("/")
+    model = os.environ.get("PLANET_TODAY_LLM_MODEL", "openai/gpt-oss-20b").strip()
     if not api_key:
         raise RuntimeError("PLANET_TODAY_LLM_API_KEY is not configured")
-    if not model:
-        raise RuntimeError("PLANET_TODAY_LLM_MODEL is not configured")
     if not base_url.startswith("https://"):
         raise ValueError("LLM API base URL must use HTTPS")
     payload = json.dumps({
