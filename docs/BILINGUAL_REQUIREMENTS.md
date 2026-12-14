@@ -61,3 +61,10 @@ Do not mark bilingual capability complete until:
 
 ## Project-wide scope confirmation
 This file is subordinate to and must be read together with the authoritative `docs/PROJECT_LANGUAGE_POLICY.md`. The requirement is not limited to writing and voice: it applies to every relevant Planet Today agent, interface, task handoff, report, notification, editorial/research workflow, media output, YouTube operation, and future website, magazine, or media-network product.
+
+## 2026-12-14 implementation update — script text variants
+- Implemented optional English (`en`) and Bangla (`bn`) script variants in `create_script_draft`.
+- The service requires reviewed localized headlines and summaries for each requested language; it does not invent or machine-translate missing Bangla content.
+- Both variants preserve the same source records and remain human-review-required.
+- CI run #90 / 49291830902: **79 passed in 0.31s**; logs inspected.
+- This verifies deterministic bilingual script assembly only. Actual voice generation, audio fidelity, bilingual video, and end-to-end newsroom acceptance remain NOT IMPLEMENTED / NOT VERIFIED.
