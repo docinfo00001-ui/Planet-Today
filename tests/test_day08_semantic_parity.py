@@ -10,7 +10,7 @@ def valid_package():
                 "quantities": ["12", "2026-12-01"]}
     version = lambda lang, headline, narration: {
         "language": lang, "headline": headline, "narration": narration,
-        "opening": narration, "closing": narration, "sources": [source],
+        "opening": narration, "closing": narration, "sources": [dict(source)],
         "editorial_decision_id": "decision-1", "human_review_required": True,
         "fact_coverage": [coverage],
     }
