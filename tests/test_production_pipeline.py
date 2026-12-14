@@ -38,7 +38,7 @@ def setup_approved_draft():
         "fact_id": "fact-1",
         "canonical_fact": "A public institution issued a statement.",
         "entities": ["Public institution"],
-        "quantities": [],
+        "quantities": [], "source_ids": ["source-1"],
     }]
     coverage = [{
         "fact_id": "fact-1",
