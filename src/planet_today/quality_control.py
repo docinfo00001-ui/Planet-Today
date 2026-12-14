@@ -7,7 +7,7 @@ from pathlib import Path
 def inspect_media_package(*, video_path: str | Path, language: str,
                            script_text: str, source_ids: list[str],
                            captions_language: str, owner_approved: bool = False) -> dict:
-    """Return QC defects; this function never publishes or uploads content."""
+    """Run media QC independently from the owner's final release decision."""
     defects: list[str] = []
     video = Path(video_path)
     if language not in {"en", "bn"}:
@@ -20,12 +20,21 @@ def inspect_media_package(*, video_path: str | Path, language: str,
         defects.append("traceable source IDs are required")
     if captions_language != language:
         defects.append("caption language must match video language")
-    if not owner_approved:
-        defects.append("owner approval is required before publication")
+
+    qc_passed = not defects
+    if not qc_passed:
+        release_status = "BLOCKED_QC_FAILURE"
+    elif not owner_approved:
+        release_status = "BLOCKED_OWNER_APPROVAL"
+    else:
+        release_status = "OWNER_APPROVED"
+
     return {
-        "status": "PASS" if not defects else "FAIL",
+        "status": "PASS" if qc_passed else "FAIL",
         "defects": defects,
         "language": language,
+        "qc_passed": qc_passed,
+        "release_status": release_status,
         "publication_status": "NOT_PUBLISHED",
         "owner_approved": owner_approved,
     }
