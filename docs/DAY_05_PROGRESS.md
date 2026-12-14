@@ -45,7 +45,7 @@ Status: IMPLEMENTED AND CI-VERIFIED — extended research subsystem.
 - Persistent brief storage and human review lifecycle: implemented and tested.
 
 ## Remaining limitations — not falsely marked solved
-- Live RSS/network fetching and scheduled polling are not implemented. Caller must supply RSS XML. This avoids introducing unsafe arbitrary URL fetching/SSRF exposure before a controlled fetcher, domain allowlist, timeout/size limits, and operational policy exist.
+- Scheduled polling is not implemented. A guarded live RSS fetcher now exists and has been exercised against one real publisher endpoint in an isolated CI probe; this does not make the newsroom a continuously running service.
 - Publisher count is a count of publisher labels, not proof of distinct ownership, editorial independence, or independent reporting. That requires a verified publisher identity/ownership registry and documented methodology.
 - No LLM research synthesis, article-body extraction, claim extraction, or AI-generated narrative summaries are enabled.
 - Similarity clustering can create false positives and false negatives. Editors must confirm same-event grouping and inspect source material.
@@ -60,7 +60,7 @@ The Day 5 local research pipeline is implemented and regression-tested. It is no
 ### Live RSS connector
 - Added `live_feed_connector.py` and `run_live_research_cycle`.
 - HTTPS-only; active human-reviewed feed required; exact registered URL; DNS answers must be globally routable; socket connects to validated IP with TLS hostname verification; redirects/proxies disabled; bounded timeout and response size.
-- No actual publisher feed has yet been fetched in a production environment. Automated tests mock the HTTP response.
+- Live technical verification: GitHub Actions run #49295107119 / job #151672287242 fetched the BBC News World HTTPS RSS endpoint through the real connector; 23 items parsed and 23 source records inserted into an ephemeral in-memory database. Job logs inspected. This is a CI technical probe, not production onboarding.
 
 ### Publisher identity and ownership verification
 - Added `publisher_identities` table and `publisher_identity.py`.
@@ -82,5 +82,15 @@ The Day 5 local research pipeline is implemented and regression-tested. It is no
 ### Remaining real-world verification
 - Configure an LLM API key/model in the deployment secret store before a live AI analysis.
 - Onboard and review real publisher identity/ownership evidence.
-- Run a real reviewed HTTPS RSS feed through the connector in an approved environment.
+- Complete legal/source-rights review and onboard approved publisher feeds before any commercial/monetized production use. BBC terms require permission for business use of its RSS feeds; the BBC probe was technical-only and must not be treated as production source approval.
 - These are external account/source operations and are not claimed complete by mocked tests.
+
+
+### Live RSS verification update — 2026-12-14
+- Added isolated probe workflow: `.github/workflows/live-rss-probe.yml`, commit `35099f9abf4a2274fa64587347f722ad14ecd49f`.
+- Live connector CI run #49295107119 completed SUCCESS; job #151672287242 logs inspected.
+- Actual output: 23 parsed items; 23 inserted and verified in ephemeral SQLite; HTTPS pinned-IP/no-redirect mode.
+- Full suite on the same implementation commit: run #49295107013 — SUCCESS, 80 passed in 0.31s; logs inspected.
+- Documentation-only regression after recording the result: run #49295200345 — SUCCESS, 80 passed in 0.32s.
+- Rights boundary: BBC business use requires permission; no commercial feed rights were inferred from technical availability.
+- Updated status: live RSS connector technical smoke test completed for one endpoint. Scheduled polling, multiple publisher validation, production storage/monitoring, source-rights clearance and real newsroom editorial review remain open.
