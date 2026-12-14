@@ -8,9 +8,15 @@ def test_provider_requires_api_key_and_model():
     with patch.dict("os.environ", {}, clear=True):
         with pytest.raises(RuntimeError, match="API_KEY"):
             call_configured_model("test")
+    # Model and base URL have safe Groq Free-plan defaults; only the key is required.
     with patch.dict("os.environ", {"PLANET_TODAY_LLM_API_KEY":"secret"}, clear=True):
-        with pytest.raises(RuntimeError, match="MODEL"):
-            call_configured_model("test")
+        payload={"choices":[{"message":{"content":"{}"}}]}
+        class Response:
+            def __enter__(self): return self
+            def __exit__(self,*args): pass
+            def read(self,n): return json.dumps(payload).encode()
+        with patch("planet_today.llm_provider.urlopen",return_value=Response()):
+            assert call_configured_model("test")=="{}"
 
 
 def test_provider_sends_configured_model_and_returns_content():
