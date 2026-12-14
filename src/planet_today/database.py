@@ -79,6 +79,18 @@ CREATE TABLE IF NOT EXISTS research_briefs (
  generated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
  reviewed_by TEXT, reviewed_at TEXT, review_notes TEXT
 );
+CREATE TABLE IF NOT EXISTS editorial_decisions (
+ decision_id TEXT PRIMARY KEY,
+ brief_id TEXT NOT NULL,
+ decision TEXT NOT NULL CHECK (decision IN ('SHORTLISTED','SELECTED','DEFERRED','REJECTED')),
+ priority INTEGER NOT NULL CHECK (priority BETWEEN 1 AND 5),
+ rationale TEXT NOT NULL CHECK (length(trim(rationale)) > 0),
+ reviewer TEXT NOT NULL CHECK (length(trim(reviewer)) > 0),
+ created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ FOREIGN KEY (brief_id) REFERENCES research_briefs(brief_id)
+);
+CREATE INDEX IF NOT EXISTS idx_editorial_decisions_brief ON editorial_decisions(brief_id,created_at);
+CREATE INDEX IF NOT EXISTS idx_editorial_decisions_status ON editorial_decisions(decision,priority);
 CREATE INDEX IF NOT EXISTS idx_research_briefs_status ON research_briefs(editorial_status, generated_at);
 CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status);
 CREATE INDEX IF NOT EXISTS idx_sources_story_id ON sources(story_id);
