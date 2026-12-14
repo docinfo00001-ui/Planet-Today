@@ -1,10 +1,10 @@
-from planet_today.script_acceptance import validate_bilingual_script_package
+from planet_today.script_acceptance import apply_fact_parity_review, validate_bilingual_script_package
 
 
 def valid_package():
     source = {"source_id": "src-1", "publisher": "Example News", "url": "https://example.com/a"}
     fact = {"fact_id": "fact-1", "canonical_fact": "The council approved 12 projects on 2026-12-01.",
-            "entities": ["City Council"], "quantities": ["12", "2026-12-01"]}
+            "entities": ["City Council"], "quantities": ["12", "2026-12-01"], "source_ids": ["src-1"]}
     coverage = {"fact_id": "fact-1", "excerpt": "The council approved 12 projects.",
                 "alignment_status": "MATCHED", "entities": ["City Council"],
                 "quantities": ["12", "2026-12-01"]}
@@ -65,3 +65,31 @@ def test_rejects_duplicate_fact_ids_and_missing_review_identity():
     errors = validate_bilingual_script_package(package)
     assert any("fact_ledger contains duplicate fact IDs" in error for error in errors)
     assert any("parity reviewer identity is required" in error for error in errors)
+
+
+
+def test_apply_fact_parity_review_attaches_both_language_maps():
+    script = {"languages": {"en": {"headline": "Title"}, "bn": {"headline": "শিরোনাম"}}}
+    payload = {
+        "fact_ledger": [{"fact_id": "F1", "canonical_fact": "A fact",
+                         "entities": [], "quantities": [], "source_ids": ["S1"]}],
+        "en_fact_coverage": [{"fact_id": "F1", "excerpt": "A fact",
+                              "alignment_status": "MATCHED", "entities": [], "quantities": []}],
+        "bn_fact_coverage": [{"fact_id": "F1", "excerpt": "একটি তথ্য",
+                              "alignment_status": "MATCHED", "entities": [], "quantities": []}],
+    }
+    result = apply_fact_parity_review(script, payload, "editor", "2026-12-14T20:00:00Z")
+    assert result["languages"]["en"]["fact_coverage"] == payload["en_fact_coverage"]
+    assert result["languages"]["bn"]["fact_coverage"] == payload["bn_fact_coverage"]
+    assert result["parity_review"]["decision"] == "APPROVED"
+
+
+def test_apply_fact_parity_review_rejects_missing_language_mapping():
+    script = {"languages": {"en": {"headline": "Title"}}}
+    payload = {"fact_ledger": [{"fact_id": "F1", "canonical_fact": "A fact"}],
+               "en_fact_coverage": [], "bn_fact_coverage": []}
+    try:
+        apply_fact_parity_review(script, payload, "editor", "2026-12-14T20:00:00Z")
+        assert False, "both language versions are mandatory"
+    except ValueError as exc:
+        assert "both English and Bangla" in str(exc)
