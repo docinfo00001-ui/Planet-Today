@@ -36,3 +36,11 @@ For each meaningful execution, record:
 - Final verification: Run #83 / 49290651981 — success; 75 passed in 0.33s; job logs inspected.
 - Commit with final implementation: e072788e880c7b7740edca4d9263d0a6e4088253.
 - Limitation: deterministic template only; no live LLM script generation, real editorial case, or publication.
+
+## 2026-12-14 — Bilingual script writing extension
+- Intended action: implement Bangla + English script variants without unsafe automatic translation.
+- RED evidence: run #89 / 49291729272 — 75 passed, 4 failed because the new language-selection interface was not implemented yet.
+- Implementation: `create_script_draft(..., languages=["en", "bn"])` now assembles each requested language from reviewed localized content; missing localized text is rejected; source references are shared; Bangla Unicode is retained; audit event records language set.
+- GREEN evidence: run #90 / 49291830902 — success; 79 passed in 0.31s; job logs inspected.
+- Commit: `7e7bbf9a954c4749c851300efac2dddfe8e1ad28`.
+- Remaining: actual English/Bangla TTS, voice quality review, bilingual video, and project-wide language propagation across all agents/interfaces are not yet implemented or verified.
