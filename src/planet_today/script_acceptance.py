@@ -82,8 +82,18 @@ def validate_bilingual_script_package(package: dict) -> list[str]:
             errors.append("each fact_ledger entry requires fact_id and canonical_fact")
             continue
         fact_ids.append(fact["fact_id"])
-        if not isinstance(fact.get("entities"), list) or not isinstance(fact.get("quantities"), list):
-            errors.append(f"{fact['fact_id']}: canonical entities and quantities must be explicit lists")
+        if (not isinstance(fact.get("entities"), list)
+                or not isinstance(fact.get("quantities"), list)
+                or not isinstance(fact.get("source_ids"), list) or not fact.get("source_ids")):
+            errors.append(f"{fact['fact_id']}: canonical entities, quantities and source_ids must be explicit lists")
+        else:
+            for language in sorted(REQUIRED_LANGUAGES & set(versions)):
+                version = versions[language]
+                if isinstance(version, dict):
+                    available = {source.get("source_id") for source in version.get("sources", [])
+                                 if isinstance(source, dict)}
+                    if not set(fact["source_ids"]).issubset(available):
+                        errors.append(f"{language}: {fact['fact_id']} references a source absent from its source list")
     if len(fact_ids) != len(set(fact_ids)):
         errors.append("fact_ledger contains duplicate fact IDs")
 
@@ -131,3 +141,32 @@ def validate_bilingual_script_package(package: dict) -> list[str]:
     if package.get("human_review_required") is not True:
         errors.append("package-level human review gate must remain enabled")
     return errors
+
+
+
+def apply_fact_parity_review(script: dict, review_payload: dict, reviewer: str,
+                             reviewed_at: str) -> dict:
+    """Attach an editor-prepared canonical fact ledger and both language mappings."""
+    if not isinstance(script, dict) or not isinstance(review_payload, dict):
+        raise ValueError("script and parity review payload must be JSON objects")
+    fact_ledger = review_payload.get("fact_ledger")
+    en_coverage = review_payload.get("en_fact_coverage")
+    bn_coverage = review_payload.get("bn_fact_coverage")
+    if not isinstance(fact_ledger, list) or not fact_ledger:
+        raise ValueError("fact_ledger must contain at least one canonical fact")
+    if not isinstance(en_coverage, list) or not isinstance(bn_coverage, list):
+        raise ValueError("English and Bangla fact coverage must both be lists")
+    if not reviewer.strip() or not _valid_timestamp(reviewed_at):
+        raise ValueError("reviewer and valid ISO-8601 review timestamp are required")
+    updated = dict(script)
+    updated["fact_ledger"] = fact_ledger
+    updated["parity_review"] = {
+        "decision": "APPROVED", "reviewer": reviewer.strip(), "reviewed_at": reviewed_at,
+    }
+    updated_languages = dict(script.get("languages", {}))
+    if not isinstance(updated_languages.get("en"), dict) or not isinstance(updated_languages.get("bn"), dict):
+        raise ValueError("both English and Bangla script versions are required")
+    updated_languages["en"] = dict(updated_languages["en"], fact_coverage=en_coverage)
+    updated_languages["bn"] = dict(updated_languages["bn"], fact_coverage=bn_coverage)
+    updated["languages"] = updated_languages
+    return updated
