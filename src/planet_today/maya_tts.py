@@ -1,0 +1,44 @@
+"""Optional self-hosted Maya 2 Native TTS adapter (no hosted/paid API)."""
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+
+def generate_maya_preview(*, text: str, language: str, voice: str,
+                          output_path: str | Path, script_editorially_approved: bool = False,
+                          engine: Any = None) -> dict:
+    """Generate a local review sample. Owner publication approval is a separate later gate."""
+    if not script_editorially_approved:
+        raise ValueError("TTS preview requires an editorial-approved script")
+    if language not in {"en", "bn"}:
+        raise ValueError("language must be en or bn")
+    if not text.strip() or not voice.strip():
+        raise ValueError("text and an explicitly selected voice are required")
+
+    if engine is None:
+        try:
+            from maya3 import Maya3TTS
+        except ImportError as exc:
+            raise RuntimeError(
+                "Maya 2 Native runtime is not installed; use a free compatible Linux/CUDA runtime"
+            ) from exc
+        engine = Maya3TTS.from_pretrained("maya-research/maya2-native", max_seats=1)
+
+    audio = engine.generate(text, lang=language, voice=voice)
+    target = Path(output_path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        import soundfile as sf
+    except ImportError as exc:
+        raise RuntimeError("soundfile is required to write the local WAV preview") from exc
+    sf.write(str(target), audio, 24000)
+    if not target.is_file() or target.stat().st_size <= 44:
+        target.unlink(missing_ok=True)
+        raise RuntimeError("Maya 2 Native returned an empty or invalid WAV preview")
+    return {
+        "path": str(target), "format": "wav", "sample_rate": 24000,
+        "language": language, "voice": voice, "provider": "Maya 2 Native",
+        "review_status": "AWAITING_OWNER_REVIEW", "publication_status": "NOT_PUBLISHED",
+        "human_review_required": True,
+    }
