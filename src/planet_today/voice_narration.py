@@ -32,8 +32,11 @@ def generate_narration(*, text: str, language: str, output_path: str | Path,
     voice = LANGUAGE_VOICES[language][0]
     target = Path(output_path)
     target.parent.mkdir(parents=True, exist_ok=True)
-    completed = subprocess.run([executable, "-v", voice, "-w", str(target), text],
-                               capture_output=True, text=True, check=False)
+    try:
+        completed = subprocess.run([executable, "-v", voice, "-w", str(target), text],
+                                   capture_output=True, text=True, check=False)
+    except FileNotFoundError as exc:
+        raise RuntimeError(f"TTS engine executable not found: {executable}") from exc
     if completed.returncode != 0:
         target.unlink(missing_ok=True)
         raise RuntimeError(f"TTS engine failed: {completed.stderr.strip() or completed.returncode}")
