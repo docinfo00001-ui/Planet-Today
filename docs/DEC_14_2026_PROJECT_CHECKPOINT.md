@@ -36,3 +36,13 @@ Proceed one day at a time. Save implementation and documentation to GitHub, run 
 
 ## Immediate next decision
 Clarify the intended delivery target for a usable first agent: Android phone interface, browser-based web app, or a local installable package. A physical robot/device is a separate hardware project.
+
+
+## 2026-12-14 — Verified operational checkpoint update
+- Cross-stage Day 1–7 integration acceptance: completed and CI-verified; run #49292821148, 80 passed.
+- Live RSS connector technical probe: completed against BBC News World through the actual guarded HTTPS connector; run #49295107119 / job #151672287242; 23 items parsed and 23 source records inserted into an ephemeral in-memory SQLite database; job logs inspected.
+- Regression after probe/docs: run #49295107013 — 80 passed in 0.31s; documentation update runs #49295200345 — 80 passed in 0.32s and #49295296226 — 80 passed in 0.70s.
+- New live probe workflow: `.github/workflows/live-rss-probe.yml`, commit `35099f9abf4a2274fa64587347f722ad14ecd49f`.
+- Day 5 status: live RSS technical smoke test verified for one endpoint. Scheduled polling, multi-publisher testing, production storage/monitoring and legal rights clearance remain open.
+- Rights limitation: BBC business use of RSS feeds requires permission and may incur a fee. The BBC endpoint was used only for a technical CI probe; this does not approve it for commercial/monetized production.
+- Remaining pre-Day-8 gates: live AI model call (requires owner-approved credentials/budget), real editorial case/workflow, and final Day 1–7 system audit. No production newsroom or publication is claimed.
