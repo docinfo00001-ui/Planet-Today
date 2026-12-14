@@ -69,9 +69,9 @@ Automation must not publish unverified or unchecked material. A human approval g
 
 ## Project status
 
-**Development Days 1–6: implemented and CI-verified in GitHub.** Day 6 adds a separate human editorial decision history after a research brief has been approved. The complete suite passed 70 tests in GitHub Actions (Run #73). The Day 6 work is currently on the day-06-editorial-review branch and documented in a pull request; it has not yet been merged into main.
+**Development Days 1–6: implemented, merged, and CI-verified in GitHub.** Day 6 adds a separate human editorial decision history after a research brief has been approved. The complete suite passed 70 tests in the post-merge GitHub Actions run #74. Day 6 merge commit: 1191e7a0733f010d6812a14062013ae81c8a558d.
 
-Live feed and LLM account operations still require external configuration and real-world verification; AI output remains a human-review draft and never publishes automatically. External integrations, Drive sync, production deployment, and live publishing remain unverified/not enabled.
+Live feed and LLM account operations still require external configuration and real-world verification; AI output remains a human-review draft and never publishes automatically. Google Drive sync, production deployment, live publishing, and real newsroom operation remain unverified/not enabled.
 
 - Development Master Archive — Days 1–4: docs/DAY_01_TO_04_MASTER_ARCHIVE.md
 - Research Subsystem Guide: docs/RESEARCH_SUBSYSTEM_GUIDE.md
