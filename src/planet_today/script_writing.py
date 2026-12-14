@@ -31,7 +31,7 @@ def create_script_draft(
         (brief_id,),
     ).fetchone()
     if decision is None or decision["decision"] != "SELECTED":
-        raise ValueError("Script writing requires the latest editorial decision to be SELECTED")
+        raise ValueError("Script writing requires a selected editorial decision")
     if brief["editorial_status"] != "APPROVED":
         raise ValueError("Script writing requires an approved research brief")
 
