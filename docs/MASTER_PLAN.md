@@ -29,8 +29,8 @@ Build a bilingual (Bangla and English) global news operation, beginning with a Y
 
 The sequence is a planning baseline. Changes must be recorded in the decision log with date, reason, impact, and status.
 
-## Core language requirement
-English and Bangla are both required for writing, voice/narration, captions, and video output. Each language version must preserve the same approved facts and source traceability. See `docs/BILINGUAL_REQUIREMENTS.md` for acceptance evidence.
+## Project-wide language policy
+Bangla and English are mandatory first-class languages across the entire Planet Today project: every relevant agent, user-facing surface, task handoff, content workflow, writing output, voice/narration, captions, video, YouTube operations, and future website/magazine/media expansion. Language choice must propagate across agent handoffs and preserve factual parity. This is a cross-cutting system invariant, not a Script/Voice-only feature. See `docs/PROJECT_LANGUAGE_POLICY.md` and `docs/BILINGUAL_REQUIREMENTS.md`.
 
 ## MVP
 Produce one complete, fact-checked, publish-ready news video package with traceable sources and a human approval gate. Public publishing remains disabled until the workflow passes end-to-end checks and receives explicit approval.
