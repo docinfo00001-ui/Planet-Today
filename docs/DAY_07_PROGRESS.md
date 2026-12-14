@@ -28,3 +28,10 @@ Status: IMPLEMENTED AND CI-VERIFIED — bilingual text variants are supported wh
 - No bilingual video output has been generated or quality-checked.
 - No live story has passed the complete end-to-end workflow.
 - Human review remains mandatory; no scheduling or public publishing is performed.
+
+
+## Day 1–7 cross-stage integration acceptance
+- Added `tests/test_bilingual_newsroom_integration.py` to exercise the full reviewed fixture workflow: reviewed feeds → source records → research cluster/brief → reviewed claim evidence → fact-check verdict → research approval → editorial selection → bilingual script draft.
+- CI verification: GitHub Actions run #110 / ID `49292821148`, exact commit `8de6b3d419cf069c269fbcd56fbb1a858e98e0ef`; job `test` succeeded; full suite output **80 passed in 0.53s**. Job logs inspected.
+- The test uses inline RSS XML fixtures and fixture evidence; it proves integration behavior, not live publisher retrieval or independent real-world truth verification.
+- Status: **Cross-stage integration test completed and CI-verified.** Live RSS, live newsroom case, production deployment, and live LLM generation remain unverified/pending.
