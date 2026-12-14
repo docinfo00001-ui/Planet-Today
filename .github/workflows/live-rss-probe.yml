@@ -1,0 +1,59 @@
+name: Live RSS connector probe
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/live-rss-probe.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  live-rss-probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install project
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e .
+      - name: Fetch and parse one public RSS feed through Planet Today connector
+        run: |
+          python - <<'PY'
+          from planet_today.database import connect_database, initialize_database
+          from planet_today.source_registry import register_feed, review_feed
+          from planet_today.research_subsystem import run_live_research_cycle
+
+          feed_url = "https://feeds.bbci.co.uk/news/world/rss.xml"
+          db = connect_database()
+          initialize_database(db)
+          feed_id = register_feed(db, "BBC News World (technical probe only)", feed_url)
+          review_feed(
+              db, feed_id, "REVIEWED", "ci-live-probe",
+              "Temporary technical connectivity check; not production source approval."
+          )
+          result = run_live_research_cycle(db, feed_id)
+          assert result["network_fetch_performed"] is True
+          assert result["fetch_mode"] == "HTTPS_PINNED_IP_NO_REDIRECT"
+          assert result["parsed_items"] > 0, "Live feed returned no parseable RSS items"
+          stored = db.execute("SELECT COUNT(*) FROM sources").fetchone()[0]
+          assert stored == result["inserted_sources"]
+          print({
+              "status": "PASS",
+              "publisher": "BBC News World",
+              "parsed_items": result["parsed_items"],
+              "inserted_sources": result["inserted_sources"],
+              "stored_sources": stored,
+              "fetch_mode": result["fetch_mode"],
+              "database": "ephemeral in-memory CI database",
+              "content_disclosed": False,
+          })
+          PY
