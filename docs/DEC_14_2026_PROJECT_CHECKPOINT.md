@@ -46,3 +46,13 @@ Clarify the intended delivery target for a usable first agent: Android phone int
 - Day 5 status: live RSS technical smoke test verified for one endpoint. Scheduled polling, multi-publisher testing, production storage/monitoring and legal rights clearance remain open.
 - Rights limitation: BBC business use of RSS feeds requires permission and may incur a fee. The BBC endpoint was used only for a technical CI probe; this does not approve it for commercial/monetized production.
 - Remaining pre-Day-8 gates: live AI model call (requires owner-approved credentials/budget), real editorial case/workflow, and final Day 1–7 system audit. No production newsroom or publication is claimed.
+
+
+## Pending 3 — Live AI model verification (2026-12-14)
+- Reviewed the existing analyst and provider modules: `ai_research_analyst.py` and `llm_provider.py`.
+- Provider adapter is configured by `PLANET_TODAY_LLM_API_KEY`, `PLANET_TODAY_LLM_MODEL`, and optional HTTPS `PLANET_TODAY_LLM_BASE_URL`; no API key is stored in source.
+- Existing provider tests cover missing credentials/model, mocked request construction and response parsing, and rejection of insecure HTTP endpoints.
+- Regression evidence: GitHub Actions run #49295380344 — SUCCESS, 80 passed in 0.49s; job logs inspected.
+- Added `docs/AI_LIVE_MODEL_VERIFICATION_RUNBOOK.md` with a one-request synthetic-data acceptance procedure and no-secret logging rules.
+- **Live external model call NOT performed.** The available project context contains no owner-approved provider/model and spend limit, and repository tools do not provide verifiable secret-value access. A live request may incur charges, so "finish Pending 3" is not treated as spend authorization.
+- Status: adapter implemented and mock-tested; live model verification remains BLOCKED pending explicit provider/model + maximum spend (or confirmed free quota) approval and secure credential configuration. No model output, cost, or live provider success is claimed.
