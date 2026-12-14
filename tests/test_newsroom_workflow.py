@@ -63,3 +63,33 @@ def test_single_workflow_rejects_unapproved_script(tmp_path):
         assert False, "unapproved script must not enter production"
     except ValueError as exc:
         assert "APPROVED_FOR_PRODUCTION" in str(exc)
+
+
+def test_single_workflow_builds_and_qc_checks_both_mp4s_with_test_tts(tmp_path):
+    import shutil
+    import pytest
+
+    ffmpeg, ffprobe = shutil.which("ffmpeg"), shutil.which("ffprobe")
+    if not ffmpeg or not ffprobe:
+        pytest.skip("FFmpeg/ffprobe are installed in CI; skip on runtimes without media tools")
+
+    class TestEngine:
+        def generate(self, text, *, lang, voice, normalize):
+            assert text.strip() and lang in {"en", "bn"} and voice and normalize
+            return [0.0] * 24000
+
+    db, draft_id = _approved_draft()
+    result = run_approved_newsroom_workflow(
+        db, draft_id, tmp_path, tts_engine=TestEngine(), ffmpeg=ffmpeg, ffprobe=ffprobe
+    )
+    assert result["status"] == "REVIEW_REQUIRED"
+    assert set(result["videos"]) == {"en", "bn"}
+    assert set(result["quality_control"]) == {"en", "bn"}
+    for language in ("en", "bn"):
+        assert result["quality_control"][language]["status"] == "PASS"
+        assert result["quality_control"][language]["metadata"]["video_codec"] == "h264"
+        assert result["quality_control"][language]["metadata"]["audio_codec"] == "aac"
+        assert result["quality_control"][language]["metadata"]["width"] == 1280
+        assert result["quality_control"][language]["metadata"]["height"] == 720
+        assert result["quality_control"][language]["release_status"] == "BLOCKED_OWNER_APPROVAL"
+    assert result["publication_status"] == "NOT_PUBLISHED"
