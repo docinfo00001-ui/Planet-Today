@@ -25,6 +25,26 @@ jobs:
           python -m pip install -r requirements.txt
       - name: Run automated tests
         run: python -m pytest
+      - name: Smoke-test Streamlit app startup
+        env:
+          PLANET_TODAY_ACCESS_PASSWORD: ci-only-test-password
+          PLANET_TODAY_DB_PATH: /tmp/planet-today-ci.sqlite3
+        run: |
+          set -euo pipefail
+          python -m py_compile app.py src/planet_today/ai_script_drafts.py
+          python -m streamlit run app.py --server.headless true --server.port 8501 --server.address 127.0.0.1 > /tmp/streamlit.log 2>&1 &
+          STREAMLIT_PID=$!
+          cleanup() { kill "$STREAMLIT_PID" 2>/dev/null || true; }
+          trap cleanup EXIT
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8501/_stcore/health >/dev/null; then
+              echo "PASS: Streamlit app started and health endpoint responded."
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/streamlit.log
+          exit 1
 
   groq-auth-check:
     runs-on: ubuntu-latest
