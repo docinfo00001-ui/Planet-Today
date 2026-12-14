@@ -100,3 +100,19 @@ publishers, and HTTPS URLs. Each version is append-only and remains
 DRAFT_REVIEW_REQUIRED. This is not a live LLM-generated script and does not
 independently verify facts. Human review is required before any later media work.
 See `docs/DAY_07_PLAN.md` and `docs/DAY_07_PROGRESS.md`.
+
+
+## Live RSS verification record (2026-12-14)
+The isolated GitHub Actions probe in `.github/workflows/live-rss-probe.yml`
+completed successfully (run #49295107119, job #151672287242, commit
+`35099f9abf4a2274fa64587347f722ad14ecd49f`). It fetched the BBC News World
+HTTPS RSS endpoint through the actual guarded connector, parsed 23 items, and
+inserted 23 source records into an ephemeral in-memory SQLite database. Decoded
+job logs confirmed the result and the `HTTPS_PINNED_IP_NO_REDIRECT` fetch mode.
+This is a technical smoke test only, not an endorsement or production feed
+onboarding. The probe does not persist data into a project database.
+
+**Rights gate:** BBC's published terms say business use of BBC RSS feeds requires
+permission and may incur a fee. Planet Today must not reuse BBC feed metadata in
+commercial/monetized production unless permission/licensing is confirmed.
+See https://downloads.bbc.co.uk/usingthebbc/bbc_terms_of_use.pdf (section 15).
