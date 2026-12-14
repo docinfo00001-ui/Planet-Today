@@ -34,11 +34,11 @@ A request may incur provider charges. No live request is to be initiated merely 
 - `src/planet_today/llm_provider.py` implements an HTTPS-only OpenAI-compatible chat-completions adapter using environment configuration.
 - `src/planet_today/ai_research_analyst.py` builds evidence-constrained prompts and rejects source IDs not in the supplied brief.
 - `tests/test_llm_provider.py` covers missing API key/model, configured request construction/response parsing using a mocked HTTP boundary, and rejection of insecure HTTP endpoints.
-- Focused provider tests on 2026-12-14: 4 passed locally. Full repository CI: GitHub Actions run #127 / ID `49352992483`, 81 passed in 0.25s; job logs inspected.
-- These are code/CI tests only. A Groq API key/model-access check has been added to the existing CI workflow using GET `/models` (no inference and no token usage), but that new job has not yet returned a run result. Neither the key nor a real completion response is verified yet.
+- Focused provider tests on 2026-12-14: 4 passed locally. Full repository CI: GitHub Actions run #131 / ID `49353239934`, 81 passed in 0.42s; job logs inspected. Groq auth job in the same run succeeded: Actions secret was present, Groq GET `/models` authenticated successfully, and `openai/gpt-oss-20b` was returned as active.
+- The Groq API key and model-list access are verified. The check uses GET `/models` only; it does not send a chat-completion request or consume model tokens. A real model completion response remains unverified.
 
 ## Current blocker
-The repository defaults target Groq's documented Free-plan model and endpoint. The official Free-plan rate-limit table lists `openai/gpt-oss-20b`; a model completion request is intended to remain within Free-plan limits. The account's actual tier and credential are not yet verified. No live inference request has been sent. Therefore no live model request was sent and no cost was incurred.
+The repository defaults target Groq's documented Free-plan model and endpoint. The official Free-plan rate-limit table lists `openai/gpt-oss-20b`. The Actions secret authenticated successfully and the model is listed active. The account's actual tier is not visible to this workflow. No live inference request has been sent to avoid any chance of paid usage. Therefore no live model request was sent and no cost was incurred.
 
 ## Completion criteria
 Mark LIVE VERIFIED only after a real provider request returns successfully, the analyst validates its structured response against the synthetic source-ID allowlist, usage/cost evidence is recorded, and the result is inspected. Until then, status remains LIVE VERIFICATION BLOCKED / UNVERIFIED.
