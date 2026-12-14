@@ -1,0 +1,103 @@
+name: Live newsroom to AI analyst end-to-end
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/live-newsroom-ai-e2e.yml"
+      - "src/planet_today/llm_provider.py"
+      - "src/planet_today/ai_research_analyst.py"
+      - "src/planet_today/live_feed_connector.py"
+      - "src/planet_today/research_subsystem.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  live-newsroom-ai-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install project
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e .
+      - name: Run one live feed-to-AI-analyst acceptance flow
+        env:
+          PLANET_TODAY_LLM_API_KEY: ${{ secrets.PLANET_TODAY_LLM_API_KEY }}
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json
+          import os
+          import sqlite3
+          from planet_today.ai_research_analyst import analyze_research_brief
+          from planet_today.database import initialize_database
+          from planet_today.llm_provider import call_configured_model
+          from planet_today.research_subsystem import run_live_research_cycle
+          from planet_today.source_registry import register_feed, review_feed
+
+          if not os.environ.get("PLANET_TODAY_LLM_API_KEY", "").strip():
+              raise SystemExit("FAIL: required Actions secret is missing.")
+
+          # Ephemeral database: no newsroom records are retained after this job.
+          db = sqlite3.connect(":memory:")
+          db.row_factory = sqlite3.Row
+          initialize_database(db)
+          feed_url = "https://feeds.bbci.co.uk/news/world/rss.xml"
+          feed_id = register_feed(db, "BBC News World (temporary CI probe)", feed_url)
+          review_feed(
+              db, feed_id, "REVIEWED", "ci-e2e-probe",
+              "Temporary technical connectivity test only; not production editorial approval."
+          )
+
+          feed_result = run_live_research_cycle(db, feed_id, threshold=0.35, actor="ci-e2e-probe")
+          assert feed_result["network_fetch_performed"] is True
+          assert feed_result["fetch_mode"] == "HTTPS_PINNED_IP_NO_REDIRECT"
+          assert feed_result["parsed_items"] > 0
+          assert feed_result["brief_count"] > 0
+
+          [brief] = feed_result["briefs"][:1]
+          analyst_input = {"stories": brief["stories"]}
+          analysis = analyze_research_brief(analyst_input, call_configured_model)
+
+          assert analysis["analysis_status"] == "AI_DRAFT_REQUIRES_HUMAN_REVIEW"
+          assert analysis["model_truth_verified"] is False
+          assert isinstance(analysis["summary"], str) and analysis["summary"].strip()
+          assert analysis["confidence"] in {"LOW", "MEDIUM", "HIGH"}
+          assert isinstance(analysis["unknowns"], list)
+          assert isinstance(analysis["follow_up_questions"], list)
+
+          allowed = {
+              source["source_id"]
+              for story in analyst_input["stories"]
+              for source in story.get("sources", [])
+          }
+          for section in ("key_points", "disagreements"):
+              assert isinstance(analysis[section], list)
+              for item in analysis[section]:
+                  assert item["source_ids"]
+                  assert set(item["source_ids"]).issubset(allowed)
+
+          print(json.dumps({
+              "status": "PASS",
+              "feed_fetch": "PASS",
+              "feed_mode": feed_result["fetch_mode"],
+              "parsed_items": feed_result["parsed_items"],
+              "research_briefs": feed_result["brief_count"],
+              "analyst_validation": "PASS",
+              "source_citations": "PASS",
+              "analysis_status": analysis["analysis_status"],
+              "model_truth_verified": analysis["model_truth_verified"],
+              "database": "ephemeral in-memory",
+              "generated_analysis_persisted": False,
+              "published": False
+          }, sort_keys=True))
+          PY
