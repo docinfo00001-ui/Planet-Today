@@ -6,7 +6,7 @@ from pathlib import Path
 
 def inspect_media_package(*, video_path: str | Path, language: str,
                            script_text: str, source_ids: list[str],
-                           captions_language: str, owner_approved: bool = False) -> dict:
+                           captions_language: str, captions_path: str | Path | None = None,\n                           owner_approved: bool = False) -> dict:
     """Run structural QC independently from the owner's final release decision."""
     defects: list[str] = []
     video = Path(video_path)
