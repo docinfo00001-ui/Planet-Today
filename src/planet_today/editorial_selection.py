@@ -20,7 +20,7 @@ def record_editorial_decision(
         raise ValueError("Invalid editorial decision")
     reviewer = (reviewer or "").strip()
     if not reviewer:
-        raise ValueError("Reviewer is required")
+        raise ValueError("reviewer is required")
     rationale = (rationale or "").strip()
     if not rationale:
         raise ValueError("Editorial rationale is required")
