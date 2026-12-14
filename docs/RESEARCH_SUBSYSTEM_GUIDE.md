@@ -90,3 +90,13 @@ The OpenAI-compatible adapter is `planet_today.llm_provider.call_configured_mode
 Configure `PLANET_TODAY_LLM_API_KEY`, `PLANET_TODAY_LLM_MODEL`, and optionally
 `PLANET_TODAY_LLM_BASE_URL` as runtime environment secrets. No key is committed.
 A real model account/key has not been connected or live-call verified.
+
+## Script writing
+Use `create_script_draft(connection, brief_id, writer)` from
+`planet_today.script_writing`. The brief must be APPROVED and its latest
+editorial decision must be SELECTED. The initial writer creates a deterministic
+English-language draft from stored story summaries and retains source IDs,
+publishers, and HTTPS URLs. Each version is append-only and remains
+DRAFT_REVIEW_REQUIRED. This is not a live LLM-generated script and does not
+independently verify facts. Human review is required before any later media work.
+See `docs/DAY_07_PLAN.md` and `docs/DAY_07_PROGRESS.md`.
