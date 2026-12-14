@@ -45,7 +45,7 @@ def inspect_media_package(*, video_path: str | Path, language: str,
                     data = json.loads(result.stdout)
                     streams = data.get("streams", [])
                     video_stream = next(s for s in streams if s.get("codec_type") == "video")
-                    audio_stream = next(s for s in streams if s.get("codec_type") == "audio')
+                    audio_stream = next(s for s in streams if s.get("codec_type") == "audio")
                     subtitle_stream = next(s for s in streams if s.get("codec_type") == "subtitle")
                     duration = float(data.get("format", {}).get("duration", 0))
                     expected_tag = "eng" if language == "en" else "ben"
