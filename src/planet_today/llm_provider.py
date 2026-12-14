@@ -30,7 +30,8 @@ def call_configured_model(prompt: str, timeout: float = 30.0) -> str:
     request = Request(base_url + "/chat/completions", data=payload, method="POST",
                       headers={"Authorization": "Bearer " + api_key,
                                "Content-Type": "application/json",
-                               "Accept": "application/json"})
+                               "Accept": "application/json",
+                               "User-Agent": "Planet-Today/0.1"})
     try:
         with urlopen(request, timeout=timeout) as response:
             data = json.loads(response.read(2_000_001).decode("utf-8"))
