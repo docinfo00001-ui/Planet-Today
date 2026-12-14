@@ -116,6 +116,7 @@ def prepare_production_preview(connection, draft_id: str, output_dir: str | Path
         "editorial_decision_id": decision["decision_id"],
         "status": "PREVIEW_READY" if len(audio) == 2 else "BLOCKED_AUDIO",
         "assets": {"visuals": visuals, "audio": audio},
+        "language_versions": versions,
         "audio_errors": audio_errors,
         "validation_errors": [],
         "human_review_required": True, "owner_approval_required": True,
