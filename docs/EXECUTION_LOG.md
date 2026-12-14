@@ -67,3 +67,14 @@ For each meaningful execution, record:
 - Full regression: Python tests run #49295107013 completed successfully after the same commit. (The run summary is the authoritative status; job log inspection is recorded separately when available.)
 - Limitation / rights gate: this proves technical connectivity and parsing only. It does not grant permission to reuse BBC feed metadata commercially. BBC terms state that business use of its RSS feeds requires permission and may incur a fee. Do not onboard this feed for Planet Today commercial/monetized production without confirming permission/licensing.
 - Status: **Live RSS connector technically verified for one real publisher endpoint.** Multi-publisher reliability, scheduled recurring fetch, production persistence/monitoring, legal rights clearance, and live editorial verification remain unverified.
+
+
+## 2026-12-14 — Pending 3 live AI model verification preflight
+- Intended action: verify the configured provider adapter and determine whether a real model call can safely be made.
+- Inspected `src/planet_today/llm_provider.py`, `src/planet_today/ai_research_analyst.py`, and `tests/test_llm_provider.py`.
+- Existing automated coverage: missing API key/model fails closed; configured request uses the expected HTTPS endpoint and parses the completion response at a mocked network boundary; insecure HTTP endpoints are rejected.
+- Full-suite evidence: run #49295380344 — SUCCESS, 80 passed in 0.49s; job #151673253810 logs inspected.
+- Added `docs/AI_LIVE_MODEL_VERIFICATION_RUNBOOK.md` with a single synthetic-data live acceptance test and explicit no-secret logging requirements.
+- Blocker: no owner-approved provider/model and maximum spend (or confirmed free quota) supplied for a live request; no verifiable live credential availability in the accessible repository context.
+- Safety decision: no external LLM request sent; no spend incurred. Mocked provider tests are not represented as live verification.
+- Status: adapter implemented and CI-tested; **Pending 3 live verification remains BLOCKED / UNVERIFIED** until provider/model, spend limit, and secure credentials are approved/configured.
