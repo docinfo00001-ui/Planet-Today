@@ -27,7 +27,8 @@ jobs:
           payload = {
               "model": "openai/gpt-oss-20b",
               "messages": [{"role": "user", "content": "Reply with exactly: PLANET_TODAY_LIVE_TEST_OK"}],
-              "max_completion_tokens": 24,
+              "max_completion_tokens": 128,
+              "reasoning_effort": "low",
               "temperature": 0
           }
           request = urllib.request.Request(
