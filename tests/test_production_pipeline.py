@@ -1,7 +1,6 @@
 import json
 import sqlite3
 
-import numpy as np
 import soundfile as sf
 
 from planet_today.database import initialize_database
@@ -17,7 +16,7 @@ class FakeEngine:
         assert lang in {"en", "bn"}
         assert voice
         assert normalize is True
-        return np.zeros(24000, dtype="float32")
+        return [0.0] * 24000
 
 
 def setup_approved_draft():
