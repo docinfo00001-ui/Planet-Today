@@ -45,7 +45,7 @@ def test_provider_rejects_insecure_endpoint():
             call_configured_model("test")
 
 def test_provider_defaults_to_groq_free_model_when_only_key_is_configured():
-    payload={"choices":[{"message":{"content":"{\\"summary\\":\\"ok\\"}"}}]}
+    payload={"choices":[{"message":{"content":'{"summary":"ok"}'}}]}
     class Response:
         def __enter__(self): return self
         def __exit__(self,*args): pass
