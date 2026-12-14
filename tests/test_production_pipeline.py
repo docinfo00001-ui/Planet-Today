@@ -1,5 +1,6 @@
 import json
 import sqlite3
+from pathlib import Path
 
 import soundfile as sf
 
@@ -66,21 +67,38 @@ def setup_approved_draft():
     return db, draft_id, decision_id
 
 
-def test_pipeline_generates_bilingual_visual_and_audio_previews(tmp_path):
+def test_pipeline_generates_bilingual_visual_audio_video_and_qc_previews(tmp_path):
     db, draft_id, decision_id = setup_approved_draft()
+
+    def fake_assembler(**kwargs):
+        Path(kwargs["output_path"]).write_bytes(b"test-mp4")
+        return {"path": str(kwargs["output_path"]), "format": "mp4",
+                "publication_status": "NOT_PUBLISHED"}
+
+    def fake_qc(**kwargs):
+        return {"status": "PASS", "release_status": "BLOCKED_OWNER_APPROVAL",
+                "publication_status": "NOT_PUBLISHED", "defects": []}
+
     result = prepare_production_preview(
         db, draft_id, tmp_path, voice_map={"en": "Siddhant", "bn": "Jahnavi"},
-        tts_engine=FakeEngine(),
+        tts_engine=FakeEngine(), video_assembler=fake_assembler, qc_inspector=fake_qc,
     )
     assert result["status"] == "PREVIEW_READY"
     assert result["publication_status"] == "NOT_PUBLISHED"
     assert result["editorial_decision_id"] == decision_id
     assert set(result["assets"]["visuals"]) == {"en", "bn"}
     assert set(result["assets"]["audio"]) == {"en", "bn"}
+    assert set(result["assets"]["captions"]) == {"en", "bn"}
+    assert set(result["assets"]["videos"]) == {"en", "bn"}
+    assert set(result["quality_control"]) == {"en", "bn"}
     for item in result["assets"]["audio"].values():
         assert sf.info(item["path"]).samplerate == 24000
     for item in result["assets"]["visuals"].values():
         assert item["path"].endswith(".svg")
+    for item in result["assets"]["captions"].values():
+        assert Path(item["path"]).read_text(encoding="utf-8").strip()
+    for item in result["assets"]["videos"].values():
+        assert Path(item["path"]).read_bytes() == b"test-mp4"
 
 
 def test_pipeline_blocks_unapproved_draft(tmp_path):
@@ -116,3 +134,32 @@ def test_pipeline_blocks_missing_day08_parity_signoff(tmp_path):
         assert False, "production must be blocked without Day 8 parity signoff"
     except ValueError as exc:
         assert "parity review must be APPROVED" in str(exc)
+
+
+def test_pipeline_connects_audio_visual_video_and_qc_in_one_run(tmp_path):
+    db, draft_id, _ = setup_approved_draft()
+    assembled = []
+    inspected = []
+
+    def fake_assembler(**kwargs):
+        target = str(kwargs["output_path"])
+        Path(target).write_bytes(b"test-mp4")
+        assembled.append(kwargs)
+        return {"path": target, "format": "mp4", "publication_status": "NOT_PUBLISHED"}
+
+    def fake_qc(**kwargs):
+        inspected.append(kwargs)
+        return {"status": "PASS", "release_status": "BLOCKED_OWNER_APPROVAL",
+                "publication_status": "NOT_PUBLISHED", "defects": []}
+
+    result = prepare_production_preview(
+        db, draft_id, tmp_path, tts_engine=FakeEngine(),
+        video_assembler=fake_assembler, qc_inspector=fake_qc,
+    )
+
+    assert set(result["assets"]["videos"]) == {"en", "bn"}
+    assert set(result["quality_control"]) == {"en", "bn"}
+    assert len(assembled) == 2
+    assert len(inspected) == 2
+    assert all(item["status"] == "PASS" for item in result["quality_control"].values())
+    assert result["publication_status"] == "NOT_PUBLISHED"
