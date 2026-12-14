@@ -72,6 +72,7 @@ def prepare_production_preview(connection, draft_id: str, output_dir: str | Path
             "language": lang, "headline": version.get("headline", ""),
             "narration": version.get("narration", ""), "opening": opening, "closing": closing,
             "sources": sources_by_language.get(lang, []),
+            "fact_coverage": version.get("fact_coverage", []),
             "editorial_decision_id": decision["decision_id"],
             "human_review_required": True,
         }
