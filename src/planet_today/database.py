@@ -91,6 +91,19 @@ CREATE TABLE IF NOT EXISTS editorial_decisions (
 );
 CREATE INDEX IF NOT EXISTS idx_editorial_decisions_brief ON editorial_decisions(brief_id,created_at);
 CREATE INDEX IF NOT EXISTS idx_editorial_decisions_status ON editorial_decisions(decision,priority);
+CREATE TABLE IF NOT EXISTS script_drafts (
+ draft_id TEXT PRIMARY KEY,
+ brief_id TEXT NOT NULL,
+ editorial_decision_id TEXT NOT NULL,
+ writer TEXT NOT NULL CHECK (length(trim(writer)) > 0),
+ script_json TEXT NOT NULL,
+ status TEXT NOT NULL DEFAULT 'DRAFT_REVIEW_REQUIRED'
+   CHECK (status IN ('DRAFT_REVIEW_REQUIRED','APPROVED','REJECTED')),
+ created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ FOREIGN KEY (brief_id) REFERENCES research_briefs(brief_id),
+ FOREIGN KEY (editorial_decision_id) REFERENCES editorial_decisions(decision_id)
+);
+CREATE INDEX IF NOT EXISTS idx_script_drafts_brief ON script_drafts(brief_id,created_at);
 CREATE INDEX IF NOT EXISTS idx_research_briefs_status ON research_briefs(editorial_status, generated_at);
 CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status);
 CREATE INDEX IF NOT EXISTS idx_sources_story_id ON sources(story_id);
