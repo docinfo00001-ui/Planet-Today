@@ -55,3 +55,6 @@ Collect sources -> normalize stories -> verify claims -> editorial review -> dra
 - TTS provider and voice licensing
 - Persistent 24/7 runtime
 - Credential and access management
+
+## Project-wide language invariant
+Bangla and English are mandatory across every agent and product surface. Task contracts and agent handoffs must preserve explicit language selection. Script, voice, captions, graphics, video, user-facing UI, reports, notifications, YouTube metadata, and future platform surfaces must support both. See `docs/PROJECT_LANGUAGE_POLICY.md` for the authoritative policy and acceptance gates.
