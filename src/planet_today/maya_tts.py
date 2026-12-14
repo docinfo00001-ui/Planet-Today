@@ -13,7 +13,7 @@ def generate_maya_preview(*, text: str, language: str, voice: str,
         raise ValueError("TTS preview requires an editorial-approved script")
     if language not in {"en", "bn"}:
         raise ValueError("language must be en or bn")
-    if not text.strip() or not voice.strip():
+    if not isinstance(text, str) or not text.strip() or not isinstance(voice, str) or not voice.strip():
         raise ValueError("text and an explicitly selected voice are required")
 
     if engine is None:
@@ -25,20 +25,21 @@ def generate_maya_preview(*, text: str, language: str, voice: str,
             ) from exc
         engine = Maya3TTS.from_pretrained("maya-research/maya2-native", max_seats=1)
 
-    audio = engine.generate(text, lang=language, voice=voice)
+    audio = engine.generate(text, lang=language, voice=voice, normalize=True)
     target = Path(output_path)
     target.parent.mkdir(parents=True, exist_ok=True)
     try:
         import soundfile as sf
     except ImportError as exc:
         raise RuntimeError("soundfile is required to write the local WAV preview") from exc
-    sf.write(str(target), audio, 24000)
-    if not target.is_file() or target.stat().st_size <= 44:
+    sf.write(str(target), audio, 24000, subtype="PCM_16")
+    info = sf.info(str(target))
+    if not target.is_file() or target.stat().st_size <= 44 or info.samplerate != 24000 or info.channels != 1:
         target.unlink(missing_ok=True)
-        raise RuntimeError("Maya 2 Native returned an empty or invalid WAV preview")
+        raise RuntimeError("Maya 2 Native returned an empty or invalid 24 kHz mono WAV preview")
     return {
         "path": str(target), "format": "wav", "sample_rate": 24000,
-        "language": language, "voice": voice, "provider": "Maya 2 Native",
+        "channels": 1, "language": language, "voice": voice, "provider": "Maya 2 Native",
         "review_status": "AWAITING_OWNER_REVIEW", "publication_status": "NOT_PUBLISHED",
         "human_review_required": True,
     }
