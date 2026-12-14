@@ -21,6 +21,10 @@ def inspect_media_package(*, video_path: str | Path, language: str,
         defects.append("traceable source IDs are required")
     if captions_language != language:
         defects.append("caption language must match video language")
+    if captions_path is not None:
+        captions = Path(captions_path)
+        if not captions.is_file() or captions.stat().st_size == 0:
+            defects.append("caption sidecar is missing or empty")
     qc_passed = not defects
     release_status = ("BLOCKED_QC_FAILURE" if not qc_passed else
                       "OWNER_APPROVED" if owner_approved else "BLOCKED_OWNER_APPROVAL")
