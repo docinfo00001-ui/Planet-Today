@@ -35,7 +35,7 @@ jobs:
           PLANET_TODAY_DB_PATH: /tmp/planet-today-ci.sqlite3
         run: |
           set -euo pipefail
-          python -m py_compile app.py src/planet_today/ai_script_drafts.py src/planet_today/newsroom_workflow.py src/planet_today/video_assembly.py src/planet_today/quality_control.py
+          python -m py_compile app.py src/planet_today/ai_script_drafts.py src/planet_today/newsroom_workflow.py src/planet_today/video_assembly.py src/planet_today/quality_control.py src/planet_today/captions.py src/planet_today/newsroom_workflow.py src/planet_today/video_assembly.py src/planet_today/quality_control.py
           python -m streamlit run app.py --server.headless true --server.port 8501 --server.address 127.0.0.1 > /tmp/streamlit.log 2>&1 &
           STREAMLIT_PID=$!
           cleanup() { kill "$STREAMLIT_PID" 2>/dev/null || true; }
