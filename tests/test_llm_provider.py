@@ -4,7 +4,7 @@ import pytest
 from planet_today.llm_provider import call_configured_model
 
 
-def test_provider_requires_api_key_and_model():
+def test_provider_requires_api_key_and_uses_free_defaults():
     with patch.dict("os.environ", {}, clear=True):
         with pytest.raises(RuntimeError, match="API_KEY"):
             call_configured_model("test")
