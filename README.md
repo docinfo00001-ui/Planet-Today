@@ -2,7 +2,9 @@
 
 **Tagline:** The World. Today. Tomorrow.
 
-Planet Today is an English-language, worldwide digital news project. The long-term vision is to grow from a YouTube news channel into a broader media platform, including a website, magazine, and global media network.
+**Languages:** Bangla and English (both required for writing, voiceover, captions, and video outputs).
+
+Planet Today is a bilingual (Bangla and English), worldwide digital news project. The long-term vision is to grow from a YouTube news channel into a broader media platform, including a website, magazine, and global media network.
 
 ## Mission
 
@@ -10,7 +12,7 @@ Deliver timely, understandable, carefully verified news content for a global aud
 
 ## Product direction
 
-- Initial product: global English-language YouTube news channel.
+- Initial product: global Bangla and English YouTube news channel.
 - Future expansion: website, digital magazine, and broader media network.
 - Editorial principle: accuracy, source transparency, clear separation of fact and commentary, and human approval before publication.
 
@@ -91,3 +93,6 @@ Day 7 adds an editorially gated, source-traceable script draft stage. Drafts
 are deterministic templates based on approved and selected research briefs;
 they are not yet LLM-generated. Each draft remains pending human review.
 See `docs/DAY_07_PROGRESS.md`. Day 7 CI: 75 tests passed in 0.33s.
+
+## Bilingual requirement
+Both Bangla and English are core production languages. Writing, narration/voiceover, captions, and video workflows must support both. See `docs/BILINGUAL_REQUIREMENTS.md` for acceptance criteria and verified status.
