@@ -1,3 +1,4 @@
 # Runtime UI and test dependencies.
 streamlit>=1.40,<2.0
 pytest>=8.0,<9.0
+soundfile>=0.12,<1.0
