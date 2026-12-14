@@ -55,3 +55,15 @@ For each meaningful execution, record:
 - Failure/root cause: the previous status report said no workflow run was found; that was an incomplete lookup because the workflow run was associated with the commit's `push` event, not the default `pull_request` event.
 - Correction: queried workflow runs for the exact commit with event `push`, fetched the job list and decoded job logs, and confirmed successful execution.
 - Status: **Cross-stage integration test completed and CI-verified.** Live publisher fetch, live editorial review, and live factual verification remain separate pending work.
+
+
+## 2026-12-14 — Live RSS connector verification
+- Intended action: exercise the existing guarded live connector against one real public publisher feed, separate from fixture-based integration tests.
+- Workflow: `.github/workflows/live-rss-probe.yml`, commit `35099f9abf4a2274fa64587347f722ad14ecd49f`.
+- Exact CI evidence: GitHub Actions run #49295107119; job `live-rss-probe` ID `151672287242`; completed successfully on the exact commit.
+- Live result from decoded job logs: **PASS**; BBC News World HTTPS RSS fetched through `run_live_research_cycle`; 23 RSS items parsed; 23 source records inserted and verified in an ephemeral in-memory SQLite database.
+- Connector controls exercised in the live request: HTTPS, DNS global-IP validation, pinned-IP connection, TLS hostname verification, no redirects, bounded timeout and response size. The result explicitly reported `HTTPS_PINNED_IP_NO_REDIRECT`.
+- Isolation: no persistent project database was used; the probe database existed only in the CI process. Feed registration was temporary and explicitly marked technical-only, not production source approval.
+- Full regression: Python tests run #49295107013 completed successfully after the same commit. (The run summary is the authoritative status; job log inspection is recorded separately when available.)
+- Limitation / rights gate: this proves technical connectivity and parsing only. It does not grant permission to reuse BBC feed metadata commercially. BBC terms state that business use of its RSS feeds requires permission and may incur a fee. Do not onboard this feed for Planet Today commercial/monetized production without confirming permission/licensing.
+- Status: **Live RSS connector technically verified for one real publisher endpoint.** Multi-publisher reliability, scheduled recurring fetch, production persistence/monitoring, legal rights clearance, and live editorial verification remain unverified.
