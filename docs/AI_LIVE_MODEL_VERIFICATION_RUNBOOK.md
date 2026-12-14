@@ -1,44 +1,61 @@
 # Planet Today — Live AI Model Verification Runbook
 
 Date: 2026-12-14
-Status: IMPLEMENTED LOCALLY / MOCK-TESTED / LIVE CALL NOT YET VERIFIED
+Status: **LIVE FEED-TO-ANALYST ACCEPTANCE FLOW VERIFIED** (CI technical acceptance; production orchestration remains incomplete)
 
 ## Purpose
-Run one tightly bounded live request through the repository's existing OpenAI-compatible provider and evidence-grounded analyst. This is a technical acceptance test, not authorization to publish model output.
+Verify a bounded live path from an approved technical RSS probe through the database-backed research subsystem and the evidence-grounded AI analyst. This is a technical acceptance test, not authorization to publish model output.
 
-## Required operator configuration
-Configure these values only in a trusted secret manager or local environment; never commit them:
-- `PLANET_TODAY_LLM_API_KEY`: provider API key.
-- `PLANET_TODAY_LLM_MODEL`: optional; defaults to Groq's `openai/gpt-oss-20b`.
-- `PLANET_TODAY_LLM_BASE_URL`: optional HTTPS-compatible API base URL; defaults to `https://api.groq.com/openai/v1`.
+## Provider configuration and spend guard
+- Provider: Groq OpenAI-compatible API.
+- Model default: `openai/gpt-oss-20b`.
+- Base URL default: `https://api.groq.com/openai/v1`.
+- Secret name: `PLANET_TODAY_LLM_API_KEY` (GitHub Actions secret; never print, read back, or commit the value).
+- Owner confirmed the account is on the Free plan and instructed that work remain without payment. No paid upgrade, credit purchase, or billing action was performed.
+- The test sends one live analyst completion request. The API key is used only from the Actions secret store.
+- Requests use the descriptive `Planet-Today/0.1` User-Agent. Do not replace it with Python's default urllib signature.
 
-Current intended provider configuration is Groq Free plan with `openai/gpt-oss-20b`. Before a live call, verify the account is still on the Free plan and that no paid upgrade, credit purchase, or payment method is required. Do not switch tiers or incur charges.
+## Current verified evidence
 
-A request may incur provider charges. No live request is to be initiated merely because secrets happen to exist.
+### 1. Repository and automated tests
+- PR #3 was merged to `main`; merge commit: `995088b2e459417fd05062657b7eb252fa303143`.
+- Latest complete Python CI run after the User-Agent fix: run #139 / ID `49356489135`, commit `e01bf80b7eb8925f83ae19c16fe2b91d83167263`; **81 passed in 0.37s**. Both `test` and `groq-auth-check` jobs succeeded.
+- The provider regression test asserts the descriptive User-Agent is present.
+- Earlier RED run #137 / ID `49356473049` failed because the new User-Agent assertion was not yet implemented; the following provider fix made the next run green.
 
-## Safe one-request verification procedure
-1. Confirm the owner-approved provider, model, and spend cap.
-2. Place credentials in the deployment secret store; do not print or log secret values.
-3. Use a synthetic, non-sensitive test brief with two fabricated source IDs and no real personal data.
-4. Call `call_configured_model(build_analyst_prompt(test_brief))` once.
-5. Pass the returned JSON to `analyze_research_brief` and verify:
-   - valid JSON and all required structured fields;
-   - every factual point cites only source IDs present in the synthetic brief;
-   - unsupported / missing evidence is identified as unknown;
-   - status is `AI_DRAFT_REQUIRES_HUMAN_REVIEW`;
-   - `model_truth_verified` remains false.
-6. Record provider, model, UTC timestamp, request/response IDs if available, token usage/cost if returned, test outcome, and non-sensitive error details. Never record the API key or full authorization header.
-7. Do not persist or publish generated content.
+### 2. Live model completion smoke test
+- Run #4 / ID `49355906901`: **success**.
+- Model: `openai/gpt-oss-20b`.
+- Exact validated response: `PLANET_TODAY_LIVE_TEST_OK`.
+- Usage reported by provider: 84 prompt tokens, 24 completion tokens (6 reasoning tokens), 108 total tokens.
+- This proves live Groq inference, not merely API key authentication or model-list access.
 
-## Current evidence
-- `src/planet_today/llm_provider.py` implements an HTTPS-only OpenAI-compatible chat-completions adapter using environment configuration.
-- `src/planet_today/ai_research_analyst.py` builds evidence-constrained prompts and rejects source IDs not in the supplied brief.
-- `tests/test_llm_provider.py` covers missing API key/model, configured request construction/response parsing using a mocked HTTP boundary, and rejection of insecure HTTP endpoints.
-- Focused provider tests on 2026-12-14: 4 passed locally. Full repository CI: GitHub Actions run #131 / ID `49353239934`, 81 passed in 0.42s; job logs inspected. Groq auth job in the same run succeeded: Actions secret was present, Groq GET `/models` authenticated successfully, and `openai/gpt-oss-20b` was returned as active.
-- The Groq API key and model-list access are verified. The check uses GET `/models` only; it does not send a chat-completion request or consume model tokens. A real model completion response remains unverified.
+### 3. Live RSS → research brief → live AI analyst acceptance flow
+- Workflow: `.github/workflows/live-newsroom-ai-e2e.yml`.
+- Run #1 / ID `49356536224`, commit `35ea724aaa9123142c205d2e2b6c9db50c679cc1`: **success**.
+- Live RSS feed: BBC News World technical probe.
+- Feed transport: HTTPS pinned-IP, redirects disabled.
+- Observed output: 22 RSS items parsed, 22 research briefs created.
+- The selected brief was passed to `analyze_research_brief(..., call_configured_model)` using the actual repository provider and analyst modules.
+- Validation passed: structured analyst response, required fields, allowed source-ID citations, and no empty citations on factual points.
+- Safety flags: `analysis_status=AI_DRAFT_REQUIRES_HUMAN_REVIEW`; `model_truth_verified=false`.
+- Database was in-memory and ephemeral; generated analysis was not persisted; nothing was published.
+- The workflow logs only aggregate test metadata, not the generated analysis or secret.
 
-## Current blocker
-The repository defaults target Groq's documented Free-plan model and endpoint. The official Free-plan rate-limit table lists `openai/gpt-oss-20b`. The Actions secret authenticated successfully and the model is listed active. The account's actual tier is not visible to this workflow. No live inference request has been sent to avoid any chance of paid usage. Therefore no live model request was sent and no cost was incurred.
+## Root cause and correction record
+1. **Failure:** first live completion attempt returned HTTP 403.
+2. **Evidence/root cause:** response body identified Cloudflare Error 1010 / `browser_signature_banned`; this was not an invalid key or Free-plan model-permission error.
+3. **Correction to smoke test:** descriptive `User-Agent: Planet-Today/0.1`.
+4. **Follow-on smoke-test issue:** response body was initially blank because the 24-token completion cap was consumed mostly by reasoning.
+5. **Correction to smoke test:** completion cap raised to 128 and reasoning effort set to low; exact response then passed.
+6. **Regression prevention:** the application provider itself previously lacked the descriptive User-Agent even though the smoke workflow had it. Added the same header to `src/planet_today/llm_provider.py` and a regression assertion to `tests/test_llm_provider.py`. Full CI passed afterward.
 
-## Completion criteria
-Mark LIVE VERIFIED only after a real provider request returns successfully, the analyst validates its structured response against the synthetic source-ID allowlist, usage/cost evidence is recorded, and the result is inspected. Until then, status remains LIVE VERIFICATION BLOCKED / UNVERIFIED.
+## Important architecture limitation
+The acceptance workflow composes the current modules in CI. `run_live_research_cycle` fetches, ingests, and builds research briefs; it does **not** itself call the AI analyst. The E2E workflow explicitly passes the resulting brief into `analyze_research_brief`. Therefore the feed-to-analyst component path is live-verified, but a production application orchestrator, operator-facing newsroom UI, complete claim verification, reviewed bilingual script production, TTS/video, deployment, scheduling, and publishing are not thereby verified or enabled.
+
+## Safe rerun and completion criteria
+- Use the dedicated GitHub Actions workflow only when a live request is intended; one run performs one analyst inference call.
+- Confirm the owner-approved Free plan remains active before rerunning. Never upgrade, buy credits, or add billing.
+- Never log the key, authorization header, full generated analysis, or private newsroom content.
+- Keep live generated analysis ephemeral and human-review-required.
+- Mark the live component acceptance as verified only when feed fetch, research brief creation, model response, structured validation, source-ID validation, and safety flags all pass.
