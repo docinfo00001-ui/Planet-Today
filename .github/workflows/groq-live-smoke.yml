@@ -1,0 +1,59 @@
+name: Groq live generation smoke test
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/groq-live-smoke.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  live-generation:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send one minimal live completion request
+        env:
+          GROQ_API_KEY: ${{ secrets.PLANET_TODAY_LLM_API_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GROQ_API_KEY:-}" ]; then
+            echo "FAIL: required Actions secret is missing."
+            exit 1
+          fi
+          python - <<'PY'
+          import json, os, urllib.request
+          payload = {
+              "model": "openai/gpt-oss-20b",
+              "messages": [{"role": "user", "content": "Reply with exactly: PLANET_TODAY_LIVE_TEST_OK"}],
+              "max_tokens": 24,
+              "temperature": 0
+          }
+          request = urllib.request.Request(
+              "https://api.groq.com/openai/v1/chat/completions",
+              data=json.dumps(payload).encode(),
+              headers={
+                  "Authorization": "Bearer " + os.environ["GROQ_API_KEY"],
+                  "Content-Type": "application/json",
+                  "Accept": "application/json"
+              },
+              method="POST"
+          )
+          try:
+              with urllib.request.urlopen(request, timeout=30) as response:
+                  result = json.loads(response.read())
+          except Exception as exc:
+              # Do not print request headers, environment values, or secret material.
+              print(f"FAIL: Groq completion request failed: {type(exc).__name__}: {exc}")
+              raise SystemExit(1)
+          choices = result.get("choices", [])
+          text = choices[0].get("message", {}).get("content", "").strip() if choices else ""
+          usage = result.get("usage", {})
+          print("Model:", result.get("model", "unknown"))
+          print("Response:", text)
+          print("Usage:", json.dumps(usage, sort_keys=True))
+          if text != "PLANET_TODAY_LIVE_TEST_OK":
+              raise SystemExit("FAIL: completion returned, but exact smoke-test response did not match.")
+          print("PASS: real Groq chat completion generated and validated.")
+          PY
