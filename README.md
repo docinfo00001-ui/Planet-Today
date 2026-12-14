@@ -2,7 +2,7 @@
 
 **Tagline:** The World. Today. Tomorrow.
 
-**Languages:** Bangla and English (both required for writing, voiceover, captions, and video outputs).
+**Languages:** Bangla + English — mandatory project-wide across all relevant agents, interfaces, workflows, writing, voice, video, reports, and future platform surfaces.
 
 Planet Today is a bilingual (Bangla and English), worldwide digital news project. The long-term vision is to grow from a YouTube news channel into a broader media platform, including a website, magazine, and global media network.
 
@@ -96,3 +96,6 @@ See `docs/DAY_07_PROGRESS.md`. Day 7 CI: 75 tests passed in 0.33s.
 
 ## Bilingual requirement
 Both Bangla and English are core production languages. Writing, narration/voiceover, captions, and video workflows must support both. See `docs/BILINGUAL_REQUIREMENTS.md` for acceptance criteria and verified status.
+
+## Project-wide language policy
+Bangla and English are first-class mandatory languages throughout Planet Today, not only for scripts and voice. All relevant agents, task handoffs, user-facing interfaces, reports, content, media, YouTube operations, and future website/magazine experiences must preserve both language capabilities. See `docs/PROJECT_LANGUAGE_POLICY.md`.
