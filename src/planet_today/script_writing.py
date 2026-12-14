@@ -25,9 +25,6 @@ def create_script_draft(
     ).fetchone()
     if brief is None:
         raise KeyError(f"Unknown research brief: {brief_id}")
-    if brief["editorial_status"] != "APPROVED":
-        raise ValueError("Script writing requires an approved research brief")
-
     decision = connection.execute(
         """SELECT decision_id, decision FROM editorial_decisions
            WHERE brief_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1""",
@@ -35,6 +32,8 @@ def create_script_draft(
     ).fetchone()
     if decision is None or decision["decision"] != "SELECTED":
         raise ValueError("Script writing requires the latest editorial decision to be SELECTED")
+    if brief["editorial_status"] != "APPROVED":
+        raise ValueError("Script writing requires an approved research brief")
 
     payload = json.loads(brief["payload_json"])
     stories = payload.get("stories")
