@@ -30,3 +30,6 @@ A task must not move to `APPROVED` without the required reviewer decision. A fai
 
 ## Status
 Design blueprint only. Supervisor runtime is not implemented or tested yet.
+
+## Mandatory language propagation
+The Supervisor must preserve the requested language set (Bangla, English, or both) in task state and every specialist-agent handoff. No agent may silently drop or change the selected language. This requirement applies to all current and future agents. See `docs/PROJECT_LANGUAGE_POLICY.md`.
