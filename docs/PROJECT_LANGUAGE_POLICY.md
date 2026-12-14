@@ -58,3 +58,9 @@ Project-wide bilingual completion requires evidence that:
 ## 8. Current status — do not overstate
 This is an approved project requirement, not a completed capability.
 As of 2026-12-14, the Day 7 script prototype is English-only. Bangla writing, both-language TTS, bilingual video, project-wide language propagation, and bilingual user interface have not yet been fully implemented or verified.
+
+## Implementation evidence update — 2026-12-14
+- Script writer now accepts `en` and `bn` language selections and creates per-language draft variants from reviewed localized content.
+- Missing requested localization is rejected rather than guessed; Bangla Unicode persistence and shared source traceability are covered by automated tests.
+- CI run #90 / 49291830902 passed 79 tests.
+- Project-wide language propagation through every agent, bilingual UI/reports, TTS audio, video, and YouTube operations is still incomplete and must not be called operational until separately implemented and verified.
