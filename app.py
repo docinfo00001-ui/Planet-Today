@@ -16,7 +16,7 @@ from planet_today.ai_script_drafts import (
 )
 from planet_today.database import connect_database, initialize_database
 from planet_today.editorial_selection import record_editorial_decision
-from planet_today.llm_provider import call_configured_model
+from planet_today.llm_provider import call_configured_model\nfrom planet_today.production_pipeline import prepare_production_preview
 from planet_today.research_subsystem import (
     list_research_briefs, review_research_brief, run_live_research_cycle,
 )
@@ -26,7 +26,7 @@ from planet_today.source_registry import list_feeds, register_feed, review_feed
 st.set_page_config(page_title="Planet Today Newsroom", page_icon="🌍", layout="wide")
 st.title("🌍 Planet Today")
 st.caption("The World. Today. Tomorrow.  |  Bilingual AI Newsroom — Private Beta")
-st.info("AI outputs are drafts. Human editorial approval is mandatory. This beta does not create videos or publish to YouTube.")
+st.info("AI outputs remain drafts until editor approval. Production Studio creates unpublished bilingual preview assets; owner release approval and YouTube publishing are separate and disabled.")
 
 def secret_value(name: str) -> str:
     value = os.environ.get(name, "")
@@ -66,7 +66,7 @@ def run_model(prompt: str) -> str:
         raise RuntimeError("PLANET_TODAY_LLM_API_KEY is not configured in deployment secrets.")
     return call_configured_model(prompt)
 
-sources_tab, newsroom_tab, drafts_tab = st.tabs(["1 · Sources", "2 · Research desk", "3 · Script review"])
+sources_tab, newsroom_tab, drafts_tab, production_tab = st.tabs(["1 · Sources", "2 · Research desk", "3 · Script review", "4 · Production Studio"])
 
 with sources_tab:
     st.subheader("Reviewed RSS sources")
@@ -253,5 +253,5 @@ with drafts_tab:
                                    file_name=f"planet-today-{draft['draft_id']}.json", mime="application/json")
 
 st.divider()
-st.caption("Private beta · Groq model access is controlled by the configured API key. SQLite storage on free hosting may be ephemeral. No audio/video generation, YouTube upload, scheduled publishing, or 24/7 reliability is claimed.")
+st.caption("Private beta · Groq model access is controlled by the configured API key. SQLite storage on free hosting may be ephemeral. Real Maya audio and FFmpeg rendering depend on compatible runtime dependencies; YouTube upload, scheduled publishing, and 24/7 reliability remain disabled/unverified.")
 db.close()
