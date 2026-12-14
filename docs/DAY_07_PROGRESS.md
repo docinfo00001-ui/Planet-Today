@@ -7,7 +7,7 @@ Status: COMPLETE — implementation merged directly to main and CI-verified.
 - Added `script_drafts` table with foreign keys to the research brief and editorial decision.
 - Added `planet_today.script_writing.create_script_draft`.
 - Draft creation requires an APPROVED research brief and latest SELECTED editorial decision.
-- Builds a structured English script using only stored story summaries.
+- Builds a structured English-only prototype script using only stored story summaries. This does not satisfy the active Bangla + English requirement.
 - Preserves source ID, publisher, and HTTPS URL for each source.
 - Rejects missing summaries, missing sources, invalid source URLs, and missing writer identity.
 - Every draft is stored as a new append-only record with DRAFT_REVIEW_REQUIRED status.
@@ -28,3 +28,6 @@ Status: COMPLETE — implementation merged directly to main and CI-verified.
 - Human editorial review remains mandatory.
 - No live news story has been processed through this stage in production.
 - No voice, visual, video, scheduling, or publishing action is performed here.
+
+## Bilingual requirement clarification
+The owner confirmed on 2026-12-14 that Planet Today must support both Bangla and English for writing and voice. The English-only Day 7 script prototype is an intermediate implementation only. Bangla writing, both-language voiceover, and bilingual video paths remain NOT IMPLEMENTED / NOT VERIFIED and must be completed and tested within the remaining approved delivery work.
