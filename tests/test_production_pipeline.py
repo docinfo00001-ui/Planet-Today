@@ -116,3 +116,32 @@ def test_pipeline_blocks_missing_day08_parity_signoff(tmp_path):
         assert False, "production must be blocked without Day 8 parity signoff"
     except ValueError as exc:
         assert "parity review must be APPROVED" in str(exc)
+
+
+def test_pipeline_connects_audio_visual_video_and_qc_in_one_run(tmp_path):
+    db, draft_id, _ = setup_approved_draft()
+    assembled = []
+    inspected = []
+
+    def fake_assembler(**kwargs):
+        target = str(kwargs["output_path"])
+        Path(target).write_bytes(b"test-mp4")
+        assembled.append(kwargs)
+        return {"path": target, "format": "mp4", "publication_status": "NOT_PUBLISHED"}
+
+    def fake_qc(**kwargs):
+        inspected.append(kwargs)
+        return {"status": "PASS", "release_status": "BLOCKED_OWNER_APPROVAL",
+                "publication_status": "NOT_PUBLISHED", "defects": []}
+
+    result = prepare_production_preview(
+        db, draft_id, tmp_path, tts_engine=FakeEngine(),
+        video_assembler=fake_assembler, qc_inspector=fake_qc,
+    )
+
+    assert set(result["assets"]["videos"]) == {"en", "bn"}
+    assert set(result["quality_control"]) == {"en", "bn"}
+    assert len(assembled) == 2
+    assert len(inspected) == 2
+    assert all(item["status"] == "PASS" for item in result["quality_control"].values())
+    assert result["publication_status"] == "NOT_PUBLISHED"
