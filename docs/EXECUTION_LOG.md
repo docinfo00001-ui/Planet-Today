@@ -8,13 +8,15 @@
 
 ## 2026-12-14 — Day 6 editorial selection implementation
 - Intended action: Add a human-controlled editorial decision layer after research brief approval.
-- Actual result: Added database schema, service module, acceptance/regression tests, Day 6 plan, and research subsystem documentation on day-06-editorial-review.
+- Actual result: Added database schema, service module, acceptance/regression tests, Day 6 plan, progress report, and research subsystem documentation.
 - RED evidence: Run #66 / 49206840724 failed because the new module was not yet implemented.
 - Failure/root cause: Run #67 / 49206908320 exposed a case-sensitive validation-message mismatch (68 passed, 1 failed); implementation behavior was correct but the error-message contract differed.
 - Correction: Normalized the reviewer validation message.
-- Final regression evidence: Run #73 / 49207269565 completed successfully with 70 passed in 0.41s on branch-head commit 71d084da1c8f6d14cb52b6b56500954e175e68f2.
+- Branch regression evidence: Run #73 / 49207269565 passed with 70 tests in 0.41s.
+- Merge: PR #1 merged into main as 1191e7a0733f010d6812a14062013ae81c8a558d.
+- Post-merge regression: Run #74 / 49207436801 completed successfully with 70 passed in 0.33s.
 - Pull request: https://github.com/docinfo00001-ui/Planet-Today/pull/1
-- Status: Branch and PR saved; merge into main not yet performed.
+- Status: Day 6 code and documentation are merged and CI-verified on main. Google Drive backup/sync remains unverified and was not performed because no Google Drive write connector was available in this session.
 
 ## Logging rule
 For each meaningful execution, record:
