@@ -1,7 +1,7 @@
 # Planet Today — Bilingual Content and Voice Requirement
 
 Date recorded: 2026-12-14
-Status: ACTIVE — owner requirement; applies to the full 15-day delivery target and all relevant downstream stages.
+Status: ACTIVE — owner-confirmed project-wide invariant; applies to every delivery day, agent, interface, workflow, output, and future product surface.
 
 ## Required languages
 Planet Today must support both:
@@ -58,3 +58,6 @@ Do not mark bilingual capability complete until:
 - Bangla voice generation is not implemented or verified yet.
 - Bilingual video output is not implemented or verified yet.
 - The current English-only prototype must not be mistaken for completion of this requirement.
+
+## Project-wide scope confirmation
+This file is subordinate to and must be read together with the authoritative `docs/PROJECT_LANGUAGE_POLICY.md`. The requirement is not limited to writing and voice: it applies to every relevant Planet Today agent, interface, task handoff, report, notification, editorial/research workflow, media output, YouTube operation, and future website, magazine, or media-network product.
