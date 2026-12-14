@@ -11,8 +11,8 @@
 - Actual result: Added database schema, service module, acceptance/regression tests, Day 6 plan, and research subsystem documentation on day-06-editorial-review.
 - RED evidence: Run #66 / 49206840724 failed because the new module was not yet implemented.
 - Failure/root cause: Run #67 / 49206908320 exposed a case-sensitive validation-message mismatch (68 passed, 1 failed); implementation behavior was correct but the error-message contract differed.
-- Correction: Normalized the reviewer validation message; run #70 / 49207062111 passed with 70 tests.
-- Commit evidence: 5020461d1b0b2462a3f4ed30eb4bdef4f3ef8b98.
+- Correction: Normalized the reviewer validation message.
+- Final regression evidence: Run #73 / 49207269565 completed successfully with 70 passed in 0.41s on branch-head commit 71d084da1c8f6d14cb52b6b56500954e175e68f2.
 - Pull request: https://github.com/docinfo00001-ui/Planet-Today/pull/1
 - Status: Branch and PR saved; merge into main not yet performed.
 
