@@ -11,3 +11,5 @@ Record decisions that materially affect scope, architecture, cost, security, or 
 | 2026-12-13 | Use Drive for working files/backups and GitHub for version control | Separate file storage from source/version history | Active |
 
 New decisions must include an owner or approval source where relevant. Superseded decisions should remain in this log and be marked superseded rather than silently removed.
+
+| 2026-12-14 | Make Planet Today bilingual in Bangla and English across writing and voice production | Owner requirement; both language versions must preserve verified facts and source traceability | Active |
