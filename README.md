@@ -52,31 +52,36 @@ Automation must not publish unverified or unchecked material. A human approval g
 
 ## Repository map
 
-- `docs/` — plans, architecture, decisions, and execution records
-- `src/` — application source code
-- `tests/` — automated tests
-- `data/` — local data placeholder; do not commit secrets or private datasets
-- `requirements.txt` — Python dependencies
-- `.env.example` — names of required environment variables; never put real credentials here
+- docs/ — plans, architecture, decisions, and execution records
+- src/ — application source code
+- tests/ — automated tests
+- data/ — local data placeholder; do not commit secrets or private datasets
+- requirements.txt — Python dependencies
+- .env.example — names of required environment variables; never put real credentials here
 
 ## Getting started
 
 1. Use Python 3.11 or the version specified by the active development environment.
 2. Create a virtual environment.
-3. Install dependencies with `pip install -r requirements.txt`.
-4. Copy `.env.example` to `.env` and fill values locally. Never commit `.env`.
-5. Run tests with `python -m pytest`.
+3. Install dependencies with pip install -r requirements.txt.
+4. Copy .env.example to .env and fill values locally. Never commit .env.
+5. Run tests with python -m pytest.
 
 ## Project status
 
-**Development Days 1–5: complete and recorded.** The Day 5 research subsystem supports Unicode-aware clustering, SQLite-backed briefs, guarded live HTTPS RSS fetching, evidence-backed publisher identity/ownership review, and a pluggable evidence-grounded AI analyst. Live feed and LLM account operations still require external configuration and real-world verification; AI output remains a human-review draft and never publishes automatically. External integrations, Drive sync, production deployment, and live publishing remain unverified/not enabled.
+**Development Days 1–6: implemented and CI-verified in GitHub.** Day 6 adds a separate human editorial decision history after a research brief has been approved. The complete suite passed 70 tests in GitHub Actions (Run #70). The Day 6 work is currently on the day-06-editorial-review branch and documented in a pull request; it has not yet been merged into main.
 
-- [Development Master Archive — Days 1–5](docs/DAY_01_TO_04_MASTER_ARCHIVE.md)
-- [Research Subsystem Guide](docs/RESEARCH_SUBSYSTEM_GUIDE.md)\n- [Day 5 Plan](docs/DAY_05_PLAN.md)
-- [Day 5 Progress](docs/DAY_05_PROGRESS.md)
-- [Day 1 Final Summary](docs/DAY_01_FINAL_SUMMARY.md)
-- [Day 2 Progress](docs/DAY_02_PROGRESS.md)
-- [Day 3 Progress](docs/DAY_03_PROGRESS.md)
-- [Day 4 Progress](docs/DAY_04_PROGRESS.md)
-- [Master Plan](docs/MASTER_PLAN.md)
-- [Architecture](docs/ARCHITECTURE.md)
+Live feed and LLM account operations still require external configuration and real-world verification; AI output remains a human-review draft and never publishes automatically. External integrations, Drive sync, production deployment, and live publishing remain unverified/not enabled.
+
+- Development Master Archive — Days 1–4: docs/DAY_01_TO_04_MASTER_ARCHIVE.md
+- Research Subsystem Guide: docs/RESEARCH_SUBSYSTEM_GUIDE.md
+- Day 5 Plan: docs/DAY_05_PLAN.md
+- Day 5 Progress: docs/DAY_05_PROGRESS.md
+- Day 6 Plan: docs/DAY_06_PLAN.md
+- Day 6 Progress: docs/DAY_06_PROGRESS.md
+- Day 1 Final Summary: docs/DAY_01_FINAL_SUMMARY.md
+- Day 2 Progress: docs/DAY_02_PROGRESS.md
+- Day 3 Progress: docs/DAY_03_PROGRESS.md
+- Day 4 Progress: docs/DAY_04_PROGRESS.md
+- Master Plan: docs/MASTER_PLAN.md
+- Architecture: docs/ARCHITECTURE.md
