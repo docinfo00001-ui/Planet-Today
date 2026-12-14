@@ -71,7 +71,7 @@ Automation must not publish unverified or unchecked material. A human approval g
 
 ## Project status
 
-**Development Days 1–6: implemented, merged, and CI-verified in GitHub.** Day 6 adds a separate human editorial decision history after a research brief has been approved. The complete suite passed 70 tests in the post-merge GitHub Actions run #74. Day 6 merge commit: 1191e7a0733f010d6812a14062013ae81c8a558d.
+**Development Days 1–7: implemented and CI-verified in GitHub.** Day 7 includes source-traceable script drafting with reviewed Bangla and English variants. The latest code verification passed 79 tests in GitHub Actions run #90 (0.31s). This verifies deterministic localized script assembly only; TTS, video, YouTube, 24/7 hosting, and full end-to-end newsroom operation remain pending/unverified.
 
 Live feed and LLM account operations still require external configuration and real-world verification; AI output remains a human-review draft and never publishes automatically. Google Drive sync, production deployment, live publishing, and real newsroom operation remain unverified/not enabled.
 
