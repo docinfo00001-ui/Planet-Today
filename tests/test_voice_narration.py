@@ -34,6 +34,6 @@ def test_requires_approval_and_supported_language(tmp_path):
 
 
 def test_reports_missing_engine(tmp_path):
-    with pytest.raises(RuntimeError, match="TTS engine"):
+    with pytest.raises(RuntimeError, match="executable not found"):
         generate_narration(text="Hello", language="en", output_path=tmp_path / "x.wav",
             script_id="s1", approved=True, engine="/missing/espeak")
