@@ -16,15 +16,16 @@ def test_maya_preview_rejects_unknown_language(tmp_path):
                               script_editorially_approved=True)
 
 
-def test_maya_preview_uses_selected_voice_and_waits_for_owner_review(tmp_path, monkeypatch):
+def test_maya_preview_uses_selected_voice_and_normalizes_text(tmp_path):
     import numpy as np
     import soundfile as sf
 
     class FakeEngine:
-        def generate(self, text, *, lang, voice):
+        def generate(self, text, *, lang, voice, normalize):
             assert text == "Hello newsroom"
             assert lang == "en"
             assert voice == "VoiceA"
+            assert normalize is True
             return np.zeros(2400, dtype="float32")
 
     result = generate_maya_preview(
