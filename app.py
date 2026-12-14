@@ -4,6 +4,7 @@ from __future__ import annotations
 import hmac
 import json
 import os
+from datetime import datetime, timezone
 from pathlib import Path
 
 import streamlit as st
@@ -19,6 +20,7 @@ from planet_today.llm_provider import call_configured_model
 from planet_today.research_subsystem import (
     list_research_briefs, review_research_brief, run_live_research_cycle,
 )
+from planet_today.script_acceptance import apply_fact_parity_review
 from planet_today.source_registry import list_feeds, register_feed, review_feed
 
 st.set_page_config(page_title="Planet Today Newsroom", page_icon="🌍", layout="wide")
@@ -182,6 +184,56 @@ with drafts_tab:
                     st.markdown(f"### {label}: {version['headline']}")
                     st.write(version["narration"])
                     st.caption("Source IDs: " + ", ".join(version["source_ids"]))
+                with st.expander("Day 8 · bilingual fact-parity review", expanded=not bool(script.get("parity_review"))):
+                    st.write("প্রতিটি যাচাইযোগ্য দাবির জন্য একটি canonical fact, দুই ভাষার script excerpt, একই entity/number/date এবং সংশ্লিষ্ট source ID দিন। অর্থগত মিল সম্পাদক নিজে যাচাই করবেন।")
+                    st.code(json.dumps({
+                        "fact_ledger": [{
+                            "fact_id": "F1",
+                            "canonical_fact": "One verifiable claim from the approved source",
+                            "entities": ["Exact canonical person/place/organization names"],
+                            "quantities": ["Exact numbers, dates, units"],
+                            "source_ids": ["source-id-from-this-brief"]
+                        }],
+                        "en_fact_coverage": [{
+                            "fact_id": "F1", "excerpt": "Exact supporting English script excerpt",
+                            "alignment_status": "MATCHED",
+                            "entities": ["Exact canonical person/place/organization names"],
+                            "quantities": ["Exact numbers, dates, units"]
+                        }],
+                        "bn_fact_coverage": [{
+                            "fact_id": "F1", "excerpt": "বাংলা স্ক্রিপ্টের সমর্থনকারী অংশ",
+                            "alignment_status": "MATCHED",
+                            "entities": ["Exact canonical person/place/organization names"],
+                            "quantities": ["Exact numbers, dates, units"]
+                        }]
+                    }, ensure_ascii=False, indent=2), language="json")
+                    parity_json = st.text_area(
+                        "Fact ledger + English/Bangla claim mapping JSON",
+                        value=json.dumps({
+                            "fact_ledger": [], "en_fact_coverage": [], "bn_fact_coverage": []
+                        }, ensure_ascii=False, indent=2),
+                        height=240, key=f"parity_json_{draft['draft_id']}"
+                    )
+                    parity_reviewer = st.text_input(
+                        "Fact parity reviewer", value="newsroom-editor",
+                        key=f"parity_reviewer_{draft['draft_id']}"
+                    )
+                    if st.button("Save editor-verified Day 8 parity", key=f"save_parity_{draft['draft_id']}"):
+                        try:
+                            payload = json.loads(parity_json)
+                            updated_script = apply_fact_parity_review(
+                                script, payload, parity_reviewer,
+                                datetime.now(timezone.utc).isoformat()
+                            )
+                            db.execute(
+                                "UPDATE ai_script_drafts SET script_json=?, status='DRAFT_REVIEW_REQUIRED' WHERE draft_id=?",
+                                (json.dumps(updated_script, ensure_ascii=False), draft["draft_id"])
+                            )
+                            db.commit()
+                            st.success("Fact-parity review saved. Script approval has been reset; review and approve this updated draft again.")
+                            st.rerun()
+                        except Exception as exc:
+                            st.error(f"Parity review was not saved: {type(exc).__name__}: {exc}")
                 with st.expander("AI analysis and source details"):
                     st.json(json.loads(draft["analysis_json"]))
                     st.json(script["limitations"])
