@@ -25,3 +25,14 @@ For each meaningful execution, record:
 - Evidence (commit SHA, test output, or verified external state)
 - Failure/root cause if any
 - Correction and regression/preflight check
+
+## 2026-12-14 — Day 7 script writing
+- Intended action: Add source-grounded script drafting after human research approval and editorial selection.
+- RED evidence: Run #80 / 49290419719 failed at test collection because the new module did not exist.
+- First failure: Run #81 / 49290494213 — 74 passed, 1 failed; the approval gate fired before the selected-story gate.
+- Second failure: Run #82 / 49290505090 — 74 passed, 1 failed; validation-message case mismatch.
+- Correction: reordered gate validation and normalized the error message.
+- Implementation: script_drafts schema, source-grounded draft service, append-only history, audit logging, tests, and documentation.
+- Final verification: Run #83 / 49290651981 — success; 75 passed in 0.33s; job logs inspected.
+- Commit with final implementation: e072788e880c7b7740edca4d9263d0a6e4088253.
+- Limitation: deterministic template only; no live LLM script generation, real editorial case, or publication.
