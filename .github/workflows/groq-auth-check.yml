@@ -3,6 +3,8 @@ name: Groq API key authentication check
 on:
   push:
     branches: [feature/groq-free-defaults]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
