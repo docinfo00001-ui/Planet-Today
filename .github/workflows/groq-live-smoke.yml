@@ -36,7 +36,8 @@ jobs:
               headers={
                   "Authorization": "Bearer " + os.environ["GROQ_API_KEY"],
                   "Content-Type": "application/json",
-                  "Accept": "application/json"
+                  "Accept": "application/json",
+                  "User-Agent": "Planet-Today/0.1"
               },
               method="POST"
           )
