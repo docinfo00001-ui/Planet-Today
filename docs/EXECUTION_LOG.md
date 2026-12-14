@@ -44,3 +44,14 @@ For each meaningful execution, record:
 - GREEN evidence: run #90 / 49291830902 — success; 79 passed in 0.31s; job logs inspected.
 - Commit: `7e7bbf9a954c4749c851300efac2dddfe8e1ad28`.
 - Remaining: actual English/Bangla TTS, voice quality review, bilingual video, and project-wide language propagation across all agents/interfaces are not yet implemented or verified.
+
+## 2026-12-14 — Day 1–7 cross-stage integration acceptance test
+- Intended action: prove the reviewed story path across feed ingestion, source collection, research clustering, claim evidence review, fact-check evaluation, research brief approval, editorial selection, and bilingual script drafting.
+- Test artifact: `tests/test_bilingual_newsroom_integration.py`, commit `8de6b3d419cf069c269fbcd56fbb1a858e98e0ef`.
+- Actual result: GitHub Actions run #110 / ID `49292821148` completed successfully on the exact commit; job `test` ID `151664401736` completed successfully.
+- Test output: `python -m pytest` — **80 passed in 0.53s**. Job logs inspected; checkout SHA matched the test commit.
+- Coverage verified by the integration test: two reviewed feed records; two RSS XML fixture payloads; one research cluster/brief; two source records; claim evidence attached to both sources and manually assessed SUPPORTS; fact-check verdict SUPPORTED with two supporting sources and automated truth determination disabled; human research approval; SELECTED editorial decision; English + Bangla script variants; shared two-source provenance; DRAFT_REVIEW_REQUIRED status; script audit event.
+- Test boundary: RSS documents are deterministic inline fixtures supplied to `run_research_cycle`; this is a cross-module integration test, **not** a live publisher network fetch or production deployment. The claim evidence excerpts are test-fixture statements and do not independently establish that the underlying news claim is true.
+- Failure/root cause: the previous status report said no workflow run was found; that was an incomplete lookup because the workflow run was associated with the commit's `push` event, not the default `pull_request` event.
+- Correction: queried workflow runs for the exact commit with event `push`, fetched the job list and decoded job logs, and confirmed successful execution.
+- Status: **Cross-stage integration test completed and CI-verified.** Live publisher fetch, live editorial review, and live factual verification remain separate pending work.
