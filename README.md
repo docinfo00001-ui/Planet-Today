@@ -85,3 +85,9 @@ Live feed and LLM account operations still require external configuration and re
 - Day 4 Progress: docs/DAY_04_PROGRESS.md
 - Master Plan: docs/MASTER_PLAN.md
 - Architecture: docs/ARCHITECTURE.md
+
+## Script drafting milestone
+Day 7 adds an editorially gated, source-traceable script draft stage. Drafts
+are deterministic templates based on approved and selected research briefs;
+they are not yet LLM-generated. Each draft remains pending human review.
+See `docs/DAY_07_PROGRESS.md`. Day 7 CI: 75 tests passed in 0.33s.
