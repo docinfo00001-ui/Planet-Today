@@ -61,3 +61,59 @@ def test_scheduler_creates_new_collection_slot_after_interval(tmp_path):
     later = enqueue_reviewed_feed_tasks(db, store, now=2700, interval_seconds=900)
 
     assert first[0]["task_id"] != later[0]["task_id"]
+
+
+def test_worker_collects_only_a_feed_that_is_still_reviewed_and_active(tmp_path, monkeypatch):
+    import scripts.runtime_worker as runtime_worker
+
+    path = tmp_path / "worker.sqlite3"
+    db = _database(path)
+    store = RuntimeTaskStore(path)
+    task = store.enqueue(
+        "manual:approved-1", "collect_reviewed_feed", {"feed_id": "approved-1"}, now=10
+    )
+    called = []
+    monkeypatch.setattr(
+        runtime_worker,
+        "run_live_research_cycle",
+        lambda connection, feed_id, actor: (
+            called.append((feed_id, actor)) or {
+                "parsed_items": 2, "inserted_sources": 2, "brief_count": 1
+            }
+        ),
+    )
+
+    worker = runtime_worker.build_worker(path, "test-worker")
+    result = worker.run_once(now=10)
+
+    assert result["status"] == "COMPLETED"
+    assert called == [("approved-1", "planet-today-runtime-worker")]
+    assert store.get(task["task_id"])["status"] == "COMPLETED"
+    assert result["result"]["human_review_required"] is True
+    assert result["result"]["publication_status"] == "NOT_PUBLISHED"
+    db.close()
+
+
+def test_worker_skips_feed_if_it_was_restricted_after_enqueue(tmp_path, monkeypatch):
+    import scripts.runtime_worker as runtime_worker
+
+    path = tmp_path / "worker.sqlite3"
+    db = _database(path)
+    store = RuntimeTaskStore(path)
+    task = store.enqueue(
+        "manual:revoked-1", "collect_reviewed_feed", {"feed_id": "approved-1"}, now=10
+    )
+    db.execute("UPDATE feed_registry SET active=0,status='RESTRICTED' WHERE feed_id='approved-1'")
+    db.commit()
+    monkeypatch.setattr(
+        runtime_worker, "run_live_research_cycle",
+        lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("must not fetch restricted feed")),
+    )
+
+    worker = runtime_worker.build_worker(path, "test-worker")
+    result = worker.run_once(now=10)
+
+    assert result["status"] == "COMPLETED"
+    assert result["result"]["status"] == "SKIPPED"
+    assert store.get(task["task_id"])["status"] == "COMPLETED"
+    db.close()
