@@ -68,11 +68,6 @@ if runtime_health["status"] == "DEGRADED":
 else:
     st.sidebar.caption("No terminal failures or expired worker leases detected.")
 
-def run_model(prompt: str) -> str:
-    if not api_key:
-        raise RuntimeError("PLANET_TODAY_LLM_API_KEY is not configured in deployment secrets.")
-    return call_configured_model(prompt)
-
 sources_tab, newsroom_tab, drafts_tab, production_tab = st.tabs(["1 · Sources", "2 · Research desk", "3 · Script review", "4 · Production studio"])
 
 with sources_tab:
