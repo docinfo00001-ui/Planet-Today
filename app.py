@@ -169,9 +169,6 @@ with newsroom_tab:
                             "Material factual claim", key=f"claim_text_{story_id}",
                             placeholder="Write one specific, testable factual claim.",
                         )
-                        claim_reviewer = st.text_input(
-                            "Claim reviewer", value="newsroom-editor", key=f"claim_reviewer_{story_id}"
-                        )
                         add_claim = st.form_submit_button("Add claim")
                         if add_claim:
                             try:
