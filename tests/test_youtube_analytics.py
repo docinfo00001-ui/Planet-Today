@@ -36,3 +36,8 @@ def test_analytics_query_rejects_unapproved_metrics():
         def reports(self): raise AssertionError("must validate before API request")
     with pytest.raises(ValueError):
         fetch_analytics_report(NeverQuery(),AnalyticsWindow(date(2026,12,1),date(2026,12,15)),("notARealMetric",))
+
+def test_analytics_service_rejects_invalid_credentials():
+    from planet_today.youtube_analytics import build_analytics_service
+    with pytest.raises(ValueError):
+        build_analytics_service(None)
