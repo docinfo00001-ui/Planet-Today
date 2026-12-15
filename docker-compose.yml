@@ -15,7 +15,7 @@ services:
     image: planet-today:local
     restart: unless-stopped
     ports:
-      - "8501:8501"
+      - "127.0.0.1:8501:8501"
     environment:
       PLANET_TODAY_DB_PATH: /data/planet_today.sqlite3
       PLANET_TODAY_OUTPUT_DIR: /data/outputs
