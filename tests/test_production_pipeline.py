@@ -137,3 +137,20 @@ def test_pipeline_creates_source_traced_fact_scene_cards_for_both_languages(tmp_
         assert scene["scene_type"] == "fact_card"
         assert scene["source_ids"] == ["source-1"]
         assert Path(scene["path"]).is_file()
+
+
+def test_pipeline_binds_each_audio_artifact_to_exact_approved_script_version(tmp_path):
+    import hashlib
+
+    db, draft_id, _ = setup_approved_draft()
+    script_json = db.execute(
+        "SELECT script_json FROM ai_script_drafts WHERE draft_id=?", (draft_id,)
+    ).fetchone()["script_json"]
+    expected_hash = hashlib.sha256(script_json.encode("utf-8")).hexdigest()
+
+    result = prepare_production_preview(db, draft_id, tmp_path, tts_engine=FakeEngine())
+
+    for language in ("en", "bn"):
+        audio = result["assets"]["audio"][language]
+        assert audio["script_draft_id"] == draft_id
+        assert audio["script_sha256"] == expected_hash
