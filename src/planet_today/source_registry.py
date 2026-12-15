@@ -22,8 +22,13 @@ def _http_url(value: str) -> str:
         raise ValueError("URL is required")
     url = value.strip()
     parsed = urlparse(url)
-    if parsed.scheme != "https" or not parsed.netloc or parsed.username or parsed.password:
-        raise ValueError("Only absolute HTTPS URLs without embedded credentials are accepted")
+    try:
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError("Feed URL contains an invalid port") from exc
+    if (parsed.scheme != "https" or not parsed.netloc or parsed.username or parsed.password
+            or port not in (None, 443)):
+        raise ValueError("Only standard-port HTTPS URLs without embedded credentials are accepted")
     return url
 
 
