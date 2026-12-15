@@ -1,4 +1,15 @@
 services:
+  volume-init:
+    image: planet-today:local
+    build: .
+    user: "0:0"
+    entrypoint: ["/bin/sh","-c"]
+    command: "chown -R 10001:10001 /data /backups"
+    volumes:
+      - newsroom_data:/data
+      - newsroom_backups:/backups
+    restart: "no"
+
   newsroom:
     build: .
     image: planet-today:local
@@ -10,6 +21,7 @@ services:
       PLANET_TODAY_OUTPUT_DIR: /data/outputs
       PLANET_TODAY_ACCESS_PASSWORD: ${PLANET_TODAY_ACCESS_PASSWORD:?Set a private access password in the host environment}
       PLANET_TODAY_LLM_API_KEY: ${PLANET_TODAY_LLM_API_KEY:-}
+      HOME: /tmp
     volumes:
       - newsroom_data:/data
     healthcheck:
@@ -23,6 +35,9 @@ services:
     read_only: true
     tmpfs:
       - /tmp
+    depends_on:
+      volume-init:
+        condition: service_completed_successfully
     networks:
       - newsroom_net
 
@@ -37,11 +52,13 @@ services:
         sleep 86400;
       done
     volumes:
-      - newsroom_data:/data:ro
+      - newsroom_data:/data
       - newsroom_backups:/backups
     depends_on:
       newsroom:
         condition: service_healthy
+      volume-init:
+        condition: service_completed_successfully
     networks:
       - newsroom_net
 
