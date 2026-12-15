@@ -197,7 +197,7 @@ with drafts_tab:
                     st.write(version["narration"])
                     st.caption("Source IDs: " + ", ".join(version["source_ids"]))
                 with st.expander("Day 8 · bilingual fact-parity review", expanded=not bool(script.get("parity_review"))):
-                    st.write("প্রতিটি যাচাইযোগ্য দাবির জন্য একটি canonical fact, দুই ভাষার script excerpt, একই entity/number/date এবং সংশ্লিষ্ট source ID দিন। অর্থগত মিল সম্পাদক নিজে যাচাই করবেন।")
+                    st.write("প্রতিটি যাচাইযোগ্য দাবির জন্য একটি canonical fact, English ও Bangla narration থেকে হুবহু supporting excerpt, একই entity/number/date এবং সংশ্লিষ্ট source ID দিন। Excerpt সংশ্লিষ্ট ভাষার narration-এর exact substring হতে হবে; অর্থগত মিল সম্পাদক নিজে যাচাই করবেন।")
                     st.code(json.dumps({
                         "fact_ledger": [{
                             "fact_id": "F1",
