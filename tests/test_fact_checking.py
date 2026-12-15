@@ -155,7 +155,7 @@ def test_claim_creation_records_audit_event():
     create_claim(c, "claim-2", "story", "Another material claim.")
 
     event = c.execute(
-        "SELECT actor,action,target_id,details FROM audit_events WHERE action='CLAIM_CREATED'"
+        "SELECT actor,action,target_id,details FROM audit_events WHERE action='CLAIM_CREATED' ORDER BY created_at DESC,rowid DESC LIMIT 1"
     ).fetchone()
 
     assert event["actor"] == "newsroom-editor"
