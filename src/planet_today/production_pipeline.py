@@ -139,6 +139,7 @@ def prepare_production_preview(connection, draft_id: str, output_dir: str | Path
                 "script_sha256": script_sha256,
                 "editorial_decision_id": decision["decision_id"],
                 "source_ids": [source["source_id"] for source in version["sources"]],
+                "audio_sha256": hashlib.sha256(Path(audio_item["path"]).read_bytes()).hexdigest(),
             })
             audio[lang] = audio_item
         except Exception as exc:
