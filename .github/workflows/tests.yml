@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, integrate/day1-12-single-newsroom]
 
 permissions:
   contents: read
