@@ -116,3 +116,16 @@ def test_pipeline_blocks_missing_day08_parity_signoff(tmp_path):
         assert False, "production must be blocked without Day 8 parity signoff"
     except ValueError as exc:
         assert "parity review must be APPROVED" in str(exc)
+
+
+def test_pipeline_creates_source_traced_fact_scene_cards_for_both_languages(tmp_path):
+    db, draft_id, _ = setup_approved_draft()
+    result = prepare_production_preview(db, draft_id, tmp_path, tts_engine=FakeEngine())
+
+    for language in ("en", "bn"):
+        visual = result["assets"]["visuals"][language]
+        assert len(visual["scene_cards"]) == 1
+        scene = visual["scene_cards"][0]
+        assert scene["scene_type"] == "fact_card"
+        assert scene["source_ids"] == ["source-1"]
+        assert Path(scene["path"]).is_file()
