@@ -2,7 +2,7 @@
 
 **Purpose:** Preserve Planet Today project context in the repository while Google Drive is unavailable.
 **Storage status:** GitHub repository documentation only. This is not a Google Drive backup and does not provide Colab mounting/sync.
-**Last reviewed:** 2026-12-14
+**Last reviewed:** 2026-12-15
 
 ## Project identity
 - Working channel/brand: Planet Today
@@ -40,3 +40,15 @@ Complete one Day at a time. Save code and docs, test, verify, and provide a clos
 
 ## Storage boundary
 This file is a project-specific continuity record. General MAC preferences and other project histories belong in their own memory domains/files, not in this Planet Today repository.
+
+## 2026-12-15 — Current integrated release candidate
+
+- Consolidated candidate: PR #23, `integration/production-readiness-all-stages`.
+- Latest verified code SHA before this documentation update: `343256681695b154681abebf8ba118f6dc19cc29`.
+- Python CI run `49598240218`: 199 passed in 5.86s; Compose/deployment validation, Docker image build, Streamlit startup/health smoke test, and Groq credential/model-list preflight (no inference) all passed.
+- Parallel Audit Team run `49598240200`: reliability, security/dependencies, code quality, deployment and audit evidence summary all passed.
+- Visual regression fixes: fact card now rejects more than five wrapped lines; title card rejects headlines over four lines instead of silently truncating. RED evidence was captured before both fixes.
+- FFmpeg/FFprobe media integration tests verify MP4 video/audio/subtitle streams and English/Bangla subtitle language tags. Existing full newsroom test verifies bilingual multi-scene synthetic-audio assembly and technical QC.
+- Detailed evidence and limitations: `docs/DEC_15_2026_VERIFICATION_UPDATE.md`.
+- PR #23 remains Draft/Open/unmerged. No production deployment, OAuth consent, YouTube upload or public publication has occurred.
+- Real Maya inference, human bilingual voice review, visual rights/real-story review, forced subtitle alignment, live OAuth/channel verification, private upload, persistent host/backup/monitoring and owner launch approval remain unverified.
