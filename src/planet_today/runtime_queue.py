@@ -137,3 +137,35 @@ class RuntimeTaskStore:
             counts={row["status"]:row["n"] for row in db.execute(
                 "SELECT status,COUNT(*) AS n FROM runtime_tasks GROUP BY status")}
             return {"status":"HEALTHY","database":"reachable","task_counts":counts}
+
+class RuntimeWorker:
+    """One-shot worker. Call run_once from a supervised scheduler/process."""
+    def __init__(self, store: RuntimeTaskStore, worker_id: str, handlers: dict[str, Any],
+                 *, lease_seconds: int = 300, retry_delay_seconds: int = 30):
+        if not worker_id.strip():
+            raise ValueError("worker_id is required")
+        self.store=store
+        self.worker_id=worker_id
+        self.handlers=handlers
+        self.lease_seconds=lease_seconds
+        self.retry_delay_seconds=retry_delay_seconds
+
+    def run_once(self, *, now: float) -> dict:
+        task=self.store.claim_next(self.worker_id,now=now,lease_seconds=self.lease_seconds)
+        if task is None:
+            return {"status":"IDLE"}
+        handler=self.handlers.get(task["task_type"])
+        if handler is None:
+            error=f"No handler registered for task type: {task['task_type']}"
+            status=self.store.fail(task["task_id"],self.worker_id,error,now=now,
+                                   retry_delay_seconds=self.retry_delay_seconds)
+            return {"status":status,"task_id":task["task_id"],"error":error}
+        try:
+            result=handler(task["payload"])
+        except Exception as exc:
+            error=f"{type(exc).__name__}: {exc}"
+            status=self.store.fail(task["task_id"],self.worker_id,error,now=now,
+                                   retry_delay_seconds=self.retry_delay_seconds)
+            return {"status":status,"task_id":task["task_id"],"error":error}
+        self.store.complete(task["task_id"],self.worker_id,now=now)
+        return {"status":"COMPLETED","task_id":task["task_id"],"result":result}
