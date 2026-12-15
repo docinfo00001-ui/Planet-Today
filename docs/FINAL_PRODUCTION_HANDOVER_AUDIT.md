@@ -21,15 +21,15 @@ A green CI result proves repository tests/build checks only. It does not prove r
 | 1 | Foundation/repository | Implemented in release candidate | Owner review and merge of release candidate |
 | 2 | Environment/configuration | Implemented; CI config checks | Real host secrets and runtime config verification |
 | 3 | Database/memory | Implemented | Production backup/restore drill on target host |
-| 4 | Supervisor/orchestration | Basic orchestration exists; not a complete production scheduler | Durable queue worker must be wired to actual newsroom task handlers; scheduling, retries, idempotency and monitoring need live validation |
-| 5 | Research/source collection | Partial source collection workflow | Real source coverage, source freshness, attribution and failure handling sign-off |
+| 4 | Supervisor/orchestration | Durable queue plus supervised reviewed-feed worker now wired; not full newsroom orchestration | Other newsroom task handlers, centralized scheduling/monitoring, and live restart/retry validation remain |
+| 5 | Research/source collection | Reviewed RSS feeds can now be collected automatically every 15 minutes; briefs remain REVIEW_REQUIRED | Real source coverage, source freshness, attribution and failure handling sign-off |
 | 6 | Fact-check/evidence | Partial evidence/fact-check workflow | Human verification of every factual claim and source traceability on real stories |
 | 7 | Editorial selection/review | Review gate implemented | Owner/editor must perform real editorial decision |
 | 8 | Script writing | Bilingual script and parity structures exist | Human fact/script parity approval for each story |
 | 9 | Visual assets | Title-card generation exists | Full scene-level visuals/graphics, licensing/rights evidence and story-to-visual review |
 | 10 | Voice/narration | TTS adapter/integration path exists | Real Maya inference, Bangla/English pronunciation, voice quality and final audio sign-off |
 | 11 | Video assembly | MP4 assembly path and synthetic integration test exist | Real-story media assembly and playback review |
-| 12 | Quality control | Technical media QC exists | Caption timing/forced alignment, source truth, visual rights and bilingual human QC |
+| 12 | Quality control | Technical media QC plus SRT structure/timeline/text parity checks | Forced audio alignment, source truth, visual rights and bilingual human QC |
 | 13 | YouTube API | OAuth/API client and tests integrated | Owner OAuth consent, channel identity verification and live read-only API smoke test |
 | 14 | YouTube publishing | Approval-bound upload adapter, package fingerprint and post-upload verification implemented | Owner signs exact final video+metadata; private upload test; verify processing and privacy in Studio |
 | 15 | Analytics/monetization | Read-only analytics client and evidence checklist implemented | Live Analytics report, Studio eligibility evidence and policy review |
@@ -37,7 +37,7 @@ A green CI result proves repository tests/build checks only. It does not prove r
 | 17 | End-to-end reliability | Durable queue primitives and tests exist | Wire actual task handlers; run production load, restart, outage, duplicate-delivery and recovery drills |
 | 18 | Controlled launch | Fail-closed evidence gate with exact artifact hash implemented | Collect all evidence; owner approves release; controlled private launch then separate public approval |
 
-## Verified automated evidence
+## Additional engineering work completed in the release candidate\n\n- Added a supervised background worker that schedules 15-minute collection jobs only for feeds explicitly marked REVIEWED and active. It re-checks feed approval at execution time, uses the durable idempotent queue, and records generated briefs as human-review-required. It does not approve stories or publish.\n- Added worker tests for reviewed-feed filtering, idempotent schedule slots, restricted-feed re-check, and safe task execution.\n- Integrated structural SRT validation into media QC: sequential cues, valid timing, no overlaps, media-duration bounds, and exact caption/script text parity. QC explicitly reports proportional timing and that forced alignment remains unverified.\n- Hardened Compose ingress by binding Streamlit to host loopback only. Worker and backup containers use read-only root filesystems and no-new-privileges.\n- Added a deployment validator and CI gate for loopback ingress, persistent volumes, worker/backup services, and container hardening.\n\n## Verified automated evidence
 
 - Day 15 dependency-alignment PR and push runs: test and Groq authentication jobs passed.
 - Day 16–18 dependency-alignment PR and push runs: test and Groq authentication jobs passed.
@@ -70,7 +70,7 @@ Earlier PRs #19–#22 were parallel branches targeting the Day 1–12 integratio
 - Live service monitoring, restore/rollback drills and real-world reliability.
 - Explicit owner approval of the exact final artifact and metadata; explicit separate public-release approval.
 
-## Final release rule
+## Remaining engineering work (not owner/manual actions)\n\n- Complete integrated CI after the latest worker, caption-QC and deployment-validator commits; inspect any failure and fix it.\n- Run a production-like E2E on a real source only after an operator has provisioned the host and enabled a reviewed feed; inspect resulting briefs and media.\n- Implement additional task handlers only where the workflow can safely automate without bypassing editorial/owner approval.\n- Validate worker supervision, lease heartbeat/long-running task behavior, metrics/alerts, and off-host backup integration in a real host environment.\n\n## Final release rule
 
 The project may be called **repository-integrated and CI-verified** only after PR #23's latest checks pass. It may be called **production-deployed** only after the real host and operational evidence exist. It may be called **launch-ready** only after every applicable evidence gate passes. It may be called **launched/published** only after the owner explicitly approves and the platform confirms the corresponding publication state.
 
