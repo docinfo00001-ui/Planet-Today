@@ -1,0 +1,77 @@
+# Planet Today — Final Production Handover Audit
+
+Audit date: 2026-12-15
+Scope: Original 18-stage roadmap, release-candidate integration, CI evidence, and remaining owner/operator actions.
+
+## Executive status
+
+**Release candidate:** consolidated in PR #23; not merged.
+**Automated CI:** prior Day 15 and Day 16–18 branch runs passed. Fresh integrated PR #23 checks are running; do not treat this audit as final CI approval until both jobs complete.
+**Production deployment:** NOT DEPLOYED.
+**YouTube channel:** NOT AUTHENTICATED / NOT LIVE-VERIFIED.
+**Publication:** NOT PUBLISHED.
+**Launch decision:** BLOCKED until the manual gates below have evidence.
+
+A green CI result proves repository tests/build checks only. It does not prove real news accuracy, real TTS quality, owner approval, a deployed always-on service, YouTube account ownership, or a successful private upload.
+
+## Original 18-stage status
+
+| Day | Scope | Repository state | Remaining acceptance evidence |
+|---|---|---|---|
+| 1 | Foundation/repository | Implemented in release candidate | Owner review and merge of release candidate |
+| 2 | Environment/configuration | Implemented; CI config checks | Real host secrets and runtime config verification |
+| 3 | Database/memory | Implemented | Production backup/restore drill on target host |
+| 4 | Supervisor/orchestration | Basic orchestration exists; not a complete production scheduler | Durable queue worker must be wired to actual newsroom task handlers; scheduling, retries, idempotency and monitoring need live validation |
+| 5 | Research/source collection | Partial source collection workflow | Real source coverage, source freshness, attribution and failure handling sign-off |
+| 6 | Fact-check/evidence | Partial evidence/fact-check workflow | Human verification of every factual claim and source traceability on real stories |
+| 7 | Editorial selection/review | Review gate implemented | Owner/editor must perform real editorial decision |
+| 8 | Script writing | Bilingual script and parity structures exist | Human fact/script parity approval for each story |
+| 9 | Visual assets | Title-card generation exists | Full scene-level visuals/graphics, licensing/rights evidence and story-to-visual review |
+| 10 | Voice/narration | TTS adapter/integration path exists | Real Maya inference, Bangla/English pronunciation, voice quality and final audio sign-off |
+| 11 | Video assembly | MP4 assembly path and synthetic integration test exist | Real-story media assembly and playback review |
+| 12 | Quality control | Technical media QC exists | Caption timing/forced alignment, source truth, visual rights and bilingual human QC |
+| 13 | YouTube API | OAuth/API client and tests integrated | Owner OAuth consent, channel identity verification and live read-only API smoke test |
+| 14 | YouTube publishing | Approval-bound upload adapter, package fingerprint and post-upload verification implemented | Owner signs exact final video+metadata; private upload test; verify processing and privacy in Studio |
+| 15 | Analytics/monetization | Read-only analytics client and evidence checklist implemented | Live Analytics report, Studio eligibility evidence and policy review |
+| 16 | Persistent deployment | Docker/Compose, persistent volumes, healthcheck, local backup/restore utility and runbook | Owner/operator provisions host, DNS, TLS, firewall, off-site backups, secrets and 24/7 monitoring |
+| 17 | End-to-end reliability | Durable queue primitives and tests exist | Wire actual task handlers; run production load, restart, outage, duplicate-delivery and recovery drills |
+| 18 | Controlled launch | Fail-closed evidence gate with exact artifact hash implemented | Collect all evidence; owner approves release; controlled private launch then separate public approval |
+
+## Verified automated evidence
+
+- Day 15 dependency-alignment PR and push runs: test and Groq authentication jobs passed.
+- Day 16–18 dependency-alignment PR and push runs: test and Groq authentication jobs passed.
+- The earlier Day 16–18 run also passed test, Docker/Compose validation/build and Streamlit startup smoke test.
+- PR #23 creates a single release candidate based on the Day 1–12 integration and includes Days 13–18.
+- PR #23 fresh integrated CI was started; its final result must be checked before calling the consolidated candidate CI-green.
+
+## Consolidation finding
+
+Earlier PRs #19–#22 were parallel branches targeting the Day 1–12 integration branch. PR #22 already contained the Day 1–12 integration and Day 15–18 changes, but not the Day 13 and Day 14 source/tests. PR #23 is the consolidated branch targeting `main`, and adds the missing Day 13/14 implementation, tests and plans. Original PRs remain open/unmerged as historical review branches. Do not merge the parallel PRs individually; review the consolidated PR #23 as the single release candidate.
+
+## Owner/operator handover — only genuinely external actions
+
+1. **GitHub release approval:** review and merge PR #23 when its checks pass and the owner is satisfied. No merge has been performed.
+2. **Google/YouTube credentials:** create/provide OAuth client credentials securely, configure the host secret/file paths, and personally complete Google consent. Never commit client secrets or tokens.
+3. **Channel verification:** verify the authenticated channel ID/name is the intended Planet Today channel; retain evidence.
+4. **Real production story review:** choose a real story and approve source evidence, factual claims, editorial selection, bilingual scripts, voice, visuals, rights and subtitles.
+5. **Real media validation:** run actual Maya/TTS inference and inspect both Bangla and English narration; confirm subtitle synchronization and final MP4 playback.
+6. **Infrastructure:** provision and secure the 24/7 host; configure DNS/TLS/reverse proxy/firewall, access password, secrets, disk monitoring and off-site backup destination.
+7. **Operational drills:** perform restore-to-separate-database, restart/recovery, provider outage, queue retry, duplicate request and rollback tests on the real host.
+8. **Private upload acceptance:** approve the exact artifact and metadata package fingerprint; perform a private upload only after approval; confirm channel, visibility, processing and playback in YouTube Studio.
+9. **Analytics/monetization:** run read-only Analytics queries and inspect current monetization requirements/status in YouTube Studio. Do not infer eligibility from checklist completion.
+10. **Launch authorization:** review the complete evidence bundle and explicitly authorize any public release. Public publishing is a separate approval from private upload.
+
+## Release blockers that code cannot honestly self-certify
+
+- Human editorial judgment, factual correctness, rights/licensing and bilingual voice/subtitle quality.
+- Google account ownership and OAuth consent.
+- A paid/free host choice, credentials, DNS/TLS and off-site backup destination.
+- Live service monitoring, restore/rollback drills and real-world reliability.
+- Explicit owner approval of the exact final artifact and metadata; explicit separate public-release approval.
+
+## Final release rule
+
+The project may be called **repository-integrated and CI-verified** only after PR #23's latest checks pass. It may be called **production-deployed** only after the real host and operational evidence exist. It may be called **launch-ready** only after every applicable evidence gate passes. It may be called **launched/published** only after the owner explicitly approves and the platform confirms the corresponding publication state.
+
+No OAuth consent, upload, public publication, deployment, or PR merge is performed by this audit.
