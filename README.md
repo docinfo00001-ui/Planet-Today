@@ -65,9 +65,9 @@ Automation must not publish unverified or unchecked material. A human approval g
 
 1. Use Python 3.11 or the version specified by the active development environment.
 2. Create a virtual environment.
-3. Install dependencies with pip install -r requirements.txt.
-4. Copy .env.example to .env and fill values locally. Never commit .env.
-5. Run tests with python -m pytest.
+3. For app/runtime use, install dependencies with `pip install -r requirements.txt`. For development and tests, install `pip install -r requirements-dev.txt` (this includes the runtime requirements and pytest).
+4. Copy `.env.example` to `.env` and fill values locally. Never commit `.env`.
+5. Run tests with `python -m pytest`.
 
 ## Current project status — 2026-12-15
 
