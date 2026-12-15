@@ -9,14 +9,9 @@ from pathlib import Path
 
 import streamlit as st
 
-from planet_today.ai_research_analyst import analyze_research_brief
-from planet_today.ai_script_drafts import (
-    generate_bilingual_script, list_ai_script_drafts, review_ai_script_draft,
-    save_ai_script_draft,
-)
+from planet_today.ai_script_drafts import list_ai_script_drafts, review_ai_script_draft
 from planet_today.database import connect_database, initialize_database
 from planet_today.editorial_selection import record_editorial_decision
-from planet_today.llm_provider import call_configured_model
 from planet_today.research_subsystem import (
     list_research_briefs, review_research_brief, run_live_research_cycle,
 )
@@ -166,17 +161,21 @@ with newsroom_tab:
                     record_editorial_decision(db, brief_id, "SELECTED", reviewer, 5, "Selected for bilingual AI draft.")
                     st.rerun()
             else:
-                st.success("Selected by editor. Ready for AI draft generation.")
-                if st.button("Generate AI analysis + Bangla & English scripts", type="primary", disabled=not bool(api_key)):
-                    try:
-                        analysis = analyze_research_brief({"stories": brief["stories"]}, run_model)
-                        script = generate_bilingual_script(brief, analysis, run_model)
-                        draft_id = save_ai_script_draft(db, brief_id, "planet-today-ai-writer", analysis, script)
-                        st.session_state["last_draft_id"] = draft_id
-                        st.success(f"Draft created: {draft_id}")
-                        st.rerun()
-                    except Exception as exc:
-                        st.error(f"Draft generation failed: {type(exc).__name__}: {exc}")
+                st.success(
+                    "Selected by editor. The background worker automatically creates the "
+                    "English + Bangla AI draft; it remains DRAFT_REVIEW_REQUIRED until a human reviews it."
+                )
+                existing_draft = db.execute(
+                    """SELECT draft_id,status FROM ai_script_drafts
+                       WHERE brief_id=? ORDER BY created_at DESC,rowid DESC LIMIT 1""",
+                    (brief_id,),
+                ).fetchone()
+                if existing_draft:
+                    st.info(f"Draft {existing_draft['draft_id']} · {existing_draft['status']} — open Script review.")
+                elif api_key:
+                    st.info("Draft task is queued or waiting for the background worker. Refresh the page to check its status.")
+                else:
+                    st.warning("Configure PLANET_TODAY_LLM_API_KEY in the host environment to enable automatic draft generation.")
         else:
             st.error("This brief was rejected and cannot enter script production.")
 
