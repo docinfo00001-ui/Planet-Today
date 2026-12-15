@@ -24,6 +24,8 @@ def _approved_draft():
             "entities": ["public body"], "quantities": [], "source_ids": ["source-1"]}
     coverage = [{"fact_id": "f1", "excerpt": "A public body issued a statement.",
                  "alignment_status": "MATCHED", "entities": ["public body"], "quantities": []}]
+    coverage_bn = [{"fact_id": "f1", "excerpt": "একটি সংস্থা বিবৃতি প্রকাশ করেছে।",
+                    "alignment_status": "MATCHED", "entities": ["public body"], "quantities": []}]
     script = {
         "languages": {
             "en": {"language": "en", "headline": "Public body issues statement",
@@ -31,7 +33,7 @@ def _approved_draft():
                    "fact_coverage": coverage},
             "bn": {"language": "bn", "headline": "বিবৃতি প্রকাশ",
                    "narration": "একটি সংস্থা বিবৃতি প্রকাশ করেছে।", "source_ids": ["source-1"],
-                   "fact_coverage": coverage},
+                   "fact_coverage": coverage_bn},
         },
         "fact_ledger": [fact],
         "parity_review": {"decision": "APPROVED", "reviewer": "editor",
