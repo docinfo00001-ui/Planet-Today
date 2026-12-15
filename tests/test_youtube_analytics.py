@@ -41,3 +41,16 @@ def test_analytics_service_rejects_invalid_credentials():
     from planet_today.youtube_analytics import build_analytics_service
     with pytest.raises(ValueError):
         build_analytics_service(None)
+
+def test_analytics_client_requires_readonly_analytics_scope():
+    from planet_today.youtube_analytics import build_analytics_service, YOUTUBE_ANALYTICS_READONLY_SCOPE
+    class Credentials:
+        valid=True
+        def has_scopes(self, scopes):
+            return scopes == [YOUTUBE_ANALYTICS_READONLY_SCOPE]
+    # A valid credential without the Analytics scope is rejected before any API client is built.
+    class MissingScope:
+        valid=True
+        def has_scopes(self, scopes): return False
+    with pytest.raises(ValueError,match="Analytics read-only OAuth scope"):
+        build_analytics_service(MissingScope())
