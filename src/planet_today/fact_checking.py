@@ -45,6 +45,7 @@ def evaluate_claim(connection: sqlite3.Connection, claim_id: str,
         """SELECT ce.source_id, ce.assessment, s.publisher
            FROM claim_evidence ce
            JOIN sources s ON s.source_id=ce.source_id
+             AND s.story_id=(SELECT story_id FROM claims WHERE claim_id=ce.claim_id)
            WHERE ce.claim_id = ? AND ce.assessment != 'UNREVIEWED'""",
         (claim_id,),
     ).fetchall()
@@ -105,6 +106,7 @@ def story_fact_check_status(connection: sqlite3.Connection, story_id: str,
         rows = connection.execute(
             """SELECT ce.source_id, ce.assessment, s.publisher
                FROM claim_evidence ce JOIN sources s ON s.source_id=ce.source_id
+                 AND s.story_id=(SELECT story_id FROM claims WHERE claim_id=ce.claim_id)
                WHERE ce.claim_id=? AND ce.assessment != 'UNREVIEWED'""",
             (claim["claim_id"],),
         ).fetchall()
