@@ -61,19 +61,27 @@ def main(argv: list[str] | None = None, *, engine_factory: Callable | None = Non
     args = parser.parse_args(argv)
 
     runtime = inspect_runtime()
+    dependencies_ready = bool(runtime["maya_module_available"] and runtime["torch_available"])
+    inference_ready = bool(dependencies_ready and runtime["cuda_available"])
     report = {
         **runtime,
-        "ready": bool(runtime["maya_module_available"] and runtime["torch_available"]),
+        "dependencies_ready": dependencies_ready,
+        "ready": inference_ready,
         "model_loaded": False,
         "samples": {},
     }
-    if not report["ready"]:
+    if not dependencies_ready:
         print(json.dumps(report, ensure_ascii=False, indent=2))
         return 2
 
     if not args.run_inference:
         print(json.dumps(report, ensure_ascii=False, indent=2))
         return 0
+
+    if not inference_ready:
+        report["blocker"] = report.get("blocker") or "CUDA GPU is unavailable; Maya inference requires a supported NVIDIA CUDA runtime."
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+        return 2
 
     try:
         engine = engine_factory() if engine_factory else _load_default_engine()
