@@ -100,6 +100,7 @@ def test_runtime_preflight_does_not_load_large_model_without_inference(tmp_path,
 
     assert result == 0
     report = json.loads(capsys.readouterr().out)
-    assert report["ready"] is True
+    assert report["dependencies_ready"] is True
+    assert report["ready"] is False
     assert report["model_loaded"] is False
     assert report["cuda_available"] is False
