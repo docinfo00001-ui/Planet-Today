@@ -6,7 +6,7 @@ Scope: Original 18-stage roadmap, release-candidate integration, CI evidence, an
 ## Executive status
 
 **Release candidate:** consolidated in PR #23; not merged.
-**Automated CI:** prior Day 15 and Day 16–18 branch runs passed. Fresh integrated PR #23 checks are running; do not treat this audit as final CI approval until both jobs complete.
+**Automated CI:** integrated PR #23 run #49545479747 on code commit `fcfe3d3e0cff94fcf6036971caf0970d01af6c2f` passed both jobs: 172 tests, Groq auth/model access, Compose security validation, Docker image build, and Streamlit startup smoke test.
 **Production deployment:** NOT DEPLOYED.
 **YouTube channel:** NOT AUTHENTICATED / NOT LIVE-VERIFIED.
 **Publication:** NOT PUBLISHED.
@@ -51,7 +51,9 @@ A green CI result proves repository tests/build checks only. It does not prove r
 
 ## Verified automated evidence
 
-- Integrated release-candidate run #49538610756 on SHA `fae79b1b0c9614b977fe9dcb7ed412a1c3ea9512` passed **162 tests**, Compose security validation, Docker image build, and Streamlit startup smoke test. The latest commit adds a runtime-worker process healthcheck; its fresh CI run #49539008374 is in progress.
+- Integrated PR #23 run #49545479747 on code SHA `fcfe3d3e0cff94fcf6036971caf0970d01af6c2f` passed **172 tests** in 3.65 seconds. The test job also passed Python compilation, persistent deployment manifest/security validation, Docker image build, and Streamlit startup smoke test. The separate Groq API key/model-access check passed. Both jobs completed successfully.
+- This run resolves the previously observed two SRT caption-validation failures and one end-to-end newsroom QC assertion failure. No test assertions were removed or weakened to obtain the pass.
+- The workflow run is repository CI evidence only; it does not certify live provider inference, a deployed host, YouTube OAuth, or publication.
 
 - Day 15 dependency-alignment PR and push runs: test and Groq authentication jobs passed.
 - Day 16–18 dependency-alignment PR and push runs: test and Groq authentication jobs passed.
@@ -88,7 +90,7 @@ Owner-only manual actions are also listed in `docs/OWNER_OPERATOR_MANUAL_HANDOVE
 
 ## Remaining engineering work (not owner/manual actions)
 
-- Complete integrated CI after the latest worker, caption-QC and deployment-validator commits; inspect any failure and fix it.
+- Integrated CI is now green for code SHA `fcfe3d3`; retain this as the verified code baseline. Re-run full checks after any subsequent code changes.
 - Run a production-like E2E on a real source only after an operator has provisioned the host and enabled a reviewed feed; inspect resulting briefs and media.
 - Implement additional task handlers only where the workflow can safely automate without bypassing editorial/owner approval.
 - Validate worker supervision, lease heartbeat/long-running task behavior, metrics/alerts, and off-host backup integration in a real host environment.
