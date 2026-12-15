@@ -36,10 +36,12 @@ def evaluate_claim(connection: sqlite3.Connection, claim_id: str,
     if minimum_independent_sources < 2:
         raise ValueError("At least two independent sources are required")
     claim = connection.execute(
-        "SELECT claim_id FROM claims WHERE claim_id = ?", (claim_id,)
+        "SELECT claim_id,verification_status FROM claims WHERE claim_id = ?", (claim_id,)
     ).fetchone()
     if claim is None:
         raise KeyError(f"Unknown claim: {claim_id}")
+    if claim["verification_status"] == "WITHDRAWN":
+        raise ValueError("Withdrawn claims cannot be evaluated");
 
     rows = connection.execute(
         """SELECT ce.source_id, ce.assessment, s.publisher
