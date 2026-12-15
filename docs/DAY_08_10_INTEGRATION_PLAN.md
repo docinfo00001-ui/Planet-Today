@@ -12,9 +12,11 @@ Status: IMPLEMENTED IN PART ON `integrate/day1-12-single-newsroom`; real product
 - Production preview fails closed when required facts, language coverage, source provenance or parity sign-off is missing.
 
 ## Day 9 — Visual assets
-- Attributed SVG title-card generation is integrated.
-- Source IDs are retained for provenance.
-- This is not yet a full multi-scene newsroom graphics system, licensed footage library, or automated rights-clearance service.
+- Attributed SVG title cards and per-fact bilingual SVG scene cards are generated from the editor-reviewed canonical fact ledger and language-specific supporting excerpts.
+- Scene graphics retain fact IDs and source IDs for provenance; Bengali Noto fonts are installed in the production image.
+- FFmpeg assembles a title scene plus fact scenes into a multi-scene slideshow video.
+- Scene durations are proportional estimates based on text length, not speech/word-level alignment.
+- Licensed footage/photo assets, advanced data visualization, animation, and automated rights clearance are not included; only assets with verified usage rights may be used in a publishable package.
 - Only assets with verified usage rights may be used in a publishable package.
 
 ## Day 10 — Voice and narration
