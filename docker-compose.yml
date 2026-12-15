@@ -25,7 +25,7 @@ services:
     volumes:
       - newsroom_data:/data
     healthcheck:
-      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://127.0.0.1:8501/_stcore/health',timeout=3)"]
+      test: ["CMD","python","scripts/container_healthcheck.py"]
       interval: 30s
       timeout: 5s
       retries: 3
