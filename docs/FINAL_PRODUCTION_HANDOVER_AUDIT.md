@@ -113,3 +113,15 @@ No OAuth consent, upload, public publication, deployment, or PR merge is perform
 - Regression coverage: test `test_upload_adapter_blocks_wrong_authenticated_channel_before_upload` asserts the upload endpoint is never called when the authenticated channel differs.
 - Commits: regression test `ef666e76f82a1ce8c4b9bd2bdd1d786b65321f02`; correction `01935f50c77997d06ba6513380a55b196eb7dbbc`.
 - Verification: pending fresh CI on the exact current head. Do not close this finding until the regression test and full suite pass on that SHA.
+
+
+## Latest verified release-candidate evidence — 2026-12-15
+
+- Exact candidate SHA: `6297e61bf7bb502863b465cc91f93e865b1cf618` on `integration/production-readiness-all-stages`, PR #23.
+- Python tests workflow run `49554608028`: all jobs passed, including the full automated test suite, Groq credential/model-access preflight (no inference), persistent deployment manifest validation, production Docker image build, and Streamlit startup/health-endpoint smoke test.
+- Parallel Audit Team workflow run `49554608267`: reliability, security/dependency, code quality, deployment/Compose/security/Docker-build, and audit evidence summary jobs all passed.
+- Machine-readable audit artifact: `planet-today-audit-report-49554608267`, artifact ID `16885882547`, SHA-256 `b9c8fa928075461ff9cbb972be549bb81505d9eea628203a0fc0d0d9bd3f0592`.
+- Review manifest implementation: every newsroom workflow outcome writes a JSON integrity inventory with available English/Bangla video, caption, audio, title visual and fact-visual artifact paths, byte sizes and SHA-256 hashes. Hashing streams files in 1 MiB chunks. The manifest explicitly remains `NOT_PUBLISHED` and requires owner approval; a hash is not an editorial, rights or publication approval.
+- Regression test verifies both generated MP4 hashes match the manifest and that caption hashes exist. The end-to-end media test ran with FFmpeg/ffprobe in CI as part of the successful test job.
+- YouTube upload channel-preflight finding `PT-AUDIT-20261215-001`: pre-upload identity check and regression test are covered by the passing full test suite; state CLOSED for repository-level behavior. Live OAuth/channel verification remains untested and owner-only.
+- PR #23 remains Draft/Open and unmerged. CI verifies this exact repository commit only; it does not establish a deployed host, live Maya inference, source truth, rights clearance, human bilingual media acceptance, YouTube OAuth/private upload, operational restore/rollback or public launch.
