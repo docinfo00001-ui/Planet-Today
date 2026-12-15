@@ -52,9 +52,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install project dependencies
+        run: python -m pip install -r requirements.txt
       - name: Validate Compose configuration
+        env:
+          PLANET_TODAY_ACCESS_PASSWORD: audit-only-ci-password
         run: docker compose config --quiet
       - name: Validate deployment security invariants
+        env:
+          PLANET_TODAY_ACCESS_PASSWORD: audit-only-ci-password
         run: python scripts/validate_deployment.py
       - name: Build production image
         run: docker build --tag planet-today:audit .
