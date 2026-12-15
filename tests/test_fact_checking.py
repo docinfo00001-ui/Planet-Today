@@ -116,3 +116,16 @@ def test_story_fact_check_status_requires_every_claim_supported():
 
     assert status["ready"] is True
     assert status["claims"][0]["verdict"] == "SUPPORTED"
+
+
+def test_evidence_source_must_belong_to_the_claim_story():
+    c = setup_case()
+    c.execute("INSERT INTO stories (story_id, title) VALUES ('other-story', 'Other story')")
+    c.execute(
+        "INSERT INTO sources (source_id, story_id, url, publisher) VALUES "
+        "('other-source', 'other-story', 'https://other.example/story', 'Other Publisher')"
+    )
+    c.commit()
+
+    with pytest.raises(ValueError, match="must belong to the same story"):
+        add_claim_evidence(c, "claim-1", "other-source", "Unrelated excerpt")
