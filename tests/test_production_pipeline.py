@@ -43,7 +43,7 @@ def setup_approved_draft():
     }]
     coverage = [{
         "fact_id": "fact-1",
-        "excerpt": "A public institution issued a statement.",
+        "excerpt": "A public institution issued a statement",
         "alignment_status": "MATCHED",
         "entities": ["Public institution"],
         "quantities": [],
