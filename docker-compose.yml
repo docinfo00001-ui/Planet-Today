@@ -64,6 +64,16 @@ services:
     read_only: true
     tmpfs:
       - /tmp
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import pathlib,sys; paths=pathlib.Path('/proc').glob('[0-9]*/cmdline'); ok=any(b'scripts.runtime_worker' in p.read_bytes().split(bytes([0])) and b'-m' in p.read_bytes().split(bytes([0])) for p in paths); sys.exit(0 if ok else 1)"
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
     networks:
       - newsroom_net
 
