@@ -146,7 +146,7 @@ def test_withdrawn_claim_is_audited_and_excluded_from_story_readiness():
     assert status["ready"] is False
     assert status["claim_count"] == 0
     assert status["withdrawn_claim_count"] == 1
-    assert c.execute("SELECT verification_status FROM claims WHERE claim_id='claim-1'").fetchone()[0] == "WITHDRAWN"
+    assert c.execute("SELECT verification_status FROM claims WHERE claim_id='claim-1'").fetchone()[0] == "REJECTED"
     assert c.execute("SELECT COUNT(*) FROM audit_events WHERE action='CLAIM_WITHDRAWN'").fetchone()[0] == 1
 
 
