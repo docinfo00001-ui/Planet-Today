@@ -68,6 +68,24 @@ def test_runtime_preflight_runs_bilingual_inference_and_writes_valid_wavs(tmp_pa
         assert item["language"] == language
 
 
+def test_runtime_preflight_refuses_inference_without_cuda(monkeypatch, capsys):
+    monkeypatch.setattr(verifier, "inspect_runtime", lambda: {
+        "maya_module_available": True,
+        "torch_available": True,
+        "cuda_available": False,
+    })
+
+    def forbidden_load():
+        raise AssertionError("model must not load without CUDA")
+
+    result = verifier.main(["--run-inference"], engine_factory=forbidden_load)
+
+    assert result == 2
+    report = json.loads(capsys.readouterr().out)
+    assert report["ready"] is False
+    assert "CUDA" in report["blocker"]
+
+
 def test_runtime_preflight_does_not_load_large_model_without_inference(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(verifier, "inspect_runtime", lambda: {
         "maya_module_available": True,
