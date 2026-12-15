@@ -234,3 +234,32 @@ def test_script_scheduler_blocks_briefs_without_supported_fact_checks(tmp_path, 
     monkeypatch.setenv("PLANET_TODAY_LLM_API_KEY", "test-key")
 
     assert enqueue_selected_brief_draft_tasks(db, store, now=1800) == []
+
+
+def test_worker_rechecks_fact_check_evidence_before_drafting(tmp_path, monkeypatch):
+    import scripts.runtime_worker as runtime_worker
+
+    path = tmp_path / "fact-check-recheck.sqlite3"
+    db = _database(path)
+    decision_id = _add_selected_brief(db, fact_checked=True)
+    store = RuntimeTaskStore(path)
+    store.enqueue(
+        f"ai-draft:brief-script-1:{decision_id}",
+        "draft_selected_brief",
+        {"brief_id": "brief-script-1", "decision_id": decision_id},
+        now=10,
+    )
+    db.execute("UPDATE claim_evidence SET assessment='CONTEXT' WHERE claim_id='script-claim-1'")
+    db.execute("UPDATE claims SET verification_status='UNVERIFIED' WHERE claim_id='script-claim-1'")
+    db.commit()
+    monkeypatch.setenv("PLANET_TODAY_LLM_API_KEY", "test-key")
+    monkeypatch.setattr(
+        runtime_worker, "call_configured_model",
+        lambda prompt: (_ for _ in ()).throw(AssertionError("LLM must not run without supported facts")),
+    )
+
+    result = runtime_worker.build_worker(path, "fact-check-worker").run_once(now=10)
+
+    assert result["status"] == "COMPLETED"
+    assert result["result"]["status"] == "SKIPPED"
+    assert "fact-check evidence" in result["result"]["reason"].lower()
