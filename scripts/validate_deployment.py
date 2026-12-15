@@ -47,6 +47,10 @@ def validate_compose_config(config: dict) -> list[str]:
         issues.append("newsroom persistent /data volume is missing")
 
     if isinstance(worker, dict):
+        if worker.get("read_only") is not True:
+            issues.append("runtime-worker container filesystem must be read-only")
+        if "no-new-privileges:true" not in worker.get("security_opt", []):
+            issues.append("runtime-worker must enable no-new-privileges")
         if "/data" not in _mount_targets(worker):
             issues.append("runtime-worker must share the persistent /data volume")
         command = worker.get("command", [])
@@ -56,8 +60,13 @@ def validate_compose_config(config: dict) -> list[str]:
         if worker.get("privileged") is True:
             issues.append("runtime-worker must not run privileged")
 
-    if isinstance(backup, dict) and "/backups" not in _mount_targets(backup):
-        issues.append("backup service persistent /backups volume is missing")
+    if isinstance(backup, dict):
+        if backup.get("read_only") is not True:
+            issues.append("backup container filesystem must be read-only")
+        if "no-new-privileges:true" not in backup.get("security_opt", []):
+            issues.append("backup must enable no-new-privileges")
+        if "/backups" not in _mount_targets(backup):
+            issues.append("backup service persistent /backups volume is missing")
     return issues
 
 
