@@ -12,7 +12,7 @@ import streamlit as st
 
 from planet_today.ai_script_drafts import list_ai_script_drafts, review_ai_script_draft
 from planet_today.database import connect_database, initialize_database
-from planet_today.fact_checking import create_claim, evaluate_claim, story_fact_check_status
+from planet_today.fact_checking import create_claim, evaluate_claim, story_fact_check_status, withdraw_claim
 from planet_today.editorial_selection import record_editorial_decision
 from planet_today.research_subsystem import (
     list_research_briefs, review_research_brief, run_live_research_cycle,
@@ -192,7 +192,9 @@ with newsroom_tab:
                         with st.container(border=True):
                             st.write(f"**Claim:** {claim['claim_text']}")
                             st.caption(f"Status: {claim['verification_status']}")
-                            if source_options:
+                            if claim["verification_status"] == "WITHDRAWN":
+                                st.info("This claim was withdrawn with an audit record and is excluded from readiness.")
+                            if source_options and claim["verification_status"] != "WITHDRAWN":
                                 with st.form(f"evidence_add_{claim['claim_id']}"):
                                     source_label = st.selectbox(
                                         "Source", list(source_options),
@@ -218,7 +220,7 @@ with newsroom_tab:
                                    WHERE ce.claim_id=? ORDER BY ce.source_id""",
                                 (claim["claim_id"],),
                             ).fetchall()
-                            for evidence in evidence_rows:
+                            for evidence in (evidence_rows if claim["verification_status"] != "WITHDRAWN" else []):
                                 st.caption(
                                     f"{evidence['publisher']} · {evidence['assessment']} · {evidence['url']}"
                                 )
@@ -246,15 +248,33 @@ with newsroom_tab:
                                             st.rerun()
                                         except Exception as exc:
                                             st.error(f"{type(exc).__name__}: {exc}")
-                            if st.button("Evaluate claim", key=f"evaluate_{claim['claim_id']}"):
-                                try:
-                                    claim_status = evaluate_claim(
-                                        db, claim["claim_id"], "newsroom-editor"
+                            if claim["verification_status"] != "WITHDRAWN":
+                                if st.button("Evaluate claim", key=f"evaluate_{claim['claim_id']}"):
+                                    try:
+                                        claim_status = evaluate_claim(
+                                            db, claim["claim_id"], "newsroom-editor"
+                                        )
+                                        st.json(claim_status)
+                                        st.rerun()
+                                    except Exception as exc:
+                                        st.error(f"{type(exc).__name__}: {exc}")
+                                with st.form(f"claim_withdraw_{claim['claim_id']}"):
+                                    withdraw_reviewer = st.text_input(
+                                        "Withdrawal reviewer", value="newsroom-editor",
+                                        key=f"withdraw_reviewer_{claim['claim_id']}",
                                     )
-                                    st.json(claim_status)
-                                    st.rerun()
-                                except Exception as exc:
-                                    st.error(f"{type(exc).__name__}: {exc}")
+                                    withdraw_reason = st.text_input(
+                                        "Why is this claim excluded?",
+                                        key=f"withdraw_reason_{claim['claim_id']}",
+                                    )
+                                    if st.form_submit_button("Withdraw claim"):
+                                        try:
+                                            withdraw_claim(
+                                                db, claim["claim_id"], withdraw_reviewer, withdraw_reason
+                                            )
+                                            st.rerun()
+                                        except Exception as exc:
+                                            st.error(f"{type(exc).__name__}: {exc}")
                     story_status = story_fact_check_status(db, story_id)
                     story_statuses.append(story_status["ready"])
                     if story_status["ready"]:
