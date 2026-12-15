@@ -1,7 +1,8 @@
 """Supervised worker for scheduled collection from reviewed RSS feeds.
 
-Only feeds explicitly reviewed and enabled by a human are scheduled. This
-worker never approves briefs, writes scripts, renders media, or publishes.
+Only feeds explicitly reviewed and enabled by a human are scheduled. After a
+human approves and selects a brief, this worker may create unapproved bilingual
+script drafts. It never approves content, renders media, or publishes.
 """
 from __future__ import annotations
 
