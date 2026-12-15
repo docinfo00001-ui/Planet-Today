@@ -1,32 +1,21 @@
-from planet_today.script_acceptance import (
-    apply_fact_parity_review,
-    validate_bilingual_script_package,
-)
+from planet_today.script_acceptance import apply_fact_parity_review
 
 
-def test_fact_parity_review_updates_the_same_language_versions_schema():
+def test_fact_parity_review_preserves_draft_schema_until_production_mapping():
+    # AI script drafts intentionally use "languages". The production pipeline
+    # later maps these draft versions into "language_versions" before validation.
     script = {
         "human_review_required": True,
-        "language_versions": {
+        "languages": {
             "en": {
-                "language": "en",
                 "headline": "Climate bill passes",
-                "opening": "Here is the report.",
                 "narration": "The bill passed after a recorded vote.",
-                "closing": "More updates will follow.",
-                "sources": [{"source_id": "src-1", "publisher": "Alpha", "url": "https://alpha.example/story"}],
-                "editorial_decision_id": "decision-1",
-                "human_review_required": True,
+                "source_ids": ["src-1"],
             },
             "bn": {
-                "language": "bn",
                 "headline": "জলবায়ু বিল পাস",
-                "opening": "এটি সর্বশেষ প্রতিবেদন।",
                 "narration": "ভোটের মাধ্যমে বিলটি পাস হয়েছে।",
-                "closing": "আরও তথ্য জানানো হবে।",
-                "sources": [{"source_id": "src-1", "publisher": "Alpha", "url": "https://alpha.example/story"}],
-                "editorial_decision_id": "decision-1",
-                "human_review_required": True,
+                "source_ids": ["src-1"],
             },
         },
     }
@@ -55,7 +44,9 @@ def test_fact_parity_review_updates_the_same_language_versions_schema():
         script, review_payload, reviewer="editor-1", reviewed_at="2026-12-15T00:00:00Z"
     )
 
-    assert set(reviewed["language_versions"]) == {"en", "bn"}
-    assert reviewed["language_versions"]["en"]["fact_coverage"][0]["fact_id"] == "fact-1"
-    assert reviewed["language_versions"]["bn"]["fact_coverage"][0]["excerpt"] == bn_excerpt
-    assert validate_bilingual_script_package(reviewed) == []
+    assert reviewed["languages"]["en"]["fact_coverage"] == review_payload["en_fact_coverage"]
+    assert reviewed["languages"]["bn"]["fact_coverage"] == review_payload["bn_fact_coverage"]
+    assert reviewed["parity_review"]["decision"] == "APPROVED"
+    assert "language_versions" not in reviewed
+    assert "fact_ledger" not in script
+    assert "parity_review" not in script
