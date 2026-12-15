@@ -79,3 +79,13 @@ def test_caption_generation_allocates_at_least_one_millisecond_to_each_cue(tmp_p
 
     assert result["valid"] is True
     assert result["cue_count"] == 2
+
+def test_caption_generation_rejects_finite_duration_that_overflows_millisecond_conversion(tmp_path):
+    path = tmp_path / "overflow-duration.srt"
+
+    with pytest.raises(ValueError, match="duration is too large"):
+        generate_srt_captions(
+            "A valid caption.", 1e308, "en", path
+        )
+
+    assert not path.exists()
