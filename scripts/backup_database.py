@@ -37,6 +37,26 @@ def create_verified_backup(database: str | Path, backup_dir: str | Path, *, keep
         old.unlink()
     return target
 
+def verify_recent_backup(backup_dir: str | Path, *, max_age_seconds: int = 108000,
+                         now: float | None = None) -> bool:
+    """Return true only when the newest retained backup is recent and SQLite-valid."""
+    if max_age_seconds < 1:
+        raise ValueError("max_age_seconds must be at least 1")
+    directory = Path(backup_dir)
+    try:
+        backups = list(directory.glob("planet-today-*.sqlite3"))
+        if not backups:
+            return False
+        latest = max(backups, key=lambda path: path.stat().st_mtime)
+        current_time = time.time() if now is None else now
+        age = current_time - latest.stat().st_mtime
+        if age < 0 or age > max_age_seconds:
+            return False
+        return verify_database(latest)
+    except (OSError, sqlite3.Error):
+        return False
+
+
 def restore_verified_backup(backup: str | Path, destination: str | Path) -> Path:
     source=Path(backup)
     if not verify_database(source):
