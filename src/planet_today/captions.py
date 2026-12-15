@@ -41,7 +41,10 @@ def generate_srt_captions(text: str, duration_seconds: float, language: str,
         raise ValueError("no caption text could be produced")
     weights = [max(1, len(chunk.split())) for chunk in chunks]
     total = sum(weights)
-    total_milliseconds = round(duration_seconds * 1000)
+    milliseconds_value = duration_seconds * 1000
+    if not math.isfinite(milliseconds_value):
+        raise ValueError("duration is too large to represent in SRT milliseconds")
+    total_milliseconds = round(milliseconds_value)
     if total_milliseconds < len(chunks):
         raise ValueError("duration is too short to represent every caption cue")
 
