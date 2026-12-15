@@ -248,8 +248,28 @@ with drafts_tab:
                     notes = st.text_input("Review notes", key=f"notes_{draft['draft_id']}")
                     left, right = st.columns(2)
                     with left:
-                        if st.button("Approve for production", key=f"approve_{draft['draft_id']}", type="primary"):
-                            review_ai_script_draft(db, draft["draft_id"], "APPROVED_FOR_PRODUCTION", reviewer, notes)
+                        if st.button(
+                            "Approve script & generate production preview",
+                            key=f"approve_{draft['draft_id']}", type="primary",
+                            disabled=not bool(script.get("parity_review")),
+                        ):
+                            review_ai_script_draft(
+                                db, draft["draft_id"], "APPROVED_FOR_PRODUCTION", reviewer, notes
+                            )
+                            output_dir = Path(os.environ.get("PLANET_TODAY_OUTPUT_DIR", "outputs/production"))
+                            try:
+                                outcome = run_approved_newsroom_workflow(
+                                    db, draft["draft_id"], output_dir
+                                )
+                                st.session_state["last_production_workflow"] = outcome
+                                st.session_state["last_production_draft_id"] = draft["draft_id"]
+                            except Exception as exc:
+                                st.session_state["last_production_workflow"] = {
+                                    "status": "BLOCKED",
+                                    "error": f"{type(exc).__name__}: {exc}",
+                                    "publication_status": "NOT_PUBLISHED",
+                                }
+                                st.session_state["last_production_draft_id"] = draft["draft_id"]
                             st.rerun()
                     with right:
                         if st.button("Reject draft", key=f"reject_{draft['draft_id']}"):
@@ -270,14 +290,19 @@ with production_tab:
         selected = st.selectbox("Choose approved bilingual script", list(choices), key="production_draft_choice")
         chosen = choices[selected]
         st.write("**Draft status:** APPROVED_FOR_PRODUCTION")
-        if st.button("Run complete newsroom production workflow", type="primary", key="run_single_newsroom_workflow"):
-            output_dir = Path(os.environ.get("PLANET_TODAY_OUTPUT_DIR", "outputs/production"))
-            try:
-                outcome = run_approved_newsroom_workflow(db, chosen["draft_id"], output_dir)
-                st.session_state["last_production_workflow"] = outcome
-                st.rerun()
-            except Exception as exc:
-                st.error(f"Production workflow failed: {type(exc).__name__}: {exc}")
+        previous = st.session_state.get("last_production_workflow", {})
+        if (st.session_state.get("last_production_draft_id") != chosen["draft_id"]
+                or previous.get("status") != "PREVIEW_READY"):
+            if st.button("Retry production preview after fixing blockers", type="primary",
+                         key="retry_single_newsroom_workflow"):
+                output_dir = Path(os.environ.get("PLANET_TODAY_OUTPUT_DIR", "outputs/production"))
+                try:
+                    outcome = run_approved_newsroom_workflow(db, chosen["draft_id"], output_dir)
+                    st.session_state["last_production_workflow"] = outcome
+                    st.session_state["last_production_draft_id"] = chosen["draft_id"]
+                    st.rerun()
+                except Exception as exc:
+                    st.error(f"Production workflow failed: {type(exc).__name__}: {exc}")
     if st.session_state.get("last_production_workflow"):
         outcome = st.session_state["last_production_workflow"]
         st.write(f"**Workflow status:** {outcome.get('status')}")
