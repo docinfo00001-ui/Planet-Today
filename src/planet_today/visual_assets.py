@@ -25,7 +25,9 @@ def create_story_title_card(*, headline: str, language: str, story_id: str,
     if not attribution.strip():
         raise ValueError("asset attribution is required")
     lines = textwrap.wrap(headline.strip(), width=27, break_long_words=True,
-                          break_on_hyphens=False)[:4]
+                          break_on_hyphens=False)
+    if not lines or len(lines) > 4:
+        raise ValueError("headline is too long for one title card; split it into a shorter reviewed headline")
     tspans = "".join(
         f'<tspan x="120" dy="{0 if i == 0 else 76}">{html.escape(line)}</tspan>'
         for i, line in enumerate(lines)
