@@ -3,7 +3,7 @@
 This branch connects the existing Day 1–12 components into one review-gated operator workflow. The authoritative mapping to the unchanged master roadmap is in `docs/DAY_01_12_OFFICIAL_STAGE_MAP.md`.
 
 ## Connected path
-Reviewed and permitted RSS feed → source collection/research brief → human research approval → claim/evidence review → editorial selection → bilingual AI-assisted script draft → canonical fact ledger and human parity attestation → script approval → attributed title-card generation → Maya 2 Native narration → language-specific SRT captions → FFmpeg MP4 assembly → ffprobe technical QC → human editorial and owner review.
+Reviewed and permitted RSS feed → source collection/research brief → human research approval → claim/evidence review → editorial selection → bilingual AI-assisted script draft → canonical fact ledger and human parity attestation → script approval → attributed bilingual title + source-traced fact-scene graphics → Maya 2 Native narration → language-specific SRT captions with structural/timeline/text-parity QC → FFmpeg multi-scene slideshow MP4 assembly → ffprobe technical QC → human editorial and owner review.
 
 ## Runtime behavior
 - The Streamlit Production Studio calls `run_approved_newsroom_workflow(...)`.
@@ -20,8 +20,8 @@ Reviewed and permitted RSS feed → source collection/research brief → human r
 ## Production acceptance still required
 - Run Maya 2 Native inference in a compatible, authorized GPU runtime and listen-review both languages.
 - Use a real, legally permitted news source and complete human claim/evidence and editorial review.
-- Review visual assets and rights/provenance; current implementation is title-card based, not a complete multi-scene footage/graphics system.
-- Review caption text and synchronize timing against the actual audio; current SRT timing is estimated, not forced-aligned.
+- Review visual assets and rights/provenance; current implementation creates title and fact-scene SVG cards; it does not yet include licensed editorial footage, photos, advanced animation, or data visualizations.
+- Review caption text and synchronize timing against the actual audio; current SRT and scene timings are proportional estimates, not forced-aligned to speech; human audio/subtitle synchronization review is mandatory.
 - Inspect both real-story MP4s end-to-end and record QC/editor/owner decisions.
 - Verify persistent hosting, operational monitoring, storage and backup/restore separately before claiming 24/7 readiness.
 
