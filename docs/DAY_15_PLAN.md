@@ -1,9 +1,16 @@
 # Day 15 — Analytics and Monetization Readiness
 
-Build read-only YouTube Analytics reports with validated date ranges, dimensions, filters and metrics; include views, watch time, average view duration, retention, subscribers, and revenue only when authorized. Keep private revenue data out of public reports.
+## Implemented
+- Read-only YouTube Analytics client builder using already-authorized credentials.
+- Date-window, metric, dimension, and row validation.
+- Normalized report output with explicit date window and source metadata.
+- Monetization evidence checklist that remains UNVERIFIED when evidence is absent.
 
-Never fabricate metrics or infer monetization eligibility from incomplete data. Requirements vary and change; verify current status in YouTube Studio.
+## Verification
+- CI tests validate query construction, metric rejection, normalization, date validation, and missing monetization evidence.
+- Latest Day 15 CI: PASS (commit `fa2743a6f21d7da026df5e299d768202a218d483`).
 
-Acceptance: authorized read-only scope; each report records date window/dimensions/metrics; validate partial/empty results; define metrics distinctly; mark monetization UNVERIFIED until account metrics and policy review are evidenced.
-
-Current implementation adds report normalization and an evidence checklist. No real channel analytics or monetization status has been fetched.
+## Not verified
+- No real YouTube account OAuth or analytics query has been performed.
+- Monetization eligibility has not been established. Only YouTube Studio/account evidence can establish it.
+- This module is read-only; it does not change channel settings or publish content.
