@@ -4,6 +4,7 @@ import json
 import sqlite3
 import time
 import uuid
+import threading
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
@@ -98,6 +99,20 @@ class RuntimeTaskStore:
     def complete(self, task_id: str, worker_id: str, *, now: float) -> None:
         self._finish(task_id,worker_id,"COMPLETED",now,None)
 
+    def renew_lease(self, task_id: str, worker_id: str, *, now: float,
+                    lease_seconds: int) -> bool:
+        """Extend a live lease only while this worker still owns it."""
+        if lease_seconds < 1:
+            raise ValueError("lease_seconds must be positive")
+        with self._db() as db:
+            cursor = db.execute(
+                """UPDATE runtime_tasks SET lease_until=?,updated_at=?
+                   WHERE task_id=? AND status='RUNNING' AND lease_owner=?
+                     AND lease_until > ?""",
+                (now + lease_seconds, now, task_id, worker_id, now),
+            )
+            return cursor.rowcount == 1
+
     def fail(self, task_id: str, worker_id: str, error: str, *, now: float,
              retry_delay_seconds: int = 30) -> str:
         if retry_delay_seconds < 0:
@@ -181,12 +196,45 @@ class RuntimeWorker:
             status=self.store.fail(task["task_id"],self.worker_id,error,now=now,
                                    retry_delay_seconds=self.retry_delay_seconds)
             return {"status":status,"task_id":task["task_id"],"error":error}
+
+        stop_heartbeat = threading.Event()
+        lease_lost = threading.Event()
+
+        def keep_lease_alive():
+            interval = max(0.1, self.lease_seconds / 3)
+            while not stop_heartbeat.wait(interval):
+                current_time = time.time()
+                try:
+                    renewed = self.store.renew_lease(
+                        task["task_id"], self.worker_id, now=current_time,
+                        lease_seconds=self.lease_seconds,
+                    )
+                except Exception:
+                    renewed = False
+                if not renewed:
+                    lease_lost.set()
+                    return
+
+        heartbeat = threading.Thread(
+            target=keep_lease_alive, name=f"lease-{task['task_id'][:8]}", daemon=True
+        )
+        heartbeat.start()
         try:
             result=handler(task["payload"])
         except Exception as exc:
+            stop_heartbeat.set()
+            heartbeat.join(timeout=max(1.0, self.lease_seconds))
+            if lease_lost.is_set():
+                return {"status":"LOST_LEASE","task_id":task["task_id"]}
             error=f"{type(exc).__name__}: {exc}"
-            status=self.store.fail(task["task_id"],self.worker_id,error,now=now,
+            status=self.store.fail(task["task_id"],self.worker_id,error,now=time.time(),
                                    retry_delay_seconds=self.retry_delay_seconds)
             return {"status":status,"task_id":task["task_id"],"error":error}
-        self.store.complete(task["task_id"],self.worker_id,now=now)
+        finally:
+            stop_heartbeat.set()
+            heartbeat.join(timeout=max(1.0, self.lease_seconds))
+
+        if lease_lost.is_set():
+            return {"status":"LOST_LEASE","task_id":task["task_id"]}
+        self.store.complete(task["task_id"],self.worker_id,now=time.time())
         return {"status":"COMPLETED","task_id":task["task_id"],"result":result}
