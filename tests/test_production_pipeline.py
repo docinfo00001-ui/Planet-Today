@@ -48,6 +48,13 @@ def setup_approved_draft():
         "entities": ["Public institution"],
         "quantities": [],
     }]
+    coverage_bn = [{
+        "fact_id": "fact-1",
+        "excerpt": "প্রতিষ্ঠানটি একটি বিবৃতি প্রকাশ করেছে।",
+        "alignment_status": "MATCHED",
+        "entities": ["Public institution"],
+        "quantities": [],
+    }]
     script = {
         "fact_ledger": fact_ledger,
         "parity_review": {"decision": "APPROVED", "reviewer": "editor",
@@ -58,7 +65,7 @@ def setup_approved_draft():
                    "source_ids": ["source-1"], "fact_coverage": coverage},
             "bn": {"language": "bn", "headline": "প্রতিষ্ঠান বিবৃতি প্রকাশ করেছে",
                    "narration": "প্রতিবেদন অনুযায়ী, একটি সরকারি প্রতিষ্ঠান বিবৃতি প্রকাশ করেছে।",
-                   "source_ids": ["source-1"], "fact_coverage": coverage},
+                   "source_ids": ["source-1"], "fact_coverage": coverage_bn},
         },
         "human_review_required": True, "publication_status": "NOT_PUBLISHED",
     }
