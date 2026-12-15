@@ -19,3 +19,13 @@ A stage is not called live or production-verified solely because code and CI pas
 - These results supersede older stage-specific CI references as the latest integrated repository verification. They do not certify live Maya inference, actual newsroom content quality, host deployment, OAuth/channel identity, upload, monitoring, backup restore or public launch.
 - Maya 2 Native dependency/inference preflight tooling is implemented, but live model loading and Bangla/English audio review remain pending.
 - Production UI now suppresses retry for completed `REVIEW_REQUIRED` packages and exposes available review artifacts for download; tests cover the retry decision and artifact collection.
+
+
+## Superseding integrated verification — 2026-12-15 (commit 4737d4d5)
+
+- Exact PR #23 candidate SHA: `4737d4d5c4c40a9c53158747d0f14d3dd1836376`.
+- Python Tests run `49559029698`: PASS (full regression suite, FFmpeg/ffprobe media checks, deployment manifest/Compose validation, Docker image build, Streamlit smoke test, Groq access preflight without inference).
+- Parallel Audit Team run `49559029709`: PASS (reliability, security/dependency, deployment, code-quality and evidence-summary jobs).
+- Stages 15–18 repository code remains integrated and automated checks pass on this SHA. External acceptance remains pending: live read-only Analytics and Studio review; real persistent host/DNS/TLS/off-site backup; production worker soak/recovery/alert drills; and all Stage 18 human, owner and launch evidence.
+- Additional traceability regression coverage now checks exact approved-script hash and WAV hash on audio metadata, plus generated title/fact visual asset hashes in bilingual production output.
+- PR #23 remains Draft/Open/unmerged. No OAuth, deployment, upload, or publication has been performed.
