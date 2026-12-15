@@ -185,7 +185,7 @@ with newsroom_tab:
                     if not claims:
                         st.warning("No claims recorded yet; this story cannot be selected for script drafting.")
                     source_options = {
-                        f"{row['publisher']} · {row['url']}": row["source_id"]
+                        f"{row['publisher']} · {row['url']} · {row['source_id']}": row["source_id"]
                         for row in source_rows
                     }
                     for claim in claims:
