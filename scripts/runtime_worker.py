@@ -160,7 +160,9 @@ def build_worker(database_path: str | Path, worker_id: str | None = None) -> Run
                 for story in stories
             ):
                 return {"status": "SKIPPED", "reason": "Story fact-check evidence is not approved"}
-            analysis = analyze_research_brief({"stories": brief["stories"]}, call_configured_model)
+            for story in stories:
+                story["fact_check_status"] = story_fact_check_status(connection, story["story_id"])
+            analysis = analyze_research_brief({"stories": stories}, call_configured_model)
             script = generate_bilingual_script(brief, analysis, call_configured_model)
             draft_id = save_ai_script_draft(
                 connection, brief_id, "planet-today-ai-writer", analysis, script
