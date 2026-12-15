@@ -64,6 +64,15 @@ class YouTubeUploadAdapter:
     def upload_video(self, path, title, description, privacy_status, expected_channel_id):
         if self.service is None:
             raise ValueError("Authenticated YouTube Data API service is required")
+        # Verify the actual OAuth identity before the irreversible upload call.
+        # Post-upload verification alone is too late: it can detect a wrong
+        # channel only after content has already been uploaded there.
+        from .youtube_api import fetch_authenticated_channel
+        identity = fetch_authenticated_channel(self.service)
+        if identity["channel_id"] != expected_channel_id:
+            raise ValueError(
+                "Authenticated YouTube channel does not match the approved target channel"
+            )
         media_factory=self.media_upload_factory
         if media_factory is None:
             try:
