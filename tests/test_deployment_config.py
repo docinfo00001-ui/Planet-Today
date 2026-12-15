@@ -13,8 +13,11 @@ def _config():
             "runtime-worker": {
                 "command": ["python", "-m", "scripts.runtime_worker"],
                 "volumes": ["newsroom_data:/data"],
+                "read_only": True,
+                "security_opt": ["no-new-privileges:true"],
             },
-            "backup": {"volumes": ["newsroom_backups:/backups"]},
+            "backup": {"volumes": ["newsroom_backups:/backups"], "read_only": True,
+                       "security_opt": ["no-new-privileges:true"]},
         }
     }
 
@@ -39,3 +42,14 @@ def test_deployment_config_rejects_missing_worker_or_backup():
 
     assert any("runtime-worker" in issue for issue in issues)
     assert any("backup" in issue for issue in issues)
+
+
+def test_deployment_config_rejects_writable_or_privileged_sidecars():
+    config = _config()
+    config["services"]["runtime-worker"]["read_only"] = False
+    config["services"]["backup"]["security_opt"] = []
+
+    issues = validate_compose_config(config)
+
+    assert any("runtime-worker container filesystem" in issue for issue in issues)
+    assert any("backup must enable no-new-privileges" in issue for issue in issues)
