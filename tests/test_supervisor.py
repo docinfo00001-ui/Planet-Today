@@ -49,3 +49,30 @@ def test_supervisor_rejects_invalid_transition_without_changing_database():
     assert task.status == "REQUESTED"
     assert supervisor.get_task_status("task-3") == "REQUESTED"
     connection.close()
+
+
+
+def test_supervisor_rehydrates_registered_agents_after_database_reopen(tmp_path):
+    database_path = tmp_path / "supervisor-persistence.sqlite3"
+    first_connection = connect_database(database_path)
+    first_supervisor = Supervisor(first_connection)
+    first_supervisor.register_agent(
+        AgentDefinition("research", "Research Agent", "Research")
+    )
+    first_connection.close()
+
+    reopened_connection = connect_database(database_path)
+    reopened_supervisor = Supervisor(reopened_connection)
+    task = Task("task-after-restart", "Continue research after restart")
+
+    reopened_supervisor.create_task(
+        task, task_type="RESEARCH", assigned_agent_id="research"
+    )
+
+    stored = reopened_connection.execute(
+        "SELECT assigned_agent_id, status FROM tasks WHERE task_id = ?",
+        (task.task_id,),
+    ).fetchone()
+    assert stored["assigned_agent_id"] == "research"
+    assert stored["status"] == "REQUESTED"
+    reopened_connection.close()
