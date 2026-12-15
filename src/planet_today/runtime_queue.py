@@ -1,0 +1,134 @@
+"""SQLite-backed durable task queue with idempotency, leases and bounded retries."""
+from __future__ import annotations
+import json
+import sqlite3
+import uuid
+from pathlib import Path
+from typing import Any
+
+class RuntimeTaskStore:
+    def __init__(self, database_path: str | Path):
+        self.database_path = str(database_path)
+        Path(self.database_path).parent.mkdir(parents=True, exist_ok=True)
+        with self._connect() as db:
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS runtime_tasks (
+                    task_id TEXT PRIMARY KEY,
+                    idempotency_key TEXT NOT NULL UNIQUE,
+                    task_type TEXT NOT NULL,
+                    payload_json TEXT NOT NULL,
+                    status TEXT NOT NULL CHECK(status IN ('PENDING','RUNNING','RETRY','COMPLETED','FAILED')),
+                    attempts INTEGER NOT NULL DEFAULT 0,
+                    max_attempts INTEGER NOT NULL,
+                    available_at REAL NOT NULL,
+                    lease_owner TEXT,
+                    lease_until REAL,
+                    last_error TEXT,
+                    created_at REAL NOT NULL,
+                    updated_at REAL NOT NULL
+                )
+            """)
+            db.execute("CREATE INDEX IF NOT EXISTS idx_runtime_tasks_ready ON runtime_tasks(status, available_at, created_at)")
+            db.commit()
+
+    def _connect(self):
+        db = sqlite3.connect(self.database_path, timeout=15, isolation_level=None)
+        db.row_factory = sqlite3.Row
+        db.execute("PRAGMA busy_timeout=15000")
+        db.execute("PRAGMA journal_mode=WAL")
+        return db
+
+    def enqueue(self, idempotency_key: str, task_type: str, payload: dict[str, Any],
+                *, now: float, max_attempts: int = 3) -> dict:
+        if not idempotency_key.strip() or not task_type.strip():
+            raise ValueError("idempotency_key and task_type are required")
+        if max_attempts < 1:
+            raise ValueError("max_attempts must be at least 1")
+        payload_json = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            existing = db.execute("SELECT * FROM runtime_tasks WHERE idempotency_key=?", (idempotency_key,)).fetchone()
+            if existing:
+                if existing["task_type"] != task_type or existing["payload_json"] != payload_json:
+                    db.rollback()
+                    raise ValueError("Idempotency key already exists with a different task payload")
+                db.commit()
+                return {"task_id": existing["task_id"], "created": False, "status": existing["status"]}
+            task_id = str(uuid.uuid4())
+            db.execute("""INSERT INTO runtime_tasks
+                (task_id,idempotency_key,task_type,payload_json,status,attempts,max_attempts,
+                 available_at,created_at,updated_at)
+                VALUES (?,?,?,?, 'PENDING',0,?,?,?,?)""",
+                (task_id,idempotency_key,task_type,payload_json,max_attempts,now,now,now))
+            db.commit()
+            return {"task_id": task_id, "created": True, "status": "PENDING"}
+
+    def claim_next(self, worker_id: str, *, now: float, lease_seconds: int = 300) -> dict | None:
+        if not worker_id.strip() or lease_seconds < 1:
+            raise ValueError("worker_id and positive lease_seconds are required")
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            db.execute("""UPDATE runtime_tasks
+                SET status=CASE WHEN attempts >= max_attempts THEN 'FAILED' ELSE 'RETRY' END,
+                    lease_owner=NULL, lease_until=NULL,
+                    last_error=COALESCE(last_error,'Worker lease expired'),
+                    available_at=?, updated_at=?
+                WHERE status='RUNNING' AND lease_until <= ?""", (now,now,now))
+            row = db.execute("""SELECT * FROM runtime_tasks
+                WHERE status IN ('PENDING','RETRY') AND available_at <= ?
+                ORDER BY created_at, task_id LIMIT 1""", (now,)).fetchone()
+            if row is None:
+                db.commit()
+                return None
+            db.execute("""UPDATE runtime_tasks SET status='RUNNING', attempts=attempts+1,
+                lease_owner=?, lease_until=?, updated_at=? WHERE task_id=?""",
+                (worker_id,now+lease_seconds,now,row["task_id"]))
+            claimed = db.execute("SELECT * FROM runtime_tasks WHERE task_id=?", (row["task_id"],)).fetchone()
+            db.commit()
+            result=dict(claimed)
+            result["payload"] = json.loads(result.pop("payload_json"))
+            return result
+
+    def complete(self, task_id: str, worker_id: str, *, now: float) -> None:
+        self._finish(task_id,worker_id,"COMPLETED",now,None)
+
+    def fail(self, task_id: str, worker_id: str, error: str, *, now: float,
+             retry_delay_seconds: int = 30) -> str:
+        if retry_delay_seconds < 0:
+            raise ValueError("retry_delay_seconds cannot be negative")
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row=db.execute("SELECT attempts,max_attempts,status,lease_owner FROM runtime_tasks WHERE task_id=?",(task_id,)).fetchone()
+            if row is None or row["status"] != "RUNNING" or row["lease_owner"] != worker_id:
+                db.rollback()
+                raise ValueError("Task is not leased by this worker")
+            status="RETRY" if row["attempts"] < row["max_attempts"] else "FAILED"
+            available=now+retry_delay_seconds
+            db.execute("""UPDATE runtime_tasks SET status=?, available_at=?, lease_owner=NULL,
+                lease_until=NULL,last_error=?,updated_at=? WHERE task_id=?""",
+                (status,available,error[:2000],now,task_id))
+            db.commit()
+            return status
+
+    def _finish(self, task_id, worker_id, status, now, error):
+        with self._connect() as db:
+            cursor=db.execute("""UPDATE runtime_tasks SET status=?,lease_owner=NULL,lease_until=NULL,
+                last_error=?,updated_at=? WHERE task_id=? AND status='RUNNING' AND lease_owner=?""",
+                (status,error,now,task_id,worker_id))
+            if cursor.rowcount != 1:
+                raise ValueError("Task is not leased by this worker")
+
+    def get(self, task_id: str) -> dict | None:
+        with self._connect() as db:
+            row=db.execute("SELECT * FROM runtime_tasks WHERE task_id=?",(task_id,)).fetchone()
+            if row is None:
+                return None
+            result=dict(row)
+            result["payload"]=json.loads(result.pop("payload_json"))
+            return result
+
+    def health(self) -> dict:
+        with self._connect() as db:
+            counts={row["status"]:row["n"] for row in db.execute(
+                "SELECT status,COUNT(*) AS n FROM runtime_tasks GROUP BY status")}
+            return {"status":"HEALTHY","database":"reachable","task_counts":counts}
