@@ -65,6 +65,13 @@ initialize_database(db)
 runtime_store = RuntimeTaskStore(db_path)
 runtime_health = runtime_store.health()
 st.sidebar.caption(f"Runtime queue: {runtime_health['status']} · {sum(runtime_health['task_counts'].values())} tasks")
+if runtime_health["status"] == "DEGRADED":
+    st.sidebar.error(
+        f"Queue attention required: {runtime_health['failed_count']} failed · "
+        f"{runtime_health['expired_lease_count']} expired leases"
+    )
+else:
+    st.sidebar.caption("No terminal failures or expired worker leases detected.")
 
 def run_model(prompt: str) -> str:
     if not api_key:
