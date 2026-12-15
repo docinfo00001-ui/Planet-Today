@@ -85,3 +85,34 @@ def test_claim_creation_requires_text_and_existing_story():
         create_claim(c, "blank", "story", " ")
     with pytest.raises(Exception):
         create_claim(c, "orphan", "missing-story", "Some claim")
+
+
+def test_two_source_urls_from_same_publisher_are_not_independent():
+    c = setup_case()
+    c.execute("UPDATE sources SET publisher='Publisher 1' WHERE source_id='source-2'")
+    c.commit()
+    attach_and_review(c, "source-1", "SUPPORTS")
+    attach_and_review(c, "source-2", "SUPPORTS")
+
+    result = evaluate_claim(c, "claim-1", "editor-1")
+
+    assert result["supporting_source_count"] == 2
+    assert result["supporting_publisher_count"] == 1
+    assert result["verdict"] == "INSUFFICIENT_EVIDENCE"
+
+
+def test_story_fact_check_status_requires_every_claim_supported():
+    from planet_today.fact_checking import story_fact_check_status
+
+    c = setup_case()
+    status = story_fact_check_status(c, "story")
+    assert status["ready"] is False
+    assert status["claim_count"] == 1
+
+    attach_and_review(c, "source-1", "SUPPORTS")
+    attach_and_review(c, "source-2", "SUPPORTS")
+    evaluate_claim(c, "claim-1", "editor-1")
+    status = story_fact_check_status(c, "story")
+
+    assert status["ready"] is True
+    assert status["claims"][0]["verdict"] == "SUPPORTED"
