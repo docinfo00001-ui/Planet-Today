@@ -57,8 +57,8 @@ def validate_srt_captions(path: str | Path, script_text: str,
 
     content = target.read_text(encoding="utf-8-sig").strip()
     blocks = [block for block in re.split(r"\n\s*\n", content) if block.strip()]
-    timestamp = r"(\\d{2}:\\d{2}:\\d{2},\\d{3})"
-    cue_pattern = re.compile(rf"^(\\d+)\\s*\\n({timestamp}) --> ({timestamp})\\s*\\n(.+)$", re.S)
+    timestamp = r"(\d{2}:\d{2}:\d{2},\d{3})"
+    cue_pattern = re.compile(rf"^(\d+)\s*\n({timestamp}) --> ({timestamp})\s*\n(.+)$", re.S)
     normalized_captions = []
     previous_end = 0.0
     first_start = None
