@@ -161,3 +161,17 @@ def test_claim_creation_records_audit_event():
     assert event["actor"] == "newsroom-editor"
     assert event["target_id"] == "claim-2"
     assert "Another material claim." in event["details"]
+
+
+def test_evidence_attachment_records_audit_event():
+    c = setup_case()
+    evidence_id = add_claim_evidence(c, "claim-1", "source-1", "Exact source excerpt.")
+
+    event = c.execute(
+        "SELECT actor,action,target_id FROM audit_events "
+        "WHERE action='CLAIM_EVIDENCE_ATTACHED' ORDER BY created_at DESC,rowid DESC LIMIT 1"
+    ).fetchone()
+
+    assert evidence_id
+    assert event["actor"] == "newsroom-editor"
+    assert event["target_id"] == evidence_id
