@@ -7,6 +7,7 @@ from pathlib import Path
 YOUTUBE_READONLY_SCOPE = "https://www.googleapis.com/auth/youtube.readonly"
 YOUTUBE_UPLOAD_SCOPE = "https://www.googleapis.com/auth/youtube.upload"
 YOUTUBE_ANALYTICS_READONLY_SCOPE = "https://www.googleapis.com/auth/yt-analytics.readonly"
+DEFAULT_READ_SCOPES = (YOUTUBE_READONLY_SCOPE, YOUTUBE_ANALYTICS_READONLY_SCOPE)
 
 @dataclass(frozen=True)
 class YouTubeApiConfig:
@@ -15,7 +16,7 @@ class YouTubeApiConfig:
     required_scopes: tuple[str, ...]
 
     @classmethod
-    def from_env(cls, scopes=(YOUTUBE_READONLY_SCOPE,)):
+    def from_env(cls, scopes=DEFAULT_READ_SCOPES):
         return cls(os.getenv("YOUTUBE_CLIENT_SECRETS_FILE"), os.getenv("YOUTUBE_TOKEN_FILE"), tuple(scopes))
 
     def validate(self):
