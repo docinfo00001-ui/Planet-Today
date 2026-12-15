@@ -8,7 +8,7 @@ Status: IMPLEMENTED IN PART ON `integrate/day1-12-single-newsroom`; real product
 - A canonical fact ledger records stable fact IDs, canonical facts, entities, quantities/dates/units and source IDs.
 - Per-language coverage records the supporting excerpt and matched entities/quantities.
 - Source provenance and editorial-decision IDs must match across languages.
-- A named editor's parity attestation is required. Automated checks cannot prove semantic equivalence or factual truth.
+- Each language's supporting fact excerpt must be an exact substring of that language's narration; the canonical fact ledger, entities, quantities/dates/units and source IDs must match across both versions.\n- A named editor's parity attestation is required. Automated checks cannot prove semantic equivalence or factual truth.
 - Production preview fails closed when required facts, language coverage, source provenance or parity sign-off is missing.
 
 ## Day 9 — Visual assets
