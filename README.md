@@ -74,7 +74,7 @@ Automation must not publish unverified or unchecked material. A human approval g
 **Release candidate:** Days 1–18 are consolidated in [PR #23](https://github.com/docinfo00001-ui/Planet-Today/pull/23). It is open, draft, mergeable, and not merged. The latest integrated CI run must pass before this candidate can be called CI-verified.
 
 **Implemented in the release candidate**
-- Human-reviewed HTTPS RSS source registry and live collection, research briefs, evidence review, editorial selection, bilingual script drafting and fact-parity gates.
+- Human-reviewed HTTPS RSS source registry and live collection, research briefs, claim-level evidence UI (same-story sources, distinct-publisher threshold, contradiction handling and audited withdrawal), fact-check-gated editorial selection, bilingual script drafting and fact-parity gates.
 - Scheduled background collection every 15 minutes for feeds explicitly reviewed and enabled by a human. Briefs remain in `REVIEW_REQUIRED`; the worker never approves or publishes.
 - After a human approves a research brief and selects it, the background worker can automatically generate English/Bangla analysis and script drafts when the configured Groq-compatible key is present. Drafts remain `DRAFT_REVIEW_REQUIRED` until human review.
 - Maya 2 Native local TTS adapter, bilingual title and fact-scene SVG generation, proportional-timing SRT sidecars, multi-scene FFmpeg MP4 previews, technical QC and fail-closed owner-review status.
