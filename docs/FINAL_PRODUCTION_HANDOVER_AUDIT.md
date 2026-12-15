@@ -6,7 +6,7 @@ Scope: Original 18-stage roadmap, release-candidate integration, CI evidence, an
 ## Executive status
 
 **Release candidate:** consolidated in PR #23; not merged.
-**Automated CI:** integrated PR #23 run #49545479747 on code commit `fcfe3d3e0cff94fcf6036971caf0970d01af6c2f` passed both jobs: 172 tests, Groq auth/model access, Compose security validation, Docker image build, and Streamlit startup smoke test.
+**Automated CI:** commit `c1e12a9a0c0455fde74515c72d627d193e593b88` passed PR run #49552786002 (Groq access, full tests, Compose/deployment validation, Docker build, Streamlit startup) and Parallel Audit run #49552786018 (reliability, security/dependencies, deployment, code quality, audit evidence summary). Push audit run #49552782312 also passed all five jobs. The machine-readable audit report artifact was uploaded for PR run #49552786018 (artifact ID `16885113070`). Later channel-preflight changes are on a newer commit and require fresh CI; the earlier green SHA does not verify those changes.
 **Production deployment:** NOT DEPLOYED.
 **YouTube channel:** NOT AUTHENTICATED / NOT LIVE-VERIFIED.
 **Publication:** NOT PUBLISHED.
@@ -51,7 +51,10 @@ A green CI result proves repository tests/build checks only. It does not prove r
 
 ## Verified automated evidence
 
-- Integrated PR #23 run #49545479747 on code SHA `fcfe3d3e0cff94fcf6036971caf0970d01af6c2f` passed **172 tests** in 3.65 seconds. The test job also passed Python compilation, persistent deployment manifest/security validation, Docker image build, and Streamlit startup smoke test. The separate Groq API key/model-access check passed. Both jobs completed successfully.
+- PR #23 run #49552786002 on code SHA `c1e12a9a0c0455fde74515c72d627d193e593b88`: Groq auth/model-access, automated test suite, Compose/deployment validation, Docker image build, and Streamlit startup smoke all completed successfully.
+- Parallel Audit PR run #49552786018 on the same SHA: Reliability auditor, Security/dependency auditor, Deployment auditor (including Compose and production image build), Code quality auditor, and Audit evidence summary all completed successfully. The summary uploaded `audit-report.json` as artifact ID `16885113070`.
+- Parallel Audit push run #49552782312 also completed all five jobs successfully on the same SHA.
+- A new safety regression test and pre-upload channel identity check were subsequently committed as `ef666e76f82a1ce8c4b9bd2bdd1d786b65321f02` and `01935f50c77997d06ba6513380a55b196eb7dbbc`. These commits are not covered by the above CI evidence until fresh workflows finish.
 - This run resolves the previously observed two SRT caption-validation failures and one end-to-end newsroom QC assertion failure. No test assertions were removed or weakened to obtain the pass.
 - The workflow run is repository CI evidence only; it does not certify live provider inference, a deployed host, YouTube OAuth, or publication.
 
@@ -59,7 +62,7 @@ A green CI result proves repository tests/build checks only. It does not prove r
 - Day 16–18 dependency-alignment PR and push runs: test and Groq authentication jobs passed.
 - The earlier Day 16–18 run also passed test, Docker/Compose validation/build and Streamlit startup smoke test.
 - PR #23 creates a single release candidate based on the Day 1–12 integration and includes Days 13–18.
-- PR #23 fresh integrated CI was started; its final result must be checked before calling the consolidated candidate CI-green.
+- The consolidated candidate at SHA `c1e12a9a0c0455fde74515c72d627d193e593b88` is CI-verified. The current branch head has advanced to `01935f50c77997d06ba6513380a55b196eb7dbbc`; re-verify CI on that exact head before treating the current candidate as CI-green.
 
 ## Consolidation finding
 
@@ -90,7 +93,7 @@ Owner-only manual actions are also listed in `docs/OWNER_OPERATOR_MANUAL_HANDOVE
 
 ## Remaining engineering work (not owner/manual actions)
 
-- Integrated CI is now green for code SHA `fcfe3d3`; retain this as the verified code baseline. Re-run full checks after any subsequent code changes.
+- Integrated CI is green for code SHA `c1e12a9a0c0455fde74515c72d627d193e593b88`; retain this as the last fully verified code baseline. Re-run full checks after the later channel-preflight changes on current head `01935f50c77997d06ba6513380a55b196eb7dbbc`.
 - Run a production-like E2E on a real source only after an operator has provisioned the host and enabled a reviewed feed; inspect resulting briefs and media.
 - Implement additional task handlers only where the workflow can safely automate without bypassing editorial/owner approval.
 - Validate worker supervision, lease heartbeat/long-running task behavior, metrics/alerts, and off-host backup integration in a real host environment.
@@ -100,3 +103,13 @@ Owner-only manual actions are also listed in `docs/OWNER_OPERATOR_MANUAL_HANDOVE
 The project may be called **repository-integrated and CI-verified** only after PR #23's latest checks pass. It may be called **production-deployed** only after the real host and operational evidence exist. It may be called **launch-ready** only after every applicable evidence gate passes. It may be called **launched/published** only after the owner explicitly approves and the platform confirms the corresponding publication state.
 
 No OAuth consent, upload, public publication, deployment, or PR merge is performed by this audit.
+
+
+## New safety finding — YouTube upload channel preflight
+
+- Finding: `PT-AUDIT-20261215-001` · Severity: P1 · State: FIXED_UNVERIFIED.
+- Observation: the upload adapter previously checked the target channel only after the upload call. A mismatched authenticated OAuth channel could therefore receive the video before the post-upload check detected the mismatch.
+- Correction: the adapter now fetches the authenticated channel identity and compares it with the approved target channel before calling the upload endpoint.
+- Regression coverage: test `test_upload_adapter_blocks_wrong_authenticated_channel_before_upload` asserts the upload endpoint is never called when the authenticated channel differs.
+- Commits: regression test `ef666e76f82a1ce8c4b9bd2bdd1d786b65321f02`; correction `01935f50c77997d06ba6513380a55b196eb7dbbc`.
+- Verification: pending fresh CI on the exact current head. Do not close this finding until the regression test and full suite pass on that SHA.
