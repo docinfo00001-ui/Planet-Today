@@ -39,6 +39,16 @@ def normalize_analytics_report(rows, dimensions, metrics):
     return {"status":"READ_ONLY_REPORT","dimensions":list(dimensions),"metrics":list(metrics),
             "rows":result,"source":"YouTube Analytics API"}
 
+def build_analytics_service(credentials):
+    """Build a read-only Analytics API client from an already-authorized credential."""
+    if credentials is None or not getattr(credentials, "valid", False):
+        raise ValueError("Valid user-authorized Google credentials are required")
+    try:
+        from googleapiclient.discovery import build
+    except ImportError as exc:
+        raise RuntimeError("Install google-api-python-client to use YouTube Analytics API") from exc
+    return build("youtubeAnalytics", "v2", credentials=credentials, cache_discovery=False)
+
 def fetch_analytics_report(service, window, metrics, dimensions=(), filters=None, sort=None, max_results=200):
     window.validate()
     metrics=tuple(metrics)
