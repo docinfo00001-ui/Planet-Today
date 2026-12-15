@@ -85,6 +85,13 @@ def add_claim_evidence(connection: sqlite3.Connection, claim_id: str,
     excerpt = (excerpt or "").strip()
     if not excerpt:
         raise ValueError("Evidence excerpt is required")
+    matching_source = connection.execute(
+        """SELECT 1 FROM claims c JOIN sources s ON s.story_id=c.story_id
+           WHERE c.claim_id=? AND s.source_id=?""",
+        (claim_id, source_id),
+    ).fetchone()
+    if matching_source is None:
+        raise ValueError("Evidence source must belong to the same story as the claim")
     evidence_id = _id("evidence", f"{claim_id}|{source_id}|{excerpt}")
     connection.execute(
         """INSERT OR IGNORE INTO claim_evidence
