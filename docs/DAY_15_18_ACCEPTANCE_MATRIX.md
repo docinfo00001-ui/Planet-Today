@@ -39,3 +39,10 @@ A stage is not called live or production-verified solely because code and CI pas
 - Audit artifact `16891455230` has SHA-256 `9db60a650f67c1904f2c4a73360b7d1c6e8bb846ed473b2fd6bd41b7d2c355f5`.
 - Stages 15–18 repository implementation and automated checks are verified on this exact head. External acceptance remains pending: live Analytics/Studio review; real persistent host/DNS/TLS/off-site backup; production worker soak/recovery/alert drills; and all Stage 18 human, owner, and launch evidence.
 - PR #23 remains Draft/Open/unmerged. No OAuth, deployment, upload, or publication has been performed.
+
+
+## Backup monitoring hardening — 2026-12-15
+
+- Stage 16 backup sidecar now fails fast on backup errors and has a 30-hour freshness/integrity healthcheck; the deployment validator enforces both properties.
+- Stage 17/16 automated verification is covered by Parallel Audit Team run `49586159741` on exact integrated head `a0ba2a21027cda339e7373d8ba04322882a387ab`: reliability, security/dependency, code quality, Compose/deployment security, and Docker image build all PASS.
+- Live off-site backup replication, alert delivery and restore drills remain external host acceptance evidence. No production host is deployed.
