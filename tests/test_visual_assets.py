@@ -1,7 +1,7 @@
 from pathlib import Path
 import pytest
 
-from planet_today.visual_assets import create_story_fact_card
+from planet_today.visual_assets import create_story_fact_card, create_story_title_card
 
 
 def test_fact_scene_card_requires_approved_story_and_traceable_sources(tmp_path):
@@ -48,3 +48,18 @@ def test_fact_scene_card_records_exact_asset_sha256(tmp_path):
 
     expected = hashlib.sha256(path.read_bytes()).hexdigest()
     assert result["asset_sha256"] == expected
+
+
+def test_title_card_records_integrity_hash_and_source_provenance(tmp_path):
+    import hashlib
+
+    path = tmp_path / "title.svg"
+    result = create_story_title_card(
+        headline="An approved bilingual newsroom headline",
+        language="en", story_id="story-1", source_ids=["source-1"],
+        attribution="Original Planet Today graphic", output_path=path, approved=True,
+    )
+
+    assert result["asset_sha256"] == hashlib.sha256(path.read_bytes()).hexdigest()
+    assert result["source_ids"] == ["source-1"]
+    assert result["dimensions"] == [1280, 720]
