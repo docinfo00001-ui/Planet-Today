@@ -40,3 +40,23 @@ def test_queue_survives_store_recreation(tmp_path):
     reopened=RuntimeTaskStore(path)
     assert reopened.get(task["task_id"])["payload"] == {"story":"one"}
     assert reopened.health()["status"] == "HEALTHY"
+
+def test_worker_dispatches_registered_handler_and_records_completion(tmp_path):
+    from planet_today.runtime_queue import RuntimeWorker
+    store=RuntimeTaskStore(tmp_path/"worker.sqlite3")
+    task=store.enqueue("worker:1","summarize",{"headline":"test"},now=1)
+    worker=RuntimeWorker(store,"worker-1",{"summarize":lambda payload: payload["headline"].upper()})
+    result=worker.run_once(now=1)
+    assert result["status"] == "COMPLETED"
+    assert result["result"] == "TEST"
+    assert store.get(task["task_id"])["status"] == "COMPLETED"
+
+def test_worker_records_retry_on_handler_error(tmp_path):
+    from planet_today.runtime_queue import RuntimeWorker
+    store=RuntimeTaskStore(tmp_path/"worker-error.sqlite3")
+    task=store.enqueue("worker:2","fail",{},now=1,max_attempts=2)
+    worker=RuntimeWorker(store,"worker-1",{"fail":lambda payload: 1/0},retry_delay_seconds=4)
+    result=worker.run_once(now=1)
+    assert result["status"] == "RETRY"
+    assert "ZeroDivisionError" in result["error"]
+    assert store.get(task["task_id"])["attempts"] == 1
