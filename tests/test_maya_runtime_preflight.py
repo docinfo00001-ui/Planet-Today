@@ -19,6 +19,22 @@ def test_runtime_preflight_reports_missing_maya_module(monkeypatch, capsys):
     assert report["blocker"] == "maya3 module is not installed"
 
 
+def test_runtime_preflight_blocks_when_pytorch_is_missing(monkeypatch, capsys):
+    monkeypatch.setattr(verifier, "inspect_runtime", lambda: {
+        "maya_module_available": True,
+        "torch_available": False,
+        "cuda_available": False,
+        "blocker": "PyTorch runtime unavailable",
+    })
+
+    result = verifier.main([])
+
+    assert result == 2
+    report = json.loads(capsys.readouterr().out)
+    assert report["ready"] is False
+    assert report["blocker"] == "PyTorch runtime unavailable"
+
+
 def test_runtime_preflight_runs_bilingual_inference_and_writes_valid_wavs(tmp_path, monkeypatch, capsys):
     import numpy as np
     import soundfile as sf
