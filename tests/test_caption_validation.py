@@ -56,3 +56,15 @@ def test_caption_validation_rejects_non_finite_or_non_positive_media_duration(tm
 
     assert result["valid"] is False
     assert any("finite positive" in error for error in result["errors"])
+
+
+
+def test_caption_generation_rejects_duration_too_short_for_distinct_millisecond_cues(tmp_path):
+    path = tmp_path / "too-short.srt"
+
+    with pytest.raises(ValueError, match="too short to represent"):
+        generate_srt_captions(
+            "First sentence. Second sentence.", 0.001, "en", path, max_words=3
+        )
+
+    assert not path.exists()
