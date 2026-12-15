@@ -1,0 +1,71 @@
+name: Parallel Audit Team
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, integration/production-readiness-all-stages]
+  workflow_dispatch:
+  schedule:
+    - cron: "23 3 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: parallel-audit-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  reliability:
+    name: Reliability auditor
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install project dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+      - name: Runtime queue and worker regression suite
+        run: python -m pytest tests/test_runtime_queue.py tests/test_runtime_worker.py -q
+      - name: Full regression suite
+        run: python -m pytest -q
+
+  security:
+    name: Security and dependency auditor
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependency auditor
+        run: python -m pip install --upgrade pip pip-audit
+      - name: Audit pinned project dependencies
+        run: pip-audit -r requirements.txt
+
+  deployment:
+    name: Deployment auditor
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Compose configuration
+        run: docker compose config --quiet
+      - name: Validate deployment security invariants
+        run: python scripts/validate_deployment.py
+      - name: Build production image
+        run: docker build --tag planet-today:audit .
+
+  code-quality:
+    name: Code quality auditor
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile all Python modules
+        run: python -m compileall -q app.py scripts src tests
