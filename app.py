@@ -28,7 +28,7 @@ from planet_today.runtime_queue import RuntimeTaskStore
 st.set_page_config(page_title="Planet Today Newsroom", page_icon="🌍", layout="wide")
 st.title("🌍 Planet Today")
 st.caption("The World. Today. Tomorrow.  |  Bilingual AI Newsroom — Private Beta")
-st.info("AI outputs are drafts. Human editorial approval is mandatory. This beta does not create videos or publish to YouTube.")
+st.info("AI outputs are drafts. Approved scripts can generate review-only bilingual MP4 previews when the Maya 2 Native runtime is available. Human editorial approval is mandatory; this app never auto-publishes to YouTube.")
 
 def secret_value(name: str) -> str:
     value = os.environ.get(name, "")
@@ -291,5 +291,5 @@ with production_tab:
         st.warning("Owner approval is still required. Public upload/publishing is disabled; QC PASS does not publish content.")
 
 st.divider()
-st.caption("Private beta · Groq model access is controlled by the configured API key. SQLite storage on free hosting may be ephemeral. No audio/video generation, YouTube upload, scheduled publishing, or 24/7 reliability is claimed.")
+st.caption("Private beta · audio/video previews require a compatible Maya 2 Native runtime. No automatic YouTube upload or scheduled publishing is enabled. Production durability and 24/7 operation require the secured Docker host, persistent volumes, off-site backups and monitoring described in the runbook.")
 db.close()
