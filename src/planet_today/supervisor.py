@@ -12,6 +12,21 @@ class Supervisor:
         self.connection = connection
         initialize_database(connection)
         self.registry = AgentRegistry()
+        # Rehydrate durable agent definitions before accepting new assignments.
+        # Otherwise a process restart leaves the SQLite rows intact but makes
+        # previously registered agents appear unknown to this Supervisor.
+        rows = connection.execute(
+            "SELECT agent_id, name, role, enabled FROM agents ORDER BY agent_id"
+        ).fetchall()
+        for row in rows:
+            self.registry.register(
+                AgentDefinition(
+                    agent_id=row["agent_id"],
+                    name=row["name"],
+                    role=row["role"],
+                    enabled=bool(row["enabled"]),
+                )
+            )
 
     def register_agent(self, agent: AgentDefinition) -> None:
         self.registry.register(agent)
