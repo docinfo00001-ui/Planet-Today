@@ -30,14 +30,26 @@ def run_approved_newsroom_workflow(connection, draft_id: str, output_dir: str | 
             png_path = root / f"{draft_id}-{language}-title.png"
             cairosvg.svg2png(url=visual["path"], write_to=str(png_path),
                              output_width=1280, output_height=720)
+            scene_paths = [png_path]
+            coverage = preview["language_versions"][language].get("fact_coverage", [])
+            scene_weights = [max(1, len(preview["language_versions"][language]["opening"].split()))]
+            for scene_index, scene in enumerate(visual.get("scene_cards", []), start=1):
+                scene_png = root / f"{draft_id}-{language}-fact-{scene_index:02d}.png"
+                cairosvg.svg2png(url=scene["path"], write_to=str(scene_png),
+                                 output_width=1280, output_height=720)
+                scene_paths.append(scene_png)
+                scene_weights.append(max(1, len(coverage[scene_index - 1]["excerpt"].split())))
             duration = float(sf.info(audio["path"]).duration)
+            total_weight = sum(scene_weights)
+            scene_durations = [duration * weight / total_weight for weight in scene_weights]
             captions = generate_srt_captions(
                 preview["language_versions"][language]["narration"], duration, language,
                 root / f"{draft_id}-{language}.srt",
             )
             video = assemble_video(
-                image_path=png_path, audio_path=audio["path"],
-                captions_path=captions["path"], output_path=root / f"{draft_id}-{language}-preview.mp4",
+                image_path=png_path, scene_images=scene_paths, scene_durations=scene_durations,
+                audio_path=audio["path"], captions_path=captions["path"],
+                output_path=root / f"{draft_id}-{language}-preview.mp4",
                 language=language, editorial_approved=True, ffmpeg=ffmpeg,
             )
             version = preview["language_versions"][language]
