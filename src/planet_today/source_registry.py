@@ -80,11 +80,15 @@ def list_feeds(connection: sqlite3.Connection, include_inactive: bool = True) ->
 
 
 def add_claim_evidence(connection: sqlite3.Connection, claim_id: str,
-                       source_id: str, excerpt: str) -> str:
-    """Attach a traceable excerpt from a collected source to a claim."""
+                       source_id: str, excerpt: str,
+                       reviewer: str = "newsroom-editor") -> str:
+    """Attach and audit a traceable excerpt from a collected source to a claim."""
     excerpt = (excerpt or "").strip()
+    reviewer = (reviewer or "").strip()
     if not excerpt:
         raise ValueError("Evidence excerpt is required")
+    if not reviewer:
+        raise ValueError("Evidence collector is required")
     matching_source = connection.execute(
         """SELECT 1 FROM claims c JOIN sources s ON s.story_id=c.story_id
            WHERE c.claim_id=? AND s.source_id=?""",
@@ -93,11 +97,17 @@ def add_claim_evidence(connection: sqlite3.Connection, claim_id: str,
     if matching_source is None:
         raise ValueError("Evidence source must belong to the same story as the claim")
     evidence_id = _id("evidence", f"{claim_id}|{source_id}|{excerpt}")
-    connection.execute(
+    cursor = connection.execute(
         """INSERT OR IGNORE INTO claim_evidence
            (evidence_id, claim_id, source_id, excerpt) VALUES (?, ?, ?, ?)""",
         (evidence_id, claim_id, source_id, excerpt),
     )
+    if cursor.rowcount:
+        connection.execute(
+            """INSERT INTO audit_events (actor, action, target_type, target_id, details)
+               VALUES (?, 'CLAIM_EVIDENCE_ATTACHED', 'claim_evidence', ?, ?)""",
+            (reviewer, evidence_id, f"claim_id={claim_id}; source_id={source_id}; excerpt={excerpt}"),
+        )
     connection.commit()
     return evidence_id
 
