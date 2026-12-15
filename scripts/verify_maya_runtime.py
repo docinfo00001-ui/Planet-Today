@@ -67,7 +67,7 @@ def main(argv: list[str] | None = None, *, engine_factory: Callable | None = Non
         "model_loaded": False,
         "samples": {},
     }
-    if not runtime["maya_module_available"]:
+    if not report["ready"]:
         print(json.dumps(report, ensure_ascii=False, indent=2))
         return 2
 
