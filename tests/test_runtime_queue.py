@@ -60,3 +60,28 @@ def test_worker_records_retry_on_handler_error(tmp_path):
     assert result["status"] == "RETRY"
     assert "ZeroDivisionError" in result["error"]
     assert store.get(task["task_id"])["attempts"] == 1
+
+
+def test_queue_health_degrades_when_tasks_are_terminally_failed(tmp_path):
+    store = RuntimeTaskStore(tmp_path / "health.sqlite3")
+    task = store.enqueue("health:1", "render", {}, now=0, max_attempts=1)
+    claimed = store.claim_next("worker", now=0)
+    assert claimed["task_id"] == task["task_id"]
+    assert store.fail(task["task_id"], "worker", "render failed", now=1) == "FAILED"
+
+    health = store.health(now=1)
+
+    assert health["status"] == "DEGRADED"
+    assert health["failed_count"] == 1
+    assert health["task_counts"]["FAILED"] == 1
+
+
+def test_queue_health_detects_expired_running_leases(tmp_path):
+    store = RuntimeTaskStore(tmp_path / "health-lease.sqlite3")
+    store.enqueue("health:2", "render", {}, now=0)
+    store.claim_next("worker", now=0, lease_seconds=2)
+
+    health = store.health(now=3)
+
+    assert health["status"] == "DEGRADED"
+    assert health["expired_lease_count"] == 1
