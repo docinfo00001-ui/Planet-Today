@@ -1,7 +1,17 @@
 """Generate timed SRT caption sidecars from approved bilingual narration."""
 from __future__ import annotations
+import math
 import re
 from pathlib import Path
+
+
+def _is_finite_positive_duration(value: object) -> bool:
+    return (
+        isinstance(value, (int, float))
+        and not isinstance(value, bool)
+        and math.isfinite(value)
+        and value > 0
+    )
 
 
 def _stamp(seconds: float) -> str:
@@ -18,9 +28,11 @@ def generate_srt_captions(text: str, duration_seconds: float, language: str,
         raise ValueError("language must be en or bn")
     if not isinstance(text, str) or not text.strip():
         raise ValueError("approved narration text is required")
-    if duration_seconds <= 0 or max_words < 1:
-        raise ValueError("positive duration and max_words are required")
-    sentences = [s.strip() for s in re.split(r"(?<=[.!?।])\s+", text.strip()) if s.strip()]
+    if not _is_finite_positive_duration(duration_seconds):
+        raise ValueError("duration must be finite positive seconds")
+    if not isinstance(max_words, int) or isinstance(max_words, bool) or max_words < 1:
+        raise ValueError("max_words must be a positive integer")
+    sentences = [s.strip() for s in re.split(r"(?<=[.!?।])\\s+", text.strip()) if s.strip()]
     chunks = []
     for sentence in sentences:
         words = sentence.split()
@@ -36,7 +48,7 @@ def generate_srt_captions(text: str, duration_seconds: float, language: str,
         cursor = end
     target = Path(output_path)
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text("\n".join(lines), encoding="utf-8")
+    target.write_text("\\n".join(lines), encoding="utf-8")
     return {"path": str(target), "format": "srt", "language": language,
             "caption_count": len(chunks), "duration_seconds": duration_seconds}
 
@@ -52,20 +64,20 @@ def validate_srt_captions(path: str | Path, script_text: str,
     errors: list[str] = []
     if not target.is_file() or target.stat().st_size == 0:
         return {"valid": False, "cue_count": 0, "errors": ["caption file is missing or empty"]}
-    if media_duration_seconds <= 0:
-        return {"valid": False, "cue_count": 0, "errors": ["media duration must be positive"]}
+    if not _is_finite_positive_duration(media_duration_seconds):
+        return {"valid": False, "cue_count": 0, "errors": ["media duration must be finite positive seconds"]}
 
-    content = target.read_text(encoding="utf-8-sig").replace("\r\n", "\n").replace("\r", "\n").strip()
-    # Split only on actual blank lines; generic \s also consumes line breaks
+    content = target.read_text(encoding="utf-8-sig").replace("\\r\\n", "\\n").replace("\\r", "\\n").strip()
+    # Split only on actual blank lines; generic \\s also consumes line breaks
     # and can merge/drop cue boundaries in otherwise valid SRT files.
-    blocks = [block for block in re.split(r"\n[ \t]*\n+", content) if block.strip()]
+    blocks = [block for block in re.split(r"\\n[ \\t]*\\n+", content) if block.strip()]
     normalized_captions = []
     previous_end = 0.0
     first_start = None
     final_end = None
 
     def seconds(value: str) -> float:
-        match = re.fullmatch(r"\s*(\d{2,}):(\d{2}):(\d{2}),(\d{3})\s*", value)
+        match = re.fullmatch(r"\\s*(\\d{2,}):(\\d{2}):(\\d{2}),(\\d{3})\\s*", value)
         if not match:
             raise ValueError("invalid SRT timestamp")
         hours, minutes, seconds_value, millis = map(int, match.groups())
@@ -86,7 +98,7 @@ def validate_srt_captions(path: str | Path, script_text: str,
         except (ValueError, TypeError):
             errors.append(f"cue {expected_index} has invalid SRT timestamps")
             continue
-        cue_text = "\n".join(lines[2:]).strip()
+        cue_text = "\\n".join(lines[2:]).strip()
         if index != expected_index:
             errors.append(f"cue index {index} is not sequential")
         if start >= end:
@@ -103,8 +115,8 @@ def validate_srt_captions(path: str | Path, script_text: str,
         final_end = end
         normalized_captions.append(cue_text)
 
-    expected_text = re.sub(r"\s+", " ", (script_text or "").strip())
-    actual_text = re.sub(r"\s+", " ", " ".join(normalized_captions).strip())
+    expected_text = re.sub(r"\\s+", " ", (script_text or "").strip())
+    actual_text = re.sub(r"\\s+", " ", " ".join(normalized_captions).strip())
     if actual_text != expected_text:
         errors.append("caption text does not match approved narration")
     if first_start is not None and first_start > 0.1:
