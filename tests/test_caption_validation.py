@@ -68,3 +68,14 @@ def test_caption_generation_rejects_duration_too_short_for_distinct_millisecond_
         )
 
     assert not path.exists()
+
+
+def test_caption_generation_allocates_at_least_one_millisecond_to_each_cue(tmp_path):
+    text = ("word " * 99) + "word. Tiny."
+    path = tmp_path / "minimum-cue-duration.srt"
+
+    generate_srt_captions(text, 0.003, "en", path, max_words=100)
+    result = validate_srt_captions(path, text, 0.003)
+
+    assert result["valid"] is True
+    assert result["cue_count"] == 2
