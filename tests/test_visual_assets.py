@@ -33,3 +33,18 @@ def test_fact_scene_card_renders_bilingual_safe_svg_with_source_provenance(tmp_p
     assert "&lt;an important&gt;" in svg
     assert "<an important>" not in svg
     assert "source-1, source-2" in svg
+
+
+def test_fact_scene_card_records_exact_asset_sha256(tmp_path):
+    import hashlib
+
+    path = tmp_path / "fact.svg"
+    result = create_story_fact_card(
+        headline="A verified headline", fact_text="A source-backed fact.",
+        fact_id="fact-1", language="en", story_id="story-1",
+        source_ids=["source-1"], attribution="Original Planet Today graphic",
+        output_path=path, approved=True,
+    )
+
+    expected = hashlib.sha256(path.read_bytes()).hexdigest()
+    assert result["asset_sha256"] == expected
