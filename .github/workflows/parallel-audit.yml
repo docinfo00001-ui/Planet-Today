@@ -128,11 +128,11 @@ jobs:
               json.dump(report, f, indent=2)
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
               f.write("# Parallel Audit Team\n\n")
-              f.write(f"- Tested commit (GITHUB_SHA): `{report['tested_commit_sha']}`\\n")
-              f.write(f"- PR/source head: `{report['source_head_sha']}`\\n")
+              f.write(f"- Tested commit (GITHUB_SHA): `{report['tested_commit_sha']}`\n")
+              f.write(f"- PR/source head: `{report['source_head_sha']}`\n")
               if report["base_commit_sha"]:
-                  f.write(f"- PR base: `{report['base_commit_sha']}`\\n")
-              f.write(f"- Event: {report['event']}\\n")
+                  f.write(f"- PR base: `{report['base_commit_sha']}`\n")
+              f.write(f"- Event: {report['event']}\n")
               f.write(f"- Workflow run: {report['workflow_run_id']}\n")
               f.write(f"- Overall: **{report['overall']}**\n\n")
               f.write("| Audit lane | Result |\n|---|---|\n")
