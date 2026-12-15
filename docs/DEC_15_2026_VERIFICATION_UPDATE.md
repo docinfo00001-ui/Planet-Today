@@ -91,3 +91,13 @@ Caption timestamps are proportional estimates. The system explicitly reports tha
 ## Final status
 
 **Repository-integrated and CI-verified on SHA `343256681695b154681abebf8ba118f6dc19cc29`. Not production-deployed. Not launch-ready. Not published.**
+
+
+## Superseding exact-head verification — 2026-12-15 (fb43e44)
+
+- Live integration branch head: `fb43e44cb92730d75528c6dd5e0c5c33ea9983c1`.
+- Python Tests pull_request run `49601154496`: completed SUCCESS. The Groq credential/model access preflight, automated test suite, media-tools installation, Compose/deployment validation, production Docker image build, and Streamlit startup/health smoke test all completed successfully.
+- Parallel Audit Team pull_request run `49601154500`: completed SUCCESS. Reliability, Security and Dependencies, Deployment, Code Quality, and Audit Evidence Summary jobs all completed successfully.
+- The exact head corrects SRT regex/newline parsing. The caption validator checks structure, bounds, and approved-script text parity; it explicitly reports proportional timing and `forced_alignment_verified: false`.
+- PR #23 remains Draft/Open/unmerged. No production deployment, OAuth consent, upload, or publication occurred.
+- This exact-head CI result supersedes the earlier `343256...` checkpoint. It does not prove real Maya inference, human bilingual voice review, audio-caption synchronization, visual rights clearance, live channel identity, production hosting, off-site backup/restore, monitoring/rollback, or owner launch approval.
