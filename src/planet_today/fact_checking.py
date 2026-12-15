@@ -11,13 +11,22 @@ VERDICTS = {"SUPPORTED", "DISPUTED", "INSUFFICIENT_EVIDENCE"}
 
 
 def create_claim(connection: sqlite3.Connection, claim_id: str,
-                 story_id: str, claim_text: str) -> None:
+                 story_id: str, claim_text: str,
+                 reviewer: str = "newsroom-editor") -> None:
     claim_text = (claim_text or "").strip()
+    reviewer = (reviewer or "").strip()
     if not claim_text:
         raise ValueError("Claim text is required")
+    if not reviewer:
+        raise ValueError("Claim reviewer is required")
     connection.execute(
         "INSERT INTO claims (claim_id, story_id, claim_text) VALUES (?, ?, ?)",
         (claim_id, story_id, claim_text),
+    )
+    connection.execute(
+        """INSERT INTO audit_events (actor, action, target_type, target_id, details)
+           VALUES (?, 'CLAIM_CREATED', 'claim', ?, ?)""",
+        (reviewer, claim_id, f"story_id={story_id}; claim_text={claim_text}"),
     )
     connection.commit()
 
