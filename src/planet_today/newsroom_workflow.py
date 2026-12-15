@@ -1,10 +1,64 @@
 """Single Day 1–12 review-gated newsroom production workflow."""
 from __future__ import annotations
+import hashlib
+import json
 from pathlib import Path
 from planet_today.captions import generate_srt_captions
 from planet_today.production_pipeline import prepare_production_preview
 from planet_today.quality_control import inspect_media_package
 from planet_today.video_assembly import assemble_video
+
+
+def _write_review_manifest(root: Path, result: dict) -> dict:
+    """Persist a hash-bound inventory of generated review artifacts, never an approval."""
+    artifacts = {}
+
+    def record(path_value):
+        if not path_value:
+            return None
+        path = Path(path_value)
+        if not path.is_file() or path.stat().st_size <= 0:
+            return None
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        return {"path": str(path), "size_bytes": path.stat().st_size, "sha256": digest}
+
+    for language in ("en", "bn"):
+        language_artifacts = {}
+        for category, collection in (("video", result.get("videos", {})),
+                                     ("captions", result.get("captions", {}))):
+            item = collection.get(language)
+            if item:
+                entry = record(item.get("path"))
+                if entry:
+                    language_artifacts[category] = entry
+        preview = result.get("preview", {}).get("assets", {})
+        audio = preview.get("audio", {}).get(language)
+        if audio:
+            entry = record(audio.get("path"))
+            if entry:
+                language_artifacts["audio"] = entry
+        visual = preview.get("visuals", {}).get(language, {})
+        if visual:
+            entry = record(visual.get("path"))
+            if entry:
+                language_artifacts["title_visual"] = entry
+            scenes = [record(scene.get("path")) for scene in visual.get("scene_cards", [])]
+            language_artifacts["fact_visuals"] = [item for item in scenes if item]
+        if language_artifacts:
+            artifacts[language] = language_artifacts
+
+    manifest = {
+        "draft_id": result["draft_id"],
+        "status": result["status"],
+        "artifacts": artifacts,
+        "publication_status": "NOT_PUBLISHED",
+        "owner_approval_required": True,
+        "note": "Integrity inventory only; hashes do not constitute editorial or publication approval.",
+    }
+    manifest_path = root / f"{result['draft_id']}-review-manifest.json"
+    manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+    result["review_manifest_path"] = str(manifest_path)
+    return result
 
 
 def run_approved_newsroom_workflow(connection, draft_id: str, output_dir: str | Path,
@@ -19,7 +73,7 @@ def run_approved_newsroom_workflow(connection, draft_id: str, output_dir: str | 
     if preview["status"] != "PREVIEW_READY":
         result["status"] = "BLOCKED_AUDIO"
         result["blockers"] = preview.get("audio_errors", {})
-        return result
+        return _write_review_manifest(root, result)
 
     for language in ("en", "bn"):
         try:
@@ -75,4 +129,4 @@ def run_approved_newsroom_workflow(connection, draft_id: str, output_dir: str | 
             result["status"] = "BLOCKED_QC"
         else:
             result["status"] = "REVIEW_REQUIRED"
-    return result
+    return _write_review_manifest(root, result)
