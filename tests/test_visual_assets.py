@@ -63,3 +63,16 @@ def test_title_card_records_integrity_hash_and_source_provenance(tmp_path):
     assert result["asset_sha256"] == hashlib.sha256(path.read_bytes()).hexdigest()
     assert result["source_ids"] == ["source-1"]
     assert result["dimensions"] == [1280, 720]
+
+
+
+def test_fact_scene_rejects_text_that_would_overlap_provenance_footer(tmp_path):
+    # Seven wrapped lines extend into the source/attribution footer region.
+    long_fact = " ".join(["fact"] * 70)
+    with pytest.raises(ValueError, match="too long"):
+        create_story_fact_card(
+            headline="A verified headline", fact_text=long_fact,
+            fact_id="fact-1", language="en", story_id="story-1",
+            source_ids=["source-1"], attribution="Original Planet Today graphic",
+            output_path=tmp_path / "overflow.svg", approved=True,
+        )
