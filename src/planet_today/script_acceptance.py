@@ -123,6 +123,8 @@ def validate_bilingual_script_package(package: dict) -> list[str]:
                 continue
             if not isinstance(item.get("excerpt"), str) or not item["excerpt"].strip():
                 errors.append(f"{language}: {fact_id} requires a supporting script excerpt")
+            elif item["excerpt"].strip() not in str(version.get("narration", "")):
+                errors.append(f"{language}: {fact_id} excerpt is not present in the narration")
             if item.get("alignment_status") != "MATCHED":
                 errors.append(f"{language}: {fact_id} is not marked MATCHED")
             if item.get("entities") != fact.get("entities"):
