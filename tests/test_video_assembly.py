@@ -10,18 +10,18 @@ from planet_today.video_assembly import assemble_video
 
 def _write_test_inputs(tmp_path):
     image = tmp_path / "scene.ppm"
-    image.write_bytes(b"P6\\n64 64\\n255\\n" + bytes([24, 48, 72]) * (64 * 64))
+    image.write_bytes(b"P6\n64 64\n255\n" + bytes([24, 48, 72]) * (64 * 64))
 
     audio = tmp_path / "narration.wav"
     with wave.open(str(audio), "wb") as wav:
         wav.setnchannels(1)
         wav.setsampwidth(2)
         wav.setframerate(24000)
-        wav.writeframes(b"\\x00\\x00" * 24000)
+        wav.writeframes(b"\x00\x00" * 24000)
 
     captions = tmp_path / "captions.srt"
     captions.write_text(
-        "1\\n00:00:00,000 --> 00:00:01,000\\nPlanet Today test narration.\\n",
+        "1\n00:00:00,000 --> 00:00:01,000\nPlanet Today test narration.\n",
         encoding="utf-8",
     )
     return image, audio, captions
@@ -64,7 +64,7 @@ def test_video_assembly_produces_probeable_review_mp4_with_bilingual_metadata(tm
 
 def test_video_assembly_refuses_unapproved_story_package(tmp_path):
     image, audio, captions = _write_test_inputs(tmp_path)
-    with pytest.raises(ValueError, match="editorially-approved"):
+    with pytest.raises(ValueError, match="editorial-approved"):
         assemble_video(
             image_path=image, audio_path=audio, captions_path=captions,
             output_path=tmp_path / "blocked.mp4", language="en",
