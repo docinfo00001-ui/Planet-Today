@@ -28,7 +28,7 @@ This checklist contains only actions that require the owner's Google/YouTube ide
 - [ ] Set `YOUTUBE_CLIENT_SECRETS_FILE` and a private `YOUTUBE_TOKEN_FILE` path on the persistent data volume.
 - [ ] Complete OAuth consent personally. Default configured scopes are read-only YouTube Data + Analytics; verify the returned channel identity is the intended Planet Today channel.
 - [ ] Run a read-only Analytics smoke test and inspect monetization eligibility/policy status in YouTube Studio. Do not treat API metrics as proof of eligibility.
-- [ ] After the exact final video+metadata package is ready, separately authorize the upload scope/consent and approve its package fingerprint. Perform a private upload first and verify channel, privacy, processing and playback in Studio.
+- [ ] After the exact final video+metadata package is ready, separately authorize the upload scope/consent and approve its package fingerprint. The API upload adapter is implemented but not yet exposed in the app UI; perform the initial private upload manually in YouTube Studio, then verify channel, privacy, processing and playback there.
 
 ## Controlled public launch
 
