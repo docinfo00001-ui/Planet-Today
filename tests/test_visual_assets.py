@@ -1,0 +1,35 @@
+from pathlib import Path
+import pytest
+
+from planet_today.visual_assets import create_story_fact_card
+
+
+def test_fact_scene_card_requires_approved_story_and_traceable_sources(tmp_path):
+    with pytest.raises(ValueError, match="editor-approved"):
+        create_story_fact_card(
+            headline="A verified headline", fact_text="A source-backed fact.",
+            fact_id="fact-1", language="en", story_id="story-1",
+            source_ids=["source-1"], attribution="Original Planet Today graphic",
+            output_path=tmp_path / "fact.svg",
+        )
+
+
+def test_fact_scene_card_renders_bilingual_safe_svg_with_source_provenance(tmp_path):
+    path = tmp_path / "fact.svg"
+    result = create_story_fact_card(
+        headline="A verified headline",
+        fact_text="The public body reported <an important> development.",
+        fact_id="fact-1", language="en", story_id="story-1",
+        source_ids=["source-1", "source-2"],
+        attribution="Original Planet Today graphic",
+        output_path=path, approved=True,
+    )
+
+    svg = path.read_text(encoding="utf-8")
+    assert Path(result["path"]).is_file()
+    assert result["format"] == "svg"
+    assert result["scene_type"] == "fact_card"
+    assert result["source_ids"] == ["source-1", "source-2"]
+    assert "&lt;an important&gt;" in svg
+    assert "<an important>" not in svg
+    assert "source-1, source-2" in svg
