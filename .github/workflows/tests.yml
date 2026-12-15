@@ -29,6 +29,13 @@ jobs:
           sudo apt-get install -y ffmpeg
       - name: Run automated tests
         run: python -m pytest
+      - name: Validate persistent deployment manifests and build image
+        env:
+          PLANET_TODAY_ACCESS_PASSWORD: ci-only-test-password
+        run: |
+          docker compose config --quiet
+          docker build --tag planet-today:ci .
+
       - name: Smoke-test Streamlit app startup
         env:
           PLANET_TODAY_ACCESS_PASSWORD: ci-only-test-password
