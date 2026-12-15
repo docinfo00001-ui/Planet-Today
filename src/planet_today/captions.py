@@ -55,17 +55,23 @@ def validate_srt_captions(path: str | Path, script_text: str,
     if media_duration_seconds <= 0:
         return {"valid": False, "cue_count": 0, "errors": ["media duration must be positive"]}
 
-    content = target.read_text(encoding="utf-8-sig").strip()
-    blocks = [block for block in re.split(r"\n\s*\n", content) if block.strip()]
+    content = target.read_text(encoding="utf-8-sig").replace("\r\n", "\n").replace("\r", "\n").strip()
+    # Split only on actual blank lines; generic \\s also consumes line breaks
+    # and can merge/drop cue boundaries in otherwise valid SRT files.
+    blocks = [block for block in re.split(r"\n[ \\t]*\n+", content) if block.strip()]
     normalized_captions = []
     previous_end = 0.0
     first_start = None
     final_end = None
 
     def seconds(value: str) -> float:
-        clock, millis = value.strip().split(",", 1)
-        hours, minutes, seconds_value = map(int, clock.split(":"))
-        return hours * 3600 + minutes * 60 + seconds_value + int(millis) / 1000
+        match = re.fullmatch(r"\\s*(\\d{2,}):(\\d{2}):(\\d{2}),(\\d{3})\\s*", value)
+        if not match:
+            raise ValueError("invalid SRT timestamp")
+        hours, minutes, seconds_value, millis = map(int, match.groups())
+        if minutes >= 60 or seconds_value >= 60:
+            raise ValueError("invalid SRT timestamp range")
+        return hours * 3600 + minutes * 60 + seconds_value + millis / 1000
 
     for expected_index, block in enumerate(blocks, start=1):
         lines = block.strip().splitlines()
@@ -87,7 +93,9 @@ def validate_srt_captions(path: str | Path, script_text: str,
             errors.append(f"cue {index} has a non-positive duration")
         if start < previous_end:
             errors.append(f"cue {index} overlaps the previous cue")
-        if end > media_duration_seconds + 0.1:
+        # MP4 container duration can differ slightly from the source WAV due
+        # to muxer time-base rounding; keep this tolerance small and explicit.
+        if end > media_duration_seconds + 0.25:
             errors.append(f"cue {index} exceeds media duration")
         if first_start is None:
             first_start = start
@@ -95,13 +103,13 @@ def validate_srt_captions(path: str | Path, script_text: str,
         final_end = end
         normalized_captions.append(cue_text)
 
-    expected_text = re.sub(r"\s+", " ", (script_text or "").strip())
-    actual_text = re.sub(r"\s+", " ", " ".join(normalized_captions).strip())
+    expected_text = re.sub(r"\\s+", " ", (script_text or "").strip())
+    actual_text = re.sub(r"\\s+", " ", " ".join(normalized_captions).strip())
     if actual_text != expected_text:
         errors.append("caption text does not match approved narration")
     if first_start is not None and first_start > 0.1:
         errors.append("first caption does not begin near media start")
-    if final_end is not None and final_end < media_duration_seconds - 0.1:
+    if final_end is not None and final_end < media_duration_seconds - 0.25:
         errors.append("last caption ends before media duration")
     return {"valid": not errors, "cue_count": len(blocks), "errors": errors,
             "timing_method": "proportional_estimate",
