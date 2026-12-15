@@ -101,6 +101,18 @@ def test_single_workflow_builds_and_qc_checks_both_mp4s_with_test_tts(tmp_path):
         assert result["quality_control"][language]["metadata"]["caption_sync_review_required"] is True
         assert result["quality_control"][language]["release_status"] == "BLOCKED_OWNER_APPROVAL"
     assert result["publication_status"] == "NOT_PUBLISHED"
+    import hashlib
+    manifest_path = tmp_path / f"{draft_id}-review-manifest.json"
+    assert manifest_path.is_file()
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    assert manifest["status"] == "REVIEW_REQUIRED"
+    assert manifest["publication_status"] == "NOT_PUBLISHED"
+    assert manifest["owner_approval_required"] is True
+    for language in ("en", "bn"):
+        video_path = result["videos"][language]["path"]
+        expected_hash = hashlib.sha256(open(video_path, "rb").read()).hexdigest()
+        assert manifest["artifacts"][language]["video"]["sha256"] == expected_hash
+        assert manifest["artifacts"][language]["captions"]["sha256"]
 
 
 
