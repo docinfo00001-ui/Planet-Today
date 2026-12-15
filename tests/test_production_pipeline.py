@@ -136,6 +136,8 @@ def test_pipeline_creates_source_traced_fact_scene_cards_for_both_languages(tmp_
         scene = visual["scene_cards"][0]
         assert scene["scene_type"] == "fact_card"
         assert scene["source_ids"] == ["source-1"]
+        import hashlib
+        assert scene["asset_sha256"] == hashlib.sha256(Path(scene["path"]).read_bytes()).hexdigest()
         assert Path(scene["path"]).is_file()
 
 
