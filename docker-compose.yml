@@ -83,10 +83,21 @@ services:
     restart: unless-stopped
     entrypoint: ["/bin/sh","-c"]
     command: >
+      set -e;
       while true; do
         python scripts/backup_database.py --database /data/planet_today.sqlite3 --backup-dir /backups --keep 14;
         sleep 86400;
       done
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import sys; from scripts.backup_database import verify_recent_backup; sys.exit(0 if verify_recent_backup('/backups', max_age_seconds=108000) else 1)"
+      interval: 30m
+      timeout: 10s
+      retries: 2
+      start_period: 10m
     volumes:
       - newsroom_data:/data
       - newsroom_backups:/backups
