@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: parallel-audit-${{ github.ref }}
+  group: parallel-audit-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -80,3 +80,57 @@ jobs:
           python-version: "3.11"
       - name: Compile all Python modules
         run: python -m compileall -q app.py scripts src tests
+
+  audit-summary:
+    name: Audit evidence summary
+    if: always()
+    needs: [reliability, security, deployment, code-quality]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Build run report
+        env:
+          COMMIT_SHA: ${{ github.sha }}
+          RUN_ID: ${{ github.run_id }}
+          RELIABILITY: ${{ needs.reliability.result }}
+          SECURITY: ${{ needs.security.result }}
+          DEPLOYMENT: ${{ needs.deployment.result }}
+          CODE_QUALITY: ${{ needs.code-quality.result }}
+        run: |
+          python - <<'PY'
+          import json, os
+          lanes = {
+              "reliability": os.environ["RELIABILITY"],
+              "security": os.environ["SECURITY"],
+              "deployment": os.environ["DEPLOYMENT"],
+              "code_quality": os.environ["CODE_QUALITY"],
+          }
+          report = {
+              "commit_sha": os.environ["COMMIT_SHA"],
+              "workflow_run_id": os.environ["RUN_ID"],
+              "lanes": lanes,
+              "overall": "PASS" if all(v == "success" for v in lanes.values()) else "FAIL_OR_BLOCKED",
+              "failed_or_blocked_lanes": [k for k, v in lanes.items() if v != "success"],
+              "finding_policy": "Investigate every failed lane; close only with regression evidence on an exact commit SHA.",
+              "production_deployment_verified": False,
+              "public_launch_authorized": False,
+          }
+          with open("audit-report.json", "w", encoding="utf-8") as f:
+              json.dump(report, f, indent=2)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
+              f.write("# Parallel Audit Team\n\n")
+              f.write(f"- Commit: `{report['commit_sha']}`\n")
+              f.write(f"- Workflow run: {report['workflow_run_id']}\n")
+              f.write(f"- Overall: **{report['overall']}**\n\n")
+              f.write("| Audit lane | Result |\n|---|---|\n")
+              for lane, result in lanes.items():
+                  f.write(f"| {lane} | {result} |\n")
+              f.write("\nAutomated CI is not production deployment or launch authorization.\n")
+          PY
+      - name: Upload machine-readable audit report
+        uses: actions/upload-artifact@v4
+        with:
+          name: planet-today-audit-report-${{ github.run_id }}
+          path: audit-report.json
+          if-no-files-found: error
