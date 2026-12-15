@@ -37,3 +37,33 @@ def test_maya_preview_uses_selected_voice_and_normalizes_text(tmp_path):
     assert result["review_status"] == "AWAITING_OWNER_REVIEW"
     assert result["publication_status"] == "NOT_PUBLISHED"
     assert sf.info(result["path"]).samplerate == 24000
+
+
+def test_default_maya_model_is_loaded_once_for_both_languages(tmp_path, monkeypatch):
+    import sys
+    from types import SimpleNamespace
+    import planet_today.maya_tts as maya_tts
+
+    loads = []
+
+    class FakeEngine:
+        def generate(self, text, *, lang, voice, normalize):
+            return [0.0] * 2400
+
+    class FakeMaya3TTS:
+        @classmethod
+        def from_pretrained(cls, model, *, max_seats):
+            loads.append((model, max_seats))
+            return FakeEngine()
+
+    monkeypatch.setitem(sys.modules, "maya3", SimpleNamespace(Maya3TTS=FakeMaya3TTS))
+    monkeypatch.setattr(maya_tts, "_DEFAULT_ENGINE", None)
+
+    for language, voice in (("en", "Siddhant"), ("bn", "Jahnavi")):
+        maya_tts.generate_maya_preview(
+            text="A short approved line", language=language, voice=voice,
+            output_path=tmp_path / f"{language}.wav",
+            script_editorially_approved=True,
+        )
+
+    assert loads == [("maya-research/maya2-native", 1)]
