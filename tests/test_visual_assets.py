@@ -76,3 +76,13 @@ def test_fact_scene_rejects_text_that_would_overlap_provenance_footer(tmp_path):
             source_ids=["source-1"], attribution="Original Planet Today graphic",
             output_path=tmp_path / "overflow.svg", approved=True,
         )
+
+def test_title_card_rejects_headline_that_would_be_silently_truncated(tmp_path):
+    long_headline = " ".join(["headline"] * 20)
+    with pytest.raises(ValueError, match="too long"):
+        create_story_title_card(
+            headline=long_headline, language="en", story_id="story-1",
+            source_ids=["source-1"], attribution="Original Planet Today graphic",
+            output_path=tmp_path / "long-title.svg", approved=True,
+        )
+
