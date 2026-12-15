@@ -67,3 +67,27 @@ def test_default_maya_model_is_loaded_once_for_both_languages(tmp_path, monkeypa
         )
 
     assert loads == [("maya-research/maya2-native", 1)]
+
+
+@pytest.mark.parametrize(
+    "waveform, message",
+    [
+        ([], "empty"),
+        ([float("nan"), 0.0], "non-finite"),
+        ([float("inf"), 0.0], "non-finite"),
+        ([[0.0, 0.0], [0.0, 0.0]], "mono"),
+    ],
+)
+def test_maya_preview_rejects_invalid_audio_before_writing(tmp_path, waveform, message):
+    class InvalidAudioEngine:
+        def generate(self, text, *, lang, voice, normalize):
+            return waveform
+
+    target = tmp_path / "invalid.wav"
+    with pytest.raises((ValueError, RuntimeError), match=message):
+        generate_maya_preview(
+            text="Approved test line", language="en", voice="VoiceA",
+            output_path=target, script_editorially_approved=True,
+            engine=InvalidAudioEngine(),
+        )
+    assert not target.exists()
