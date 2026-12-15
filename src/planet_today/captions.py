@@ -41,11 +41,29 @@ def generate_srt_captions(text: str, duration_seconds: float, language: str,
         raise ValueError("no caption text could be produced")
     weights = [max(1, len(chunk.split())) for chunk in chunks]
     total = sum(weights)
-    cursor, lines = 0.0, []
+    total_milliseconds = round(duration_seconds * 1000)
+    if total_milliseconds < len(chunks):
+        raise ValueError("duration is too short to represent every caption cue")
+
+    cursor_milliseconds, cumulative_weight, lines = 0, 0, []
     for index, (chunk, weight) in enumerate(zip(chunks, weights), start=1):
-        end = duration_seconds if index == len(chunks) else cursor + duration_seconds * weight / total
-        lines.extend([str(index), f"{_stamp(cursor)} --> {_stamp(end)}", chunk, ""])
-        cursor = end
+        cumulative_weight += weight
+        if index == len(chunks):
+            end_milliseconds = total_milliseconds
+        else:
+            ideal_end = round(total_milliseconds * cumulative_weight / total)
+            remaining_cues = len(chunks) - index
+            end_milliseconds = max(
+                cursor_milliseconds + 1,
+                min(total_milliseconds - remaining_cues, ideal_end),
+            )
+        lines.extend([
+            str(index),
+            f"{_stamp(cursor_milliseconds / 1000)} --> {_stamp(end_milliseconds / 1000)}",
+            chunk,
+            "",
+        ])
+        cursor_milliseconds = end_milliseconds
     target = Path(output_path)
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text("\n".join(lines), encoding="utf-8")
