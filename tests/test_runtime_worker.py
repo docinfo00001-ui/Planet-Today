@@ -2,7 +2,7 @@ import sqlite3
 
 from planet_today.database import initialize_database
 from planet_today.runtime_queue import RuntimeTaskStore
-from scripts.runtime_worker import enqueue_reviewed_feed_tasks
+from scripts.runtime_worker import enqueue_reviewed_feed_tasks, enqueue_selected_brief_draft_tasks
 
 
 def _database(path):
