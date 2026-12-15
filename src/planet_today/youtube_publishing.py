@@ -71,7 +71,7 @@ class YouTubeUploadAdapter:
                 media_factory=MediaFileUpload
             except ImportError as exc:
                 raise RuntimeError("Install google-api-python-client for video upload") from exc
-        media=media_factory(path,m resumable=True) if False else media_factory(path,mimeType="video/*",resumable=True)
+        media=media_factory(path, mimeType="video/*", resumable=True)
         response=self.service.videos().insert(
             part="snippet,status",
             body={"snippet":{"title":title,"description":description},
