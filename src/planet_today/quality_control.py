@@ -69,6 +69,18 @@ def inspect_media_package(*, video_path: str | Path, language: str,
                 except (ValueError, StopIteration, TypeError, json.JSONDecodeError):
                     defects.append("video is missing valid video/audio/subtitle streams or metadata")
 
+    metadata["forced_alignment_verified"] = False
+    metadata["caption_sync_review_required"] = True
+    if metadata.get("duration_seconds"):
+        caption_validation = validate_srt_captions(
+            captions, script_text, metadata["duration_seconds"]
+        )
+        metadata["caption_timing_method"] = caption_validation.get(
+            "timing_method", "unknown"
+        )
+        if not caption_validation["valid"]:
+            defects.extend(caption_validation["errors"])
+
     passed = not defects
     release_status = ("BLOCKED_QC_FAILURE" if not passed else
                       "BLOCKED_OWNER_APPROVAL" if not owner_approved else "OWNER_APPROVED")
