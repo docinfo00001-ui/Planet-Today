@@ -192,9 +192,9 @@ with newsroom_tab:
                         with st.container(border=True):
                             st.write(f"**Claim:** {claim['claim_text']}")
                             st.caption(f"Status: {claim['verification_status']}")
-                            if claim["verification_status"] == "WITHDRAWN":
+                            if claim["verification_status"] == "REJECTED":
                                 st.info("This claim was withdrawn with an audit record and is excluded from readiness.")
-                            if source_options and claim["verification_status"] != "WITHDRAWN":
+                            if source_options and claim["verification_status"] != "REJECTED":
                                 with st.form(f"evidence_add_{claim['claim_id']}"):
                                     source_label = st.selectbox(
                                         "Source", list(source_options),
