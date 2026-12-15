@@ -20,6 +20,7 @@ This checklist contains only actions that require the owner's Google/YouTube ide
 - [ ] Review the automatically generated English/Bangla script draft, complete the bilingual canonical fact ledger and exact-excerpt parity review, then approve/reject the script. On approval, the app automatically starts the review-only production preview.
 - [ ] If preview generation was blocked because Maya was unavailable, install/configure the compatible runtime and use the production-preview retry action. Listen to the complete English and Bangla audio; verify pronunciation, names, numbers, dates and meaning.
 - [ ] Review all visuals and rights/attribution. Inspect subtitles against the actual audio; current timing is proportional estimation, not forced alignment.
+- [ ] Inspect the generated `<draft-id>-review-manifest.json`; verify the English/Bangla artifact paths, sizes and SHA-256 hashes match the actual files. This is an integrity inventory only, not an approval.
 - [ ] Watch both final MP4s end-to-end and approve the exact final media package.
 
 ## YouTube account and analytics
