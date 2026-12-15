@@ -41,6 +41,29 @@ services:
     networks:
       - newsroom_net
 
+  runtime-worker:
+    build: .
+    image: planet-today:local
+    restart: unless-stopped
+    command: ["python", "-m", "scripts.runtime_worker", "--database", "/data/planet_today.sqlite3", "--poll-seconds", "5", "--collection-interval-seconds", "900"]
+    environment:
+      PLANET_TODAY_DB_PATH: /data/planet_today.sqlite3
+      HOME: /tmp
+    volumes:
+      - newsroom_data:/data
+    depends_on:
+      volume-init:
+        condition: service_completed_successfully
+      newsroom:
+        condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+    networks:
+      - newsroom_net
+
   backup:
     build: .
     image: planet-today:local
