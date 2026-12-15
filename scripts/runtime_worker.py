@@ -15,7 +15,6 @@ from pathlib import Path
 from planet_today.ai_research_analyst import analyze_research_brief
 from planet_today.ai_script_drafts import generate_bilingual_script, save_ai_script_draft
 from planet_today.database import connect_database, initialize_database
-from planet_today.editorial_selection import record_editorial_decision
 from planet_today.llm_provider import call_configured_model
 from planet_today.research_subsystem import run_live_research_cycle
 from planet_today.runtime_queue import RuntimeTaskStore, RuntimeWorker
