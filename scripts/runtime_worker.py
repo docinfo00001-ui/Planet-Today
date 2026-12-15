@@ -12,7 +12,11 @@ import socket
 import time
 from pathlib import Path
 
+from planet_today.ai_research_analyst import analyze_research_brief
+from planet_today.ai_script_drafts import generate_bilingual_script, save_ai_script_draft
 from planet_today.database import connect_database, initialize_database
+from planet_today.editorial_selection import record_editorial_decision
+from planet_today.llm_provider import call_configured_model
 from planet_today.research_subsystem import run_live_research_cycle
 from planet_today.runtime_queue import RuntimeTaskStore, RuntimeWorker
 
@@ -35,6 +39,43 @@ def enqueue_reviewed_feed_tasks(connection, store: RuntimeTaskStore, *, now: flo
             f"rss-collection:{feed_id}:{slot}",
             "collect_reviewed_feed",
             {"feed_id": feed_id},
+            now=now,
+            max_attempts=3,
+        ))
+    return results
+
+
+def enqueue_selected_brief_draft_tasks(connection, store: RuntimeTaskStore, *,
+                                       now: float) -> list[dict]:
+    """Queue LLM draft generation only after an editor approves and selects a brief.
+
+    The configured model key is required. Drafts remain unapproved and unpublished.
+    """
+    if not os.environ.get("PLANET_TODAY_LLM_API_KEY", "").strip():
+        return []
+    rows = connection.execute(
+        """SELECT b.brief_id, d.decision_id
+           FROM research_briefs b
+           JOIN editorial_decisions d ON d.brief_id=b.brief_id
+           WHERE b.editorial_status='APPROVED'
+             AND d.decision='SELECTED'
+             AND d.rowid=(
+               SELECT d2.rowid FROM editorial_decisions d2
+               WHERE d2.brief_id=b.brief_id
+               ORDER BY d2.created_at DESC,d2.rowid DESC LIMIT 1
+             )
+             AND NOT EXISTS (
+               SELECT 1 FROM ai_script_drafts a WHERE a.brief_id=b.brief_id
+             )
+           ORDER BY b.created_at,b.brief_id"""
+    ).fetchall()
+    results = []
+    for row in rows:
+        brief_id, decision_id = row["brief_id"], row["decision_id"]
+        results.append(store.enqueue(
+            f"ai-draft:{brief_id}:{decision_id}",
+            "draft_selected_brief",
+            {"brief_id": brief_id, "decision_id": decision_id},
             now=now,
             max_attempts=3,
         ))
@@ -75,10 +116,56 @@ def build_worker(database_path: str | Path, worker_id: str | None = None) -> Run
         finally:
             connection.close()
 
+    def draft_selected_brief(payload: dict) -> dict:
+        brief_id = str(payload.get("brief_id", "")).strip()
+        decision_id = str(payload.get("decision_id", "")).strip()
+        if not brief_id or not decision_id:
+            raise ValueError("brief_id and decision_id are required")
+        connection = connect_database(database_path)
+        try:
+            initialize_database(connection)
+            brief_row = connection.execute(
+                "SELECT payload_json,editorial_status FROM research_briefs WHERE brief_id=?",
+                (brief_id,),
+            ).fetchone()
+            latest = connection.execute(
+                """SELECT decision_id,decision FROM editorial_decisions
+                   WHERE brief_id=? ORDER BY created_at DESC,rowid DESC LIMIT 1""",
+                (brief_id,),
+            ).fetchone()
+            if brief_row is None or brief_row["editorial_status"] != "APPROVED":
+                return {"status": "SKIPPED", "reason": "Brief is no longer approved"}
+            if latest is None or latest["decision"] != "SELECTED" or latest["decision_id"] != decision_id:
+                return {"status": "SKIPPED", "reason": "Editorial selection is no longer current"}
+            existing = connection.execute(
+                "SELECT draft_id FROM ai_script_drafts WHERE brief_id=? ORDER BY created_at DESC,rowid DESC LIMIT 1",
+                (brief_id,),
+            ).fetchone()
+            if existing:
+                return {"status": "ALREADY_EXISTS", "draft_id": existing["draft_id"]}
+            brief = json.loads(brief_row["payload_json"])
+            analysis = analyze_research_brief({"stories": brief["stories"]}, call_configured_model)
+            script = generate_bilingual_script(brief, analysis, call_configured_model)
+            draft_id = save_ai_script_draft(
+                connection, brief_id, "planet-today-ai-writer", analysis, script
+            )
+            return {
+                "status": "DRAFT_REVIEW_REQUIRED",
+                "draft_id": draft_id,
+                "brief_id": brief_id,
+                "human_review_required": True,
+                "publication_status": "NOT_PUBLISHED",
+            }
+        finally:
+            connection.close()
+
     return RuntimeWorker(
         store,
         worker_id or f"planet-today-{socket.gethostname()}",
-        {"collect_reviewed_feed": collect_reviewed_feed},
+        {
+            "collect_reviewed_feed": collect_reviewed_feed,
+            "draft_selected_brief": draft_selected_brief,
+        },
         lease_seconds=600,
         retry_delay_seconds=60,
     )
@@ -104,6 +191,7 @@ def run_forever(database_path: str | Path, *, poll_seconds: int = 5,
                     connection, store, now=now,
                     interval_seconds=collection_interval_seconds,
                 )
+                enqueue_selected_brief_draft_tasks(connection, store, now=now)
                 outcome = worker.run_once(now=now)
                 if outcome["status"] != "IDLE":
                     print(json.dumps(outcome, ensure_ascii=False, default=str), flush=True)
