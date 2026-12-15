@@ -1,5 +1,6 @@
 """Orchestrate approved bilingual scripts into review-only visual/audio previews."""
 from __future__ import annotations
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -57,6 +58,9 @@ def prepare_production_preview(connection, draft_id: str, output_dir: str | Path
 
     brief = json.loads(row["payload_json"])
     script = json.loads(row["script_json"])
+    # Bind every generated deliverable to the exact approved script bytes, not
+    # merely the draft ID, so later edits cannot silently change provenance.
+    script_sha256 = hashlib.sha256(row["script_json"].encode("utf-8")).hexdigest()
     languages = script.get("languages", {})
     if not isinstance(languages, dict):
         raise ValueError("Script languages must be an object")
@@ -125,11 +129,18 @@ def prepare_production_preview(connection, draft_id: str, output_dir: str | Path
             ))
         visuals[lang] = {**title_card, "scene_cards": scene_cards}
         try:
-            audio[lang] = generate_maya_preview(
+            audio_item = generate_maya_preview(
                 text=version["narration"], language=lang, voice=voice_map[lang],
                 output_path=root / f"{draft_id}-{lang}-voice.wav",
                 script_editorially_approved=True, engine=tts_engine,
             )
+            audio_item.update({
+                "script_draft_id": draft_id,
+                "script_sha256": script_sha256,
+                "editorial_decision_id": decision["decision_id"],
+                "source_ids": [source["source_id"] for source in version["sources"]],
+            })
+            audio[lang] = audio_item
         except Exception as exc:
             # Provider/runtime failures are isolated per language; keep the other
             # preview for diagnosis but never mark a partial bilingual package ready.
@@ -138,6 +149,7 @@ def prepare_production_preview(connection, draft_id: str, output_dir: str | Path
     result = {
         "draft_id": draft_id, "brief_id": row["brief_id"],
         "editorial_decision_id": decision["decision_id"],
+        "script_sha256": script_sha256,
         "status": "PREVIEW_READY" if len(audio) == 2 else "BLOCKED_AUDIO",
         "assets": {"visuals": visuals, "audio": audio},
         "language_versions": versions,
