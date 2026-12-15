@@ -50,7 +50,9 @@ def run_approved_newsroom_workflow(connection, draft_id: str, output_dir: str | 
             result["captions"][language] = captions
             result["videos"][language] = video
             result["quality_control"][language] = qc
-        except (ImportError, OSError, RuntimeError, ValueError) as exc:
+        except Exception as exc:
+            # Fail closed for this language. Keep the other language's preview for
+            # diagnosis, but never mark the bilingual package review-ready.
             result["status"] = "BLOCKED_MEDIA"
             result.setdefault("blockers", {})[language] = f"{type(exc).__name__}: {exc}"
 
