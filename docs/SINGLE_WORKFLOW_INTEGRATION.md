@@ -1,20 +1,32 @@
 # Planet Today — Single Newsroom Workflow Integration
 
-This branch integrates the existing Day 1–12 newsroom path into one review-gated operator workflow.
+This branch connects the existing Day 1–12 components into one review-gated operator workflow. The authoritative mapping to the unchanged master roadmap is in `docs/DAY_01_12_OFFICIAL_STAGE_MAP.md`.
 
 ## Connected path
-Reviewed RSS feed → source collection/research brief → human research approval → editorial selection → bilingual AI script draft → Day 8 fact-parity ledger and editor sign-off → script approval → Day 9 title cards → Day 10 Maya TTS → Day 11 MP4 assembly → Day 12 technical QC → owner review.
+Reviewed and permitted RSS feed → source collection/research brief → human research approval → claim/evidence review → editorial selection → bilingual AI-assisted script draft → canonical fact ledger and human parity attestation → script approval → attributed title-card generation → Maya 2 Native narration → language-specific SRT captions → FFmpeg MP4 assembly → ffprobe technical QC → human editorial and owner review.
 
-## Safety and status
-- Every upstream approval remains mandatory; the workflow does not bypass or auto-approve any editor gate.
-- Missing Maya runtime/voice output, CairoSVG, FFmpeg, or ffprobe returns a blocked state.
-- QC PASS is not owner release approval.
-- The output remains NOT_PUBLISHED. No upload or publish operation is present.
-- Tests using fake TTS prove orchestration and gate behavior only; they do not prove real Maya voice quality or actual owner acceptance.
+## Runtime behavior
+- The Streamlit Production Studio calls `run_approved_newsroom_workflow(...)`.
+- The workflow fails closed when script approval, parity/provenance, real audio, media tools, or technical QC prerequisites are missing.
+- It returns explicit blocked states rather than silently skipping failed stages.
+- Successful synthetic CI media assembly ends in `REVIEW_REQUIRED`, not a release or publication state.
+- The workflow records `NOT_PUBLISHED`; there is no public upload/publish action in this path.
 
-## Current known limits
-- The current visual package is a traceable title card, not a complete multi-scene newsroom graphics package.
-- This branch does not implement subtitle generation/synchronization or a licensed stock footage library.
-- Maya 2 Native must be installed and run on a compatible GPU runtime; a reference voice sample is not proof of a generated narration.
-- This integration does not deploy the Streamlit app or establish persistent hosting.
-- Full end-to-end production readiness requires real bilingual audio, MP4 inspection, subtitle QC, a real story editorial sign-off, and a deployed persistent runtime.
+## Verified by CI
+- The integrated Python test suite runs on GitHub Actions.
+- The integration test uses deterministic test TTS and real FFmpeg/ffprobe to create and inspect English and Bangla MP4 containers.
+- This proves the orchestration and technical media path under test conditions. It does not prove production voice quality or real-news editorial correctness.
+
+## Production acceptance still required
+- Run Maya 2 Native inference in a compatible, authorized GPU runtime and listen-review both languages.
+- Use a real, legally permitted news source and complete human claim/evidence and editorial review.
+- Review visual assets and rights/provenance; current implementation is title-card based, not a complete multi-scene footage/graphics system.
+- Review caption text and synchronize timing against the actual audio; current SRT timing is estimated, not forced-aligned.
+- Inspect both real-story MP4s end-to-end and record QC/editor/owner decisions.
+- Verify persistent hosting, operational monitoring, storage and backup/restore separately before claiming 24/7 readiness.
+
+## Approval and safety
+- No missing stage may be bypassed or auto-approved.
+- Technical QC PASS is not editorial approval.
+- Owner approval applies to the exact final package and is separate from editorial approval.
+- Nothing may be uploaded or published without the owner's explicit approval of the exact output.
