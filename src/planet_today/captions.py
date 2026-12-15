@@ -39,3 +39,66 @@ def generate_srt_captions(text: str, duration_seconds: float, language: str,
     target.write_text("\n".join(lines), encoding="utf-8")
     return {"path": str(target), "format": "srt", "language": language,
             "caption_count": len(chunks), "duration_seconds": duration_seconds}
+
+
+def validate_srt_captions(path: str | Path, script_text: str,
+                          media_duration_seconds: float) -> dict:
+    """Validate SRT structure, timeline bounds and exact narration text parity.
+
+    This is structural validation only; proportional word timing is not forced
+    alignment and cannot prove that cues synchronize with spoken audio.
+    """
+    target = Path(path)
+    errors: list[str] = []
+    if not target.is_file() or target.stat().st_size == 0:
+        return {"valid": False, "cue_count": 0, "errors": ["caption file is missing or empty"]}
+    if media_duration_seconds <= 0:
+        return {"valid": False, "cue_count": 0, "errors": ["media duration must be positive"]}
+
+    content = target.read_text(encoding="utf-8-sig").strip()
+    blocks = [block for block in re.split(r"\n\s*\n", content) if block.strip()]
+    timestamp = r"(\d{2}):(\d{2}):(\d{2}),(\d{3})"
+    cue_pattern = re.compile(rf"^(\d+)\s*\n({timestamp}) --> ({timestamp})\s*\n(.+)$", re.S)
+    normalized_captions = []
+    previous_end = 0.0
+    first_start = None
+    final_end = None
+
+    def seconds(groups):
+        hours, minutes, seconds_value, millis = map(int, groups)
+        return hours * 3600 + minutes * 60 + seconds_value + millis / 1000
+
+    for expected_index, block in enumerate(blocks, start=1):
+        match = cue_pattern.match(block.strip())
+        if not match:
+            errors.append(f"cue {expected_index} has invalid SRT structure")
+            continue
+        index = int(match.group(1))
+        start = seconds(match.groups()[1:5])
+        end = seconds(match.groups()[5:9])
+        cue_text = match.group(10).strip()
+        if index != expected_index:
+            errors.append(f"cue index {index} is not sequential")
+        if start >= end:
+            errors.append(f"cue {index} has a non-positive duration")
+        if start < previous_end:
+            errors.append(f"cue {index} overlaps the previous cue")
+        if end > media_duration_seconds + 0.1:
+            errors.append(f"cue {index} exceeds media duration")
+        if first_start is None:
+            first_start = start
+        previous_end = max(previous_end, end)
+        final_end = end
+        normalized_captions.append(cue_text)
+
+    expected_text = re.sub(r"\s+", " ", (script_text or "").strip())
+    actual_text = re.sub(r"\s+", " ", " ".join(normalized_captions).strip())
+    if actual_text != expected_text:
+        errors.append("caption text does not match approved narration")
+    if first_start is not None and first_start > 0.1:
+        errors.append("first caption does not begin near media start")
+    if final_end is not None and final_end < media_duration_seconds - 0.1:
+        errors.append("last caption ends before media duration")
+    return {"valid": not errors, "cue_count": len(blocks), "errors": errors,
+            "timing_method": "proportional_estimate",
+            "forced_alignment_verified": False}
