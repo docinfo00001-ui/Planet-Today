@@ -3,4 +3,6 @@ streamlit>=1.40,<2.0
 pytest>=8.0,<9.0
 soundfile>=0.12,<1.0
 CairoSVG>=2.7,<3.0
-\ngoogle-api-python-client>=2.100,<3\ngoogle-auth>=2.25,<3\n
+
+google-api-python-client>=2.100,<3
+google-auth>=2.25,<3
