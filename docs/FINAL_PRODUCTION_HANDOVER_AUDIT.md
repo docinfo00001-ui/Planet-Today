@@ -153,3 +153,19 @@ This is the latest repository verification baseline and supersedes all earlier S
 - Remaining non-CI gates are unchanged: real Maya GPU inference and bilingual voice review; real-story factual/editorial and visual-rights review; actual audio/video playback and forced-alignment subtitle sync; owner OAuth/channel verification; persistent host, off-site backup, monitoring, restore/rollback drills; exact-package owner approval and separate public-release authorization.
 
 CI PASS certifies this repository SHA and the listed automated checks only. It does not mean production-deployed, launch-ready, or published.
+
+
+## Superseding verification update — 2026-12-15 (exact current PR head)
+
+This section supersedes all older statements above about the latest branch head or pending CI for the release candidate.
+
+- Exact PR #23 head: `424db50635a845675653f40f7b5cf3c95a2b9c2e` on `integration/production-readiness-all-stages`.
+- Python Tests workflow run `49560278352`: PASS. Both `groq-auth-check` and `test` jobs completed successfully. The test job completed the full automated test suite, persistent deployment manifest validation, production Docker image build, and Streamlit startup smoke test. Groq key/model-access preflight passed without model inference.
+- Parallel Audit Team workflow run `49560287269`: PASS. Reliability, Security and Dependency, Deployment, Code Quality, and Audit Evidence Summary jobs all completed successfully. Deployment checks included Compose validation, deployment security invariants, and production image build; reliability included runtime queue/worker regressions and the full test suite.
+- Machine-readable audit artifact: `planet-today-audit-report-49560287269`, artifact ID `16891455230`, SHA-256 `9db60a650f67c1904f2c4a73360b7d1c6e8bb846ed473b2fd6bd41b7d2c355f5`.
+- The latest code behavior at parent source commit `4737d4d5c4c40a9c53158747d0f14d3dd1836376` includes approved-script/audio SHA-256 traceability, WAV-byte checksums, visual asset hashes, and the pre-upload authenticated-channel identity guard. The current head adds evidence documentation only; both CI workflows passed against the exact current head.
+- Finding `PT-AUDIT-20261215-001` is CLOSED for repository-level behavior: the regression test proving that a mismatched authenticated channel blocks upload passed in the full test suite. Live OAuth and real channel identity remain unverified and owner-only.
+- PR #23 remains Draft/Open and unmerged. No production host deployment, OAuth consent, live channel verification, upload, or publication occurred.
+- Remaining external acceptance gates remain: live Maya GPU inference and bilingual voice review; real-story factual/editorial and visual-rights review; actual MP4 playback and forced-alignment subtitle sync; owner OAuth/channel verification; persistent host, off-site backup, monitoring, restore/rollback drills; exact-package owner approval and separate public-release authorization.
+
+CI PASS certifies this exact repository head and the listed automated checks only. It does not mean production-deployed, launch-ready, or published.
