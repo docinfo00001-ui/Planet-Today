@@ -1,0 +1,30 @@
+# Planet Today — Production Operations Runbook
+
+## Start
+- Set `PLANET_TODAY_ACCESS_PASSWORD` in the host environment (never commit it).
+- Optionally set `PLANET_TODAY_LLM_API_KEY`.
+- Start: `docker compose up -d --build`.
+- Inspect: `docker compose ps` and `docker compose logs --tail=200 newsroom backup`.
+- Local health endpoint: `http://HOST:8501/_stcore/health`. Do not expose port 8501 publicly without TLS and a reverse proxy.
+
+## Data and backup
+- App database and generated output live in named volume `newsroom_data`.
+- Backup sidecar runs daily and retains 14 local backups in `newsroom_backups`.
+- List backups: `docker compose exec backup ls -lh /backups`.
+- Restore test (use a separate destination, never overwrite production during a test):
+  `docker compose exec backup python -c "from scripts.backup_database import restore_verified_backup; restore_verified_backup('/backups/FILE.sqlite3','/tmp/restore-test.sqlite3')"`
+- Copy a backup off-host/off-site using the host's approved secure backup mechanism. Local Docker volumes are not disaster recovery.
+
+## Incident response
+- Unhealthy app: inspect logs, host disk, volume permissions, and health endpoint.
+- Database corruption: stop writes, preserve the original volume, restore the newest verified backup to a separate volume, validate row counts, then switch only with owner/operator approval.
+- Repeated task failure: inspect task state, last_error, attempts and idempotency key; do not blindly replay a non-idempotent external action.
+- API outage/quota: pause affected worker, preserve queue, retry only after bounded backoff and provider recovery.
+- Rollback: deploy previous immutable image tag; keep database backup and migration notes. Never delete the data volume as a rollback shortcut.
+
+## Security
+- Keep secrets in host environment/secret manager, not Git.
+- Restrict network ingress; terminate TLS at a maintained reverse proxy.
+- Rotate leaked credentials immediately.
+- Review logs before sharing; redact tokens and private user data.
+- Public upload/publishing remains disabled until exact final artifact approval and all launch gates pass.

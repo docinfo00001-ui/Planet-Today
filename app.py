@@ -23,6 +23,7 @@ from planet_today.research_subsystem import (
 from planet_today.script_acceptance import apply_fact_parity_review
 from planet_today.source_registry import list_feeds, register_feed, review_feed
 from planet_today.newsroom_workflow import run_approved_newsroom_workflow
+from planet_today.runtime_queue import RuntimeTaskStore
 
 st.set_page_config(page_title="Planet Today Newsroom", page_icon="🌍", layout="wide")
 st.title("🌍 Planet Today")
@@ -61,6 +62,9 @@ db_path = Path(os.environ.get("PLANET_TODAY_DB_PATH", "data/planet_today.sqlite3
 db_path.parent.mkdir(parents=True, exist_ok=True)
 db = connect_database(db_path)
 initialize_database(db)
+runtime_store = RuntimeTaskStore(db_path)
+runtime_health = runtime_store.health()
+st.sidebar.caption(f"Runtime queue: {runtime_health['status']} · {sum(runtime_health['task_counts'].values())} tasks")
 
 def run_model(prompt: str) -> str:
     if not api_key:
