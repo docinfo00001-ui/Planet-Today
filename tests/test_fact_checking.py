@@ -129,3 +129,22 @@ def test_evidence_source_must_belong_to_the_claim_story():
 
     with pytest.raises(ValueError, match="must belong to the same story"):
         add_claim_evidence(c, "claim-1", "other-source", "Unrelated excerpt")
+
+
+def test_withdrawn_claim_is_audited_and_excluded_from_story_readiness():
+    from planet_today.fact_checking import story_fact_check_status, withdraw_claim
+
+    c = setup_case()
+    attach_and_review(c, "source-1", "SUPPORTS")
+    attach_and_review(c, "source-2", "SUPPORTS")
+    evaluate_claim(c, "claim-1", "editor-1")
+    assert story_fact_check_status(c, "story")["ready"] is True
+
+    withdraw_claim(c, "claim-1", "editor-1", "Claim is not material to the final story.")
+    status = story_fact_check_status(c, "story")
+
+    assert status["ready"] is False
+    assert status["claim_count"] == 0
+    assert status["withdrawn_claim_count"] == 1
+    assert c.execute("SELECT verification_status FROM claims WHERE claim_id='claim-1'").fetchone()[0] == "WITHDRAWN"
+    assert c.execute("SELECT COUNT(*) FROM audit_events WHERE action='CLAIM_WITHDRAWN'").fetchone()[0] == 1
