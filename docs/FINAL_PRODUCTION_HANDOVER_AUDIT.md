@@ -26,18 +26,30 @@ A green CI result proves repository tests/build checks only. It does not prove r
 | 6 | Fact-check/evidence | Partial evidence/fact-check workflow | Human verification of every factual claim and source traceability on real stories |
 | 7 | Editorial selection/review | Review gate implemented | Owner/editor must perform real editorial decision |
 | 8 | Script writing | Bilingual script and parity structures exist | Human fact/script parity approval for each story |
-| 9 | Visual assets | Title-card generation exists | Full scene-level visuals/graphics, licensing/rights evidence and story-to-visual review |
+| 9 | Visual assets | Bilingual title cards plus source-traced fact-scene SVG graphics; Bengali Noto fonts included | Licensed editorial footage/photos, advanced animation/data visuals, rights evidence and human visual review |
 | 10 | Voice/narration | TTS adapter/integration path exists | Real Maya inference, Bangla/English pronunciation, voice quality and final audio sign-off |
-| 11 | Video assembly | MP4 assembly path and synthetic integration test exist | Real-story media assembly and playback review |
+| 11 | Video assembly | FFmpeg multi-scene title+fact slideshow assembly with proportional scene timing and synthetic E2E test | Real-story playback review; confirm visual pacing against narration |
 | 12 | Quality control | Technical media QC plus SRT structure/timeline/text parity checks | Forced audio alignment, source truth, visual rights and bilingual human QC |
 | 13 | YouTube API | OAuth/API client and tests integrated | Owner OAuth consent, channel identity verification and live read-only API smoke test |
 | 14 | YouTube publishing | Approval-bound upload adapter, package fingerprint and post-upload verification implemented | Owner signs exact final video+metadata; private upload test; verify processing and privacy in Studio |
 | 15 | Analytics/monetization | Read-only analytics client and evidence checklist implemented | Live Analytics report, Studio eligibility evidence and policy review |
 | 16 | Persistent deployment | Docker/Compose, persistent volumes, healthcheck, local backup/restore utility and runbook | Owner/operator provisions host, DNS, TLS, firewall, off-site backups, secrets and 24/7 monitoring |
-| 17 | End-to-end reliability | Durable queue primitives and tests exist | Wire actual task handlers; run production load, restart, outage, duplicate-delivery and recovery drills |
+| 17 | End-to-end reliability | Durable queue, scheduled reviewed-feed handler, retries, leases, failure-aware health and synthetic tests | Additional task handlers, production load/restart/outage/duplicate/recovery drills and alert integration |
 | 18 | Controlled launch | Fail-closed evidence gate with exact artifact hash implemented | Collect all evidence; owner approves release; controlled private launch then separate public approval |
 
-## Additional engineering work completed in the release candidate\n\n- Added a supervised background worker that schedules 15-minute collection jobs only for feeds explicitly marked REVIEWED and active. It re-checks feed approval at execution time, uses the durable idempotent queue, and records generated briefs as human-review-required. It does not approve stories or publish.\n- Added worker tests for reviewed-feed filtering, idempotent schedule slots, restricted-feed re-check, and safe task execution.\n- Integrated structural SRT validation into media QC: sequential cues, valid timing, no overlaps, media-duration bounds, and exact caption/script text parity. QC explicitly reports proportional timing and that forced alignment remains unverified.\n- Hardened Compose ingress by binding Streamlit to host loopback only. Worker and backup containers use read-only root filesystems and no-new-privileges.\n- Added a deployment validator and CI gate for loopback ingress, persistent volumes, worker/backup services, and container hardening.\n- Queue health now degrades when terminal failures or expired leases exist; the newsroom sidebar surfaces failed task and lease counts.\n\n## Verified automated evidence\n\n- Integrated release-candidate run #49534577158 on code-equivalent SHA `3091e6371c252669e7b75777e08ccf088e11698e` passed all 146 tests, Compose security validation, Docker image build, and Streamlit startup smoke test. A newer run is required after subsequent queue-health code changes.
+## Additional engineering work completed in the release candidate
+
+- Added a supervised background worker that schedules 15-minute collection jobs only for feeds explicitly marked REVIEWED and active. It re-checks feed approval at execution time, uses the durable idempotent queue, and records generated briefs as human-review-required. It does not approve stories or publish.
+- Added worker tests for reviewed-feed filtering, idempotent schedule slots, restricted-feed re-check, and safe task execution.
+- Integrated structural SRT validation into media QC: sequential cues, valid timing, no overlaps, media-duration bounds, and exact caption/script text parity. QC explicitly reports proportional timing and that forced alignment remains unverified.
+- Added bilingual fact-scene SVG generation with canonical fact IDs/source provenance and multi-scene FFmpeg slideshow assembly; visual scene timing is explicitly estimated.
+- Hardened Compose ingress by binding Streamlit to host loopback only. Worker and backup containers use read-only root filesystems and no-new-privileges.
+- Added a deployment validator and CI gate for loopback ingress, persistent volumes, worker/backup services, and container hardening.
+- Queue health now degrades when terminal failures or expired leases exist; the newsroom sidebar surfaces failed task and lease counts.
+
+## Verified automated evidence
+
+- Integrated release-candidate run #49534577158 on code-equivalent SHA `3091e6371c252669e7b75777e08ccf088e11698e` passed all 146 tests, Compose security validation, Docker image build, and Streamlit startup smoke test. A newer run is required after subsequent queue-health code changes.
 
 - Day 15 dependency-alignment PR and push runs: test and Groq authentication jobs passed.
 - Day 16–18 dependency-alignment PR and push runs: test and Groq authentication jobs passed.
@@ -47,7 +59,9 @@ A green CI result proves repository tests/build checks only. It does not prove r
 
 ## Consolidation finding
 
-Earlier PRs #19–#22 were parallel branches targeting the Day 1–12 integration branch. PR #22 already contained the Day 1–12 integration and Day 15–18 changes, but not the Day 13 and Day 14 source/tests. PR #23 is the consolidated branch targeting `main`, and adds the missing Day 13/14 implementation, tests and plans. Original PRs remain open/unmerged as historical review branches. Do not merge the parallel PRs individually; review the consolidated PR #23 as the single release candidate.
+Earlier PRs #18–#22 were parallel stage branches. They have been marked as superseded by PR #23 and left open for traceability; do not merge them individually. PR #22 already contained the Day 1–12 integration and Day 15–18 changes, but not the Day 13 and Day 14 source/tests. PR #23 is the consolidated branch targeting `main`, and adds the missing Day 13/14 implementation, tests and plans. Original PRs remain open/unmerged as historical review branches. Do not merge the parallel PRs individually; review the consolidated PR #23 as the single release candidate.
+
+Owner-only manual actions are also listed in `docs/OWNER_OPERATOR_MANUAL_HANDOVER.md`.
 
 ## Owner/operator handover — only genuinely external actions
 
@@ -70,7 +84,14 @@ Earlier PRs #19–#22 were parallel branches targeting the Day 1–12 integratio
 - Live service monitoring, restore/rollback drills and real-world reliability.
 - Explicit owner approval of the exact final artifact and metadata; explicit separate public-release approval.
 
-## Remaining engineering work (not owner/manual actions)\n\n- Complete integrated CI after the latest worker, caption-QC and deployment-validator commits; inspect any failure and fix it.\n- Run a production-like E2E on a real source only after an operator has provisioned the host and enabled a reviewed feed; inspect resulting briefs and media.\n- Implement additional task handlers only where the workflow can safely automate without bypassing editorial/owner approval.\n- Validate worker supervision, lease heartbeat/long-running task behavior, metrics/alerts, and off-host backup integration in a real host environment.\n\n## Final release rule
+## Remaining engineering work (not owner/manual actions)
+
+- Complete integrated CI after the latest worker, caption-QC and deployment-validator commits; inspect any failure and fix it.
+- Run a production-like E2E on a real source only after an operator has provisioned the host and enabled a reviewed feed; inspect resulting briefs and media.
+- Implement additional task handlers only where the workflow can safely automate without bypassing editorial/owner approval.
+- Validate worker supervision, lease heartbeat/long-running task behavior, metrics/alerts, and off-host backup integration in a real host environment.
+
+## Final release rule
 
 The project may be called **repository-integrated and CI-verified** only after PR #23's latest checks pass. It may be called **production-deployed** only after the real host and operational evidence exist. It may be called **launch-ready** only after every applicable evidence gate passes. It may be called **launched/published** only after the owner explicitly approves and the platform confirms the corresponding publication state.
 
