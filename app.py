@@ -22,6 +22,7 @@ from planet_today.source_registry import (
     add_claim_evidence, list_feeds, register_feed, review_claim_evidence, review_feed,
 )
 from planet_today.newsroom_workflow import run_approved_newsroom_workflow
+from planet_today.production_ui import collect_review_artifacts, should_offer_retry
 from planet_today.runtime_queue import RuntimeTaskStore
 
 st.set_page_config(page_title="Planet Today Newsroom", page_icon="🌍", layout="wide")
@@ -441,10 +442,14 @@ with production_tab:
         chosen = choices[selected]
         st.write("**Draft status:** APPROVED_FOR_PRODUCTION")
         previous = st.session_state.get("last_production_workflow", {})
-        if (st.session_state.get("last_production_draft_id") != chosen["draft_id"]
-                or previous.get("status") != "PREVIEW_READY"):
-            if st.button("Retry production preview after fixing blockers", type="primary",
-                         key="retry_single_newsroom_workflow"):
+        last_draft_id = st.session_state.get("last_production_draft_id")
+        if should_offer_retry(chosen["draft_id"], last_draft_id, previous):
+            button_label = (
+                "Generate production preview"
+                if last_draft_id != chosen["draft_id"]
+                else "Retry blocked production preview"
+            )
+            if st.button(button_label, type="primary", key="retry_single_newsroom_workflow"):
                 output_dir = Path(os.environ.get("PLANET_TODAY_OUTPUT_DIR", "outputs/production"))
                 try:
                     outcome = run_approved_newsroom_workflow(db, chosen["draft_id"], output_dir)
@@ -452,11 +457,31 @@ with production_tab:
                     st.session_state["last_production_draft_id"] = chosen["draft_id"]
                     st.rerun()
                 except Exception as exc:
-                    st.error(f"Production workflow failed: {type(exc).__name__}: {exc}")
+                    st.session_state["last_production_workflow"] = {
+                        "draft_id": chosen["draft_id"],
+                        "status": "BLOCKED",
+                        "error": f"{type(exc).__name__}: {exc}",
+                        "publication_status": "NOT_PUBLISHED",
+                    }
+                    st.session_state["last_production_draft_id"] = chosen["draft_id"]
+                    st.rerun()
     if st.session_state.get("last_production_workflow"):
         outcome = st.session_state["last_production_workflow"]
         st.write(f"**Workflow status:** {outcome.get('status')}")
         st.json(outcome)
+        artifacts = collect_review_artifacts(outcome)
+        if artifacts:
+            st.markdown("**Download review artifacts**")
+            for index, artifact in enumerate(artifacts):
+                st.download_button(
+                    artifact["label"],
+                    data=Path(artifact["path"]).read_bytes(),
+                    file_name=artifact["filename"],
+                    mime=artifact["mime"],
+                    key=f"production_artifact_{index}_{outcome.get('draft_id', 'unknown')}",
+                )
+        else:
+            st.info("No downloadable media artifacts are available yet. Check the blocker details above.")
         st.warning("Owner approval is still required. Public upload/publishing is disabled; QC PASS does not publish content.")
 
 st.divider()
