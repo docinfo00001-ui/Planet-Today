@@ -138,3 +138,18 @@ This section supersedes older CI-status statements above wherever they describe 
 - Production UI retry behavior is now status-aware: completed `REVIEW_REQUIRED` packages do not offer a retry; retries are offered for blocked statuses. Existing review manifest, English/Bangla MP4/SRT and WAV artifacts are exposed through download controls when present. Regression tests cover these behaviors.
 - PR #23 remains Draft/Open and unmerged. No production host deployment, OAuth consent, live channel verification, upload, or publication occurred.
 - CI PASS is repository evidence only. Stages 10–12 still require real bilingual voice/media playback, forced-alignment/subtitle synchronization, rights review and human QC. Stages 13–18 retain the external gates listed above.
+
+
+## Superseding verification update — 2026-12-15 (commit 4737d4d5)
+
+This is the latest repository verification baseline and supersedes all earlier SHA/run references above.
+
+- Exact PR #23 head: `4737d4d5c4c40a9c53158747d0f14d3dd1836376` on `integration/production-readiness-all-stages`.
+- Python Tests workflow run `49559029698`: test job PASS, including full automated regression suite, FFmpeg/ffprobe media verification, Compose/deployment manifest validation, production Docker image build, and Streamlit startup/health smoke test. Groq credential/model-access preflight also PASS without running inference.
+- Parallel Audit Team workflow run `49559029709`: reliability, security/dependency, deployment/Compose/security/Docker-build, code-quality, and audit evidence summary jobs all PASS.
+- Latest changes add exact approved-script SHA-256 binding to bilingual audio metadata, WAV-byte SHA-256 checksums, and SHA-256 provenance for generated bilingual title/fact SVG assets. Regression tests verify audio-to-script/editorial binding and visual file hashes in the bilingual production output.
+- Finding `PT-AUDIT-20261215-001` (pre-upload authenticated-channel identity check) remains covered by the full passing suite; repository-level regression is verified. Live OAuth/channel identity remains untested and owner-only.
+- PR #23 remains Draft/Open and unmerged. No production deployment, OAuth consent, upload, or publication occurred.
+- Remaining non-CI gates are unchanged: real Maya GPU inference and bilingual voice review; real-story factual/editorial and visual-rights review; actual audio/video playback and forced-alignment subtitle sync; owner OAuth/channel verification; persistent host, off-site backup, monitoring, restore/rollback drills; exact-package owner approval and separate public-release authorization.
+
+CI PASS certifies this repository SHA and the listed automated checks only. It does not mean production-deployed, launch-ready, or published.
