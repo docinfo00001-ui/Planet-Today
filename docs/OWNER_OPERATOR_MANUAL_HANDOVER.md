@@ -63,3 +63,13 @@ This checklist contains only actions that require the owner's Google/YouTube ide
 - The app's completed `REVIEW_REQUIRED` outcome no longer presents a redundant retry action. Retry remains available for blocked outcomes. Existing review manifest, bilingual MP4/SRT and WAV artifacts can be downloaded from the production UI when they exist.
 - The current Maya adapter is in-process. A separate GPU host is not connected; do not assume installing Maya on an unrelated machine enables the app.
 - No owner action is needed to repeat repository tests. Owner-only gates remain OAuth consent/channel verification, human editorial and bilingual media/rights review, host provisioning, real restore/monitoring/rollback drills, and exact-package approval. No upload or publication is authorized by this documentation update.
+
+
+## Superseding engineering verification — 2026-12-15 (commit 4737d4d5)
+
+- Latest PR #23 candidate head: `4737d4d5c4c40a9c53158747d0f14d3dd1836376`.
+- Python Tests run `49559029698` PASS: full tests, FFmpeg/ffprobe media checks, Compose/deployment validation, Docker build, Streamlit smoke test, and Groq access preflight without inference.
+- Parallel Audit Team run `49559029709` PASS: reliability, dependency/security, deployment, code quality and audit-summary jobs.
+- Audio metadata now records the exact approved script SHA-256, draft ID, editorial decision ID, source IDs and generated WAV SHA-256. Visual title/fact SVG assets now carry SHA-256 provenance; regression tests verify the hashes against the generated files.
+- These automated improvements do not remove the owner-only actions above. In particular, do not treat the Maya adapter or CI media tests as proof of live GPU inference, human listening review, subtitle alignment, rights clearance, OAuth consent, production hosting or publication approval.
+- PR #23 remains Draft/Open/unmerged. No upload or publication is authorized by this update.
