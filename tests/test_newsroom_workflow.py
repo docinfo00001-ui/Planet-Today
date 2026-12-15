@@ -95,3 +95,37 @@ def test_single_workflow_builds_and_qc_checks_both_mp4s_with_test_tts(tmp_path):
         assert result["quality_control"][language]["metadata"]["height"] == 720
         assert result["quality_control"][language]["release_status"] == "BLOCKED_OWNER_APPROVAL"
     assert result["publication_status"] == "NOT_PUBLISHED"
+
+
+
+def test_single_workflow_fails_closed_on_unexpected_language_exception(tmp_path, monkeypatch):
+    import shutil
+    import pytest
+    import planet_today.newsroom_workflow as workflow
+
+    ffmpeg, ffprobe = shutil.which("ffmpeg"), shutil.which("ffprobe")
+    if not ffmpeg or not ffprobe:
+        pytest.skip("FFmpeg/ffprobe are installed in CI; skip on runtimes without media tools")
+
+    class TestEngine:
+        def generate(self, text, *, lang, voice, normalize):
+            return [0.0] * 24000
+
+    real_assemble = workflow.assemble_video
+
+    def fail_bangla(**kwargs):
+        if kwargs["language"] == "bn":
+            raise KeyError("unexpected encoder metadata failure")
+        return real_assemble(**kwargs)
+
+    monkeypatch.setattr(workflow, "assemble_video", fail_bangla)
+    db, draft_id = _approved_draft()
+    result = workflow.run_approved_newsroom_workflow(
+        db, draft_id, tmp_path, tts_engine=TestEngine(), ffmpeg=ffmpeg, ffprobe=ffprobe
+    )
+    assert result["status"] == "BLOCKED_MEDIA"
+    assert "en" in result["videos"]
+    assert "bn" in result["blockers"]
+    assert "KeyError" in result["blockers"]["bn"]
+    assert result["publication_status"] == "NOT_PUBLISHED"
+    assert result["owner_approval_required"] is True
