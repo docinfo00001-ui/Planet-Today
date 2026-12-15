@@ -71,7 +71,7 @@ Automation must not publish unverified or unchecked material. A human approval g
 
 ## Current project status — 2026-12-15
 
-**Release candidate:** Days 1–18 are consolidated in [PR #23](https://github.com/docinfo00001-ui/Planet-Today/pull/23). At commit `a0ba2a21027cda339e7373d8ba04322882a387ab`, Python Tests run `49586171043` and Parallel Audit Team run `49586170917` both PASS. PR #23 remains open, draft, mergeable, and not merged.
+**Release candidate:** Days 1–18 are consolidated in [PR #23](https://github.com/docinfo00001-ui/Planet-Today/pull/23). The latest branch head `fb43e44cb92730d75528c6dd5e0c5c33ea9983c1` has successful Python Tests run `49601154496` and Parallel Audit Team run `49601154500`; both workflows and all jobs completed successfully. PR #23 remains open, draft, mergeable, and unmerged. This is repository CI evidence, not production deployment or launch approval.
 
 **Implemented in the release candidate**
 - Human-reviewed HTTPS RSS source registry and live collection, research briefs, claim-level evidence UI (same-story sources, distinct-publisher threshold, contradiction handling and audited withdrawal), fact-check-gated editorial selection, bilingual script drafting and fact-parity gates.
