@@ -27,12 +27,17 @@ def inspect_runtime() -> dict:
 
     try:
         torch = importlib.import_module("torch")
+        torch_available = True
         cuda_available = bool(torch.cuda.is_available())
-    except Exception:
+    except Exception as exc:
+        torch_available = False
         cuda_available = False
+        if blocker is None:
+            blocker = f"PyTorch runtime unavailable: {type(exc).__name__}: {exc}"
 
     return {
         "maya_module_available": maya_available,
+        "torch_available": torch_available,
         "cuda_available": cuda_available,
         "blocker": blocker,
     }
@@ -58,7 +63,7 @@ def main(argv: list[str] | None = None, *, engine_factory: Callable | None = Non
     runtime = inspect_runtime()
     report = {
         **runtime,
-        "ready": bool(runtime["maya_module_available"]),
+        "ready": bool(runtime["maya_module_available"] and runtime["torch_available"]),
         "model_loaded": False,
         "samples": {},
     }
