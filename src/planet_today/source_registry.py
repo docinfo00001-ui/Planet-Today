@@ -22,8 +22,8 @@ def _http_url(value: str) -> str:
         raise ValueError("URL is required")
     url = value.strip()
     parsed = urlparse(url)
-    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
-        raise ValueError("Only absolute HTTP(S) URLs are accepted")
+    if parsed.scheme != "https" or not parsed.netloc or parsed.username or parsed.password:
+        raise ValueError("Only absolute HTTPS URLs without embedded credentials are accepted")
     return url
 
 
