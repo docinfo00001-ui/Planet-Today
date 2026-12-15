@@ -19,7 +19,7 @@ def test_approval_binds_video_channel_and_all_metadata(tmp_path):
     p.write_bytes(b"changed")
     assert validate_publish_request(p,a,"channel-1","Title","Description","private")["status"] == "BLOCKED"
 
-def test_upload_adapter_verifies_uploaded_video(tmp_path, monkeypatch):
+def test_upload_adapter_verifies_uploaded_video(tmp_path):
     p=tmp_path/"review.mp4"; p.write_bytes(b"video")
     class Request:
         def __init__(self, value): self.value=value
@@ -32,7 +32,6 @@ def test_upload_adapter_verifies_uploaded_video(tmp_path, monkeypatch):
         def videos(self): return Videos()
     class Media:
         def __init__(self,*args,**kwargs): pass
-    monkeypatch.setattr("googleapiclient.http.MediaFileUpload", Media, raising=False)
     adapter=YouTubeUploadAdapter(Service(), media_upload_factory=Media)
     result=adapter.upload_video(str(p),"Title","Description","private", expected_channel_id="channel-1")
     assert result["video_id"] == "video-1"
