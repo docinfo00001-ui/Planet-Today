@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import sqlite3
 import uuid
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -10,7 +11,7 @@ class RuntimeTaskStore:
     def __init__(self, database_path: str | Path):
         self.database_path = str(database_path)
         Path(self.database_path).parent.mkdir(parents=True, exist_ok=True)
-        with self._connect() as db:
+        with self._db() as db:
             db.execute("""
                 CREATE TABLE IF NOT EXISTS runtime_tasks (
                     task_id TEXT PRIMARY KEY,
@@ -31,12 +32,16 @@ class RuntimeTaskStore:
             db.execute("CREATE INDEX IF NOT EXISTS idx_runtime_tasks_ready ON runtime_tasks(status, available_at, created_at)")
             db.commit()
 
-    def _connect(self):
+    @contextmanager
+    def _db(self):
         db = sqlite3.connect(self.database_path, timeout=15, isolation_level=None)
         db.row_factory = sqlite3.Row
         db.execute("PRAGMA busy_timeout=15000")
         db.execute("PRAGMA journal_mode=WAL")
-        return db
+        try:
+            yield db
+        finally:
+            db.close()
 
     def enqueue(self, idempotency_key: str, task_type: str, payload: dict[str, Any],
                 *, now: float, max_attempts: int = 3) -> dict:
@@ -45,7 +50,7 @@ class RuntimeTaskStore:
         if max_attempts < 1:
             raise ValueError("max_attempts must be at least 1")
         payload_json = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
-        with self._connect() as db:
+        with self._db() as db:
             db.execute("BEGIN IMMEDIATE")
             existing = db.execute("SELECT * FROM runtime_tasks WHERE idempotency_key=?", (idempotency_key,)).fetchone()
             if existing:
@@ -66,7 +71,7 @@ class RuntimeTaskStore:
     def claim_next(self, worker_id: str, *, now: float, lease_seconds: int = 300) -> dict | None:
         if not worker_id.strip() or lease_seconds < 1:
             raise ValueError("worker_id and positive lease_seconds are required")
-        with self._connect() as db:
+        with self._db() as db:
             db.execute("BEGIN IMMEDIATE")
             db.execute("""UPDATE runtime_tasks
                 SET status=CASE WHEN attempts >= max_attempts THEN 'FAILED' ELSE 'RETRY' END,
@@ -96,7 +101,7 @@ class RuntimeTaskStore:
              retry_delay_seconds: int = 30) -> str:
         if retry_delay_seconds < 0:
             raise ValueError("retry_delay_seconds cannot be negative")
-        with self._connect() as db:
+        with self._db() as db:
             db.execute("BEGIN IMMEDIATE")
             row=db.execute("SELECT attempts,max_attempts,status,lease_owner FROM runtime_tasks WHERE task_id=?",(task_id,)).fetchone()
             if row is None or row["status"] != "RUNNING" or row["lease_owner"] != worker_id:
@@ -111,7 +116,7 @@ class RuntimeTaskStore:
             return status
 
     def _finish(self, task_id, worker_id, status, now, error):
-        with self._connect() as db:
+        with self._db() as db:
             cursor=db.execute("""UPDATE runtime_tasks SET status=?,lease_owner=NULL,lease_until=NULL,
                 last_error=?,updated_at=? WHERE task_id=? AND status='RUNNING' AND lease_owner=?""",
                 (status,error,now,task_id,worker_id))
@@ -119,7 +124,7 @@ class RuntimeTaskStore:
                 raise ValueError("Task is not leased by this worker")
 
     def get(self, task_id: str) -> dict | None:
-        with self._connect() as db:
+        with self._db() as db:
             row=db.execute("SELECT * FROM runtime_tasks WHERE task_id=?",(task_id,)).fetchone()
             if row is None:
                 return None
@@ -128,7 +133,7 @@ class RuntimeTaskStore:
             return result
 
     def health(self) -> dict:
-        with self._connect() as db:
+        with self._db() as db:
             counts={row["status"]:row["n"] for row in db.execute(
                 "SELECT status,COUNT(*) AS n FROM runtime_tasks GROUP BY status")}
             return {"status":"HEALTHY","database":"reachable","task_counts":counts}
