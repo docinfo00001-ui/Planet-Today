@@ -119,10 +119,12 @@ def test_worker_skips_feed_if_it_was_restricted_after_enqueue(tmp_path, monkeypa
     db.close()
 
 
-def _add_selected_brief(connection):
+def _add_selected_brief(connection, *, fact_checked=True):
     import json
     from planet_today.editorial_selection import record_editorial_decision
+    from planet_today.fact_checking import create_claim, evaluate_claim
     from planet_today.research_subsystem import review_research_brief
+    from planet_today.source_registry import add_claim_evidence, review_claim_evidence
 
     brief = {"stories": [{
         "story_id": "story-1", "title": "Verified source report",
@@ -130,12 +132,27 @@ def _add_selected_brief(connection):
         "sources": [{"source_id": "source-1", "publisher": "Example",
                      "url": "https://example.org/story"}],
     }]}
+    connection.execute("INSERT INTO stories (story_id,title) VALUES ('story-1','Verified source report')")
+    for index, publisher in enumerate(("Publisher A", "Publisher B"), start=1):
+        connection.execute(
+            "INSERT INTO sources (source_id,story_id,url,publisher) VALUES (?,?,?,?)",
+            (f"script-source-{index}", "story-1", f"https://publisher-{index}.example/story", publisher),
+        )
     connection.execute(
         "INSERT INTO research_briefs (brief_id,candidate_title,payload_json) VALUES (?,?,?)",
         ("brief-script-1", "Verified source report", json.dumps(brief)),
     )
     connection.commit()
     review_research_brief(connection, "brief-script-1", "APPROVED", "editor", "Reviewed")
+    if fact_checked:
+        create_claim(connection, "script-claim-1", "story-1", "A public institution issued a statement.")
+        for index in (1, 2):
+            evidence_id = add_claim_evidence(
+                connection, "script-claim-1", f"script-source-{index}",
+                f"Publisher {index} confirms the statement."
+            )
+            review_claim_evidence(connection, evidence_id, "SUPPORTS", "editor")
+        evaluate_claim(connection, "script-claim-1", "editor")
     return record_editorial_decision(
         connection, "brief-script-1", "SELECTED", "editor", 5, "Selected for bilingual draft"
     )
@@ -207,3 +224,13 @@ def test_worker_generates_unapproved_bilingual_script_draft_after_selection(tmp_
     assert script["human_review_required"] is True
     assert script["publication_status"] == "NOT_PUBLISHED"
     assert "parity_review" not in script
+
+
+def test_script_scheduler_blocks_briefs_without_supported_fact_checks(tmp_path, monkeypatch):
+    path = tmp_path / "unverified-script.sqlite3"
+    db = _database(path)
+    _add_selected_brief(db, fact_checked=False)
+    store = RuntimeTaskStore(path)
+    monkeypatch.setenv("PLANET_TODAY_LLM_API_KEY", "test-key")
+
+    assert enqueue_selected_brief_draft_tasks(db, store, now=1800) == []
