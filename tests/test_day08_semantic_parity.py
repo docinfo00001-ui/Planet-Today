@@ -5,19 +5,20 @@ def valid_package():
     source = {"source_id": "src-1", "publisher": "Example News", "url": "https://example.com/a"}
     fact = {"fact_id": "fact-1", "canonical_fact": "The council approved 12 projects on 2026-12-01.",
             "entities": ["City Council"], "quantities": ["12", "2026-12-01"], "source_ids": ["src-1"]}
-    coverage = {"fact_id": "fact-1", "excerpt": "The council approved 12 projects.",
-                "alignment_status": "MATCHED", "entities": ["City Council"],
-                "quantities": ["12", "2026-12-01"]}
-    version = lambda lang, headline, narration: {
-        "language": lang, "headline": headline, "narration": narration,
-        "opening": narration, "closing": narration, "sources": [dict(source)],
-        "editorial_decision_id": "decision-1", "human_review_required": True,
-        "fact_coverage": [coverage],
-    }
+    def version(lang, headline, narration, excerpt):
+        coverage = {"fact_id": "fact-1", "excerpt": excerpt,
+                    "alignment_status": "MATCHED", "entities": ["City Council"],
+                    "quantities": ["12", "2026-12-01"]}
+        return {
+            "language": lang, "headline": headline, "narration": narration,
+            "opening": narration, "closing": narration, "sources": [dict(source)],
+            "editorial_decision_id": "decision-1", "human_review_required": True,
+            "fact_coverage": [coverage],
+        }
     return {
         "language_versions": {
-            "en": version("en", "Council approves 12 projects", "The council approved 12 projects."),
-            "bn": version("bn", "পরিষদ ১২টি প্রকল্প অনুমোদন করেছে", "পরিষদ ১২টি প্রকল্প অনুমোদন করেছে।"),
+            "en": version("en", "Council approves 12 projects", "The council approved 12 projects.", "The council approved 12 projects."),
+            "bn": version("bn", "পরিষদ ১২টি প্রকল্প অনুমোদন করেছে", "পরিষদ ১২টি প্রকল্প অনুমোদন করেছে।", "পরিষদ ১২টি প্রকল্প অনুমোদন করেছে।"),
         },
         "fact_ledger": [fact],
         "parity_review": {"decision": "APPROVED", "reviewer": "editor-1",
