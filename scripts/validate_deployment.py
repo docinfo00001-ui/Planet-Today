@@ -57,6 +57,9 @@ def validate_compose_config(config: dict) -> list[str]:
         command_text = " ".join(command) if isinstance(command, list) else str(command)
         if "scripts.runtime_worker" not in command_text:
             issues.append("runtime-worker must execute scripts.runtime_worker")
+        healthcheck = worker.get("healthcheck")
+        if not isinstance(healthcheck, dict) or not healthcheck.get("test"):
+            issues.append("runtime-worker healthcheck is required")
         if worker.get("privileged") is True:
             issues.append("runtime-worker must not run privileged")
 
