@@ -28,7 +28,13 @@ def test_upload_adapter_verifies_uploaded_video(tmp_path):
         def insert(self, **kwargs): return Request({"id":"video-1"})
         def list(self, **kwargs):
             return Request({"items":[{"id":"video-1","snippet":{"channelId":"channel-1"},"status":{"privacyStatus":"private"},"processingDetails":{"processingStatus":"succeeded"}}]})
+    class Channels:
+        def list(self, **kwargs):
+            class ChannelRequest:
+                def execute(self): return {"items":[{"id":"channel-1","snippet":{"title":"Planet Today"}}]}
+            return ChannelRequest()
     class Service:
+        def channels(self): return Channels()
         def videos(self): return Videos()
     class Media:
         def __init__(self,*args,**kwargs): pass
@@ -45,3 +51,29 @@ def test_publish_requires_metadata_bound_approval(tmp_path):
         def upload_video(self, **kwargs): raise AssertionError("must not upload")
     result=publish_approved_video(NeverUpload(),p,approval,"channel-1","T2","D","private")
     assert result["status"] == "BLOCKED"
+
+
+def test_upload_adapter_blocks_wrong_authenticated_channel_before_upload(tmp_path):
+    p=tmp_path/"review.mp4"; p.write_bytes(b"video")
+    state={"inserted":False}
+    class Request:
+        def execute(self): return {"items":[{"id":"video-1","snippet":{"channelId":"channel-1"},"status":{"privacyStatus":"private"},"processingDetails":{"processingStatus":"succeeded"}}]}
+    class Channels:
+        def list(self, **kwargs):
+            class ChannelRequest:
+                def execute(self): return {"items":[{"id":"wrong-channel","snippet":{"title":"Other Channel"}}]}
+            return ChannelRequest()
+    class Videos:
+        def insert(self, **kwargs):
+            state["inserted"]=True
+            return type("UploadRequest",(),{"execute":lambda self:{"id":"video-1"}})()
+        def list(self, **kwargs): return Request()
+    class Service:
+        def channels(self): return Channels()
+        def videos(self): return Videos()
+    class Media:
+        def __init__(self,*args,**kwargs): pass
+    adapter=YouTubeUploadAdapter(Service(), media_upload_factory=Media)
+    with pytest.raises(ValueError, match="authenticated YouTube channel"):
+        adapter.upload_video(str(p),"Title","Description","private",expected_channel_id="channel-1")
+    assert state["inserted"] is False
