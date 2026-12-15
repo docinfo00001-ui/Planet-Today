@@ -56,16 +56,16 @@ def validate_srt_captions(path: str | Path, script_text: str,
         return {"valid": False, "cue_count": 0, "errors": ["media duration must be positive"]}
 
     content = target.read_text(encoding="utf-8-sig").replace("\r\n", "\n").replace("\r", "\n").strip()
-    # Split only on actual blank lines; generic \\s also consumes line breaks
+    # Split only on actual blank lines; generic \s also consumes line breaks
     # and can merge/drop cue boundaries in otherwise valid SRT files.
-    blocks = [block for block in re.split(r"\n[ \\t]*\n+", content) if block.strip()]
+    blocks = [block for block in re.split(r"\n[ \t]*\n+", content) if block.strip()]
     normalized_captions = []
     previous_end = 0.0
     first_start = None
     final_end = None
 
     def seconds(value: str) -> float:
-        match = re.fullmatch(r"\\s*(\\d{2,}):(\\d{2}):(\\d{2}),(\\d{3})\\s*", value)
+        match = re.fullmatch(r"\s*(\d{2,}):(\d{2}):(\d{2}),(\d{3})\s*", value)
         if not match:
             raise ValueError("invalid SRT timestamp")
         hours, minutes, seconds_value, millis = map(int, match.groups())
@@ -103,8 +103,8 @@ def validate_srt_captions(path: str | Path, script_text: str,
         final_end = end
         normalized_captions.append(cue_text)
 
-    expected_text = re.sub(r"\\s+", " ", (script_text or "").strip())
-    actual_text = re.sub(r"\\s+", " ", " ".join(normalized_captions).strip())
+    expected_text = re.sub(r"\s+", " ", (script_text or "").strip())
+    actual_text = re.sub(r"\s+", " ", " ".join(normalized_captions).strip())
     if actual_text != expected_text:
         errors.append("caption text does not match approved narration")
     if first_start is not None and first_start > 0.1:
