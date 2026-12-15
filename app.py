@@ -21,9 +21,9 @@ from planet_today.script_acceptance import apply_fact_parity_review
 from planet_today.source_registry import (
     add_claim_evidence, list_feeds, register_feed, review_claim_evidence, review_feed,
 )
-from planet_today.newsroom_workflow import run_approved_newsroom_workflow
 from planet_today.production_ui import collect_review_artifacts, should_offer_retry
 from planet_today.runtime_queue import RuntimeTaskStore
+from scripts.runtime_worker import enqueue_approved_production_tasks
 
 st.set_page_config(page_title="Planet Today Newsroom", page_icon="🌍", layout="wide")
 st.title("🌍 Planet Today")
@@ -407,20 +407,18 @@ with drafts_tab:
                             review_ai_script_draft(
                                 db, draft["draft_id"], "APPROVED_FOR_PRODUCTION", reviewer, notes
                             )
-                            output_dir = Path(os.environ.get("PLANET_TODAY_OUTPUT_DIR", "outputs/production"))
-                            try:
-                                outcome = run_approved_newsroom_workflow(
-                                    db, draft["draft_id"], output_dir
-                                )
-                                st.session_state["last_production_workflow"] = outcome
-                                st.session_state["last_production_draft_id"] = draft["draft_id"]
-                            except Exception as exc:
-                                st.session_state["last_production_workflow"] = {
-                                    "status": "BLOCKED",
-                                    "error": f"{type(exc).__name__}: {exc}",
-                                    "publication_status": "NOT_PUBLISHED",
-                                }
-                                st.session_state["last_production_draft_id"] = draft["draft_id"]
+                            store = RuntimeTaskStore(db_path)
+                            queued = enqueue_approved_production_tasks(
+                                db, store, now=datetime.now(timezone.utc).timestamp()
+                            )
+                            st.session_state["last_production_workflow"] = {
+                                "draft_id": draft["draft_id"],
+                                "status": "QUEUED" if queued else "ALREADY_QUEUED_OR_BLOCKED",
+                                "publication_status": "NOT_PUBLISHED",
+                                "owner_approval_required": True,
+                                "task_ids": [item["task_id"] for item in queued],
+                            }
+                            st.session_state["last_production_draft_id"] = draft["draft_id"]
                             st.rerun()
                     with right:
                         if st.button("Reject draft", key=f"reject_{draft['draft_id']}"):
@@ -450,21 +448,19 @@ with production_tab:
                 else "Retry blocked production preview"
             )
             if st.button(button_label, type="primary", key="retry_single_newsroom_workflow"):
-                output_dir = Path(os.environ.get("PLANET_TODAY_OUTPUT_DIR", "outputs/production"))
-                try:
-                    outcome = run_approved_newsroom_workflow(db, chosen["draft_id"], output_dir)
-                    st.session_state["last_production_workflow"] = outcome
-                    st.session_state["last_production_draft_id"] = chosen["draft_id"]
-                    st.rerun()
-                except Exception as exc:
-                    st.session_state["last_production_workflow"] = {
-                        "draft_id": chosen["draft_id"],
-                        "status": "BLOCKED",
-                        "error": f"{type(exc).__name__}: {exc}",
-                        "publication_status": "NOT_PUBLISHED",
-                    }
-                    st.session_state["last_production_draft_id"] = chosen["draft_id"]
-                    st.rerun()
+                store = RuntimeTaskStore(db_path)
+                queued = enqueue_approved_production_tasks(
+                    db, store, now=datetime.now(timezone.utc).timestamp()
+                )
+                st.session_state["last_production_workflow"] = {
+                    "draft_id": chosen["draft_id"],
+                    "status": "QUEUED" if queued else "ALREADY_QUEUED_OR_BLOCKED",
+                    "publication_status": "NOT_PUBLISHED",
+                    "owner_approval_required": True,
+                    "task_ids": [item["task_id"] for item in queued],
+                }
+                st.session_state["last_production_draft_id"] = chosen["draft_id"]
+                st.rerun()
     if st.session_state.get("last_production_workflow"):
         outcome = st.session_state["last_production_workflow"]
         st.write(f"**Workflow status:** {outcome.get('status')}")
