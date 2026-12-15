@@ -27,7 +27,7 @@ def _write_test_inputs(tmp_path):
     return image, audio, captions
 
 
-def test_video_assembly_produces_probeable_review_mp4_with_bilingual_metadata(tmp_path):
+@pytest.mark.parametrize(("language", "expected_tag"), [("en", "eng"), ("bn", "ben")])\ndef test_video_assembly_produces_probeable_review_mp4_with_language_metadata(tmp_path, language, expected_tag):
     if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
         pytest.skip("FFmpeg and FFprobe are required for the media integration test")
 
@@ -58,7 +58,7 @@ def test_video_assembly_produces_probeable_review_mp4_with_bilingual_metadata(tm
     assert {"video", "audio", "subtitle"} <= stream_types
     subtitle = next(stream for stream in metadata["streams"] if stream["codec_type"] == "subtitle")
     assert subtitle["codec_name"] == "mov_text"
-    assert subtitle.get("tags", {}).get("language") == "eng"
+    assert subtitle.get("tags", {}).get("language") == expected_tag
     assert 0.8 <= float(metadata["format"]["duration"]) <= 1.5
 
 
