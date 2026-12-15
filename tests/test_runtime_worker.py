@@ -210,7 +210,7 @@ def test_worker_generates_unapproved_bilingual_script_draft_after_selection(tmp_
                    "source_ids": ["script-source-1", "script-source-2"]},
             "bn": {"headline": "প্রতিষ্ঠান বিবৃতি প্রকাশ করেছে",
                    "narration": "একটি প্রতিষ্ঠান বিবৃতি প্রকাশ করেছে।",
-                   "source_ids": ["source-1"]},
+                   "source_ids": ["script-source-1", "script-source-2"]},
         })
 
     monkeypatch.setattr(runtime_worker, "call_configured_model", fake_model)
