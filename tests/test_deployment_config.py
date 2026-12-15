@@ -65,3 +65,32 @@ def test_deployment_config_requires_worker_process_healthcheck():
     issues = validate_compose_config(config)
 
     assert any("runtime-worker healthcheck" in issue for issue in issues)
+
+
+def test_deployment_config_requires_backup_freshness_healthcheck():
+    config = _config()
+    config["services"]["backup"]["command"] = (
+        "set -e; while true; do python scripts/backup_database.py; sleep 86400; done"
+    )
+    config["services"]["backup"]["healthcheck"] = {
+        "test": ["CMD", "python", "-c", "check-recent-backup"]
+    }
+    del config["services"]["backup"]["healthcheck"]
+
+    issues = validate_compose_config(config)
+
+    assert any("backup healthcheck" in issue.lower() for issue in issues)
+
+
+def test_deployment_config_requires_backup_loop_to_fail_fast():
+    config = _config()
+    config["services"]["backup"]["healthcheck"] = {
+        "test": ["CMD", "python", "-c", "check-recent-backup"]
+    }
+    config["services"]["backup"]["command"] = (
+        "while true; do python scripts/backup_database.py; sleep 86400; done"
+    )
+
+    issues = validate_compose_config(config)
+
+    assert any("fail fast" in issue.lower() for issue in issues)
