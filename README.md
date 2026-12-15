@@ -76,6 +76,7 @@ Automation must not publish unverified or unchecked material. A human approval g
 **Implemented in the release candidate**
 - Human-reviewed HTTPS RSS source registry and live collection, research briefs, evidence review, editorial selection, bilingual script drafting and fact-parity gates.
 - Scheduled background collection every 15 minutes for feeds explicitly reviewed and enabled by a human. Briefs remain in `REVIEW_REQUIRED`; the worker never approves or publishes.
+- After a human approves a research brief and selects it, the background worker can automatically generate English/Bangla analysis and script drafts when the configured Groq-compatible key is present. Drafts remain `DRAFT_REVIEW_REQUIRED` until human review.
 - Maya 2 Native local TTS adapter, bilingual title and fact-scene SVG generation, proportional-timing SRT sidecars, multi-scene FFmpeg MP4 previews, technical QC and fail-closed owner-review status.
 - YouTube OAuth/API foundation, approval-bound upload adapter and post-upload verification logic; read-only Analytics client and monetization evidence checklist.
 - Docker/Compose deployment package with loopback-only ingress, persistent volumes, daily local backup sidecar, restore utility, queue worker, health checks and operations runbook.
