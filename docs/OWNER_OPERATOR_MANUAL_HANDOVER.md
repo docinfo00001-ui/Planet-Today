@@ -1,0 +1,43 @@
+# Planet Today — Owner/Operator Manual Handover
+
+This checklist contains only actions that require the owner's Google/YouTube identity, human editorial judgment, or a real infrastructure account. Engineering code, tests and deployment configuration are maintained separately in the release candidate.
+
+## Before the first real newsroom run
+
+- [ ] Review and merge the consolidated release candidate PR #23 only after its latest CI checks pass.
+- [ ] Provision the chosen always-on Linux host and Docker Engine/Compose.
+- [ ] Configure a strong `PLANET_TODAY_ACCESS_PASSWORD` and `PLANET_TODAY_LLM_API_KEY` in the host secret store. Never put secrets in Git or chat.
+- [ ] Configure DNS and TLS through a maintained host reverse proxy. Keep the app bound to `127.0.0.1:8501`; do not expose Streamlit directly to the internet.
+- [ ] Configure encrypted off-host backup storage and monitoring/alert destinations.
+- [ ] Start the stack with `docker compose up -d --build`; verify `newsroom`, `runtime-worker`, and `backup` are healthy/running. Review worker and backup logs.
+- [ ] Add only trusted publisher HTTPS RSS URLs. Manually review each publisher/feed and enable it. The worker then collects reviewed feeds every 15 minutes; all resulting briefs stay in `REVIEW_REQUIRED`.
+
+## Real TTS and bilingual production
+
+- [ ] Provide a compatible runtime with the official Maya 2 Native `maya3` module and required model/runtime dependencies. The standard Docker image intentionally does not download a large model or install unverified GPU dependencies.
+- [ ] Verify the runtime can import `Maya3TTS` and load `maya-research/maya2-native` on the selected host.
+- [ ] Review each story's source evidence and factual claims; approve/reject the research brief.
+- [ ] Complete the bilingual canonical fact ledger and English/Bangla parity review; approve the script.
+- [ ] Listen to the complete English and Bangla audio; verify pronunciation, names, numbers, dates and meaning.
+- [ ] Review all visuals and rights/attribution. Inspect subtitles against the actual audio; current timing is proportional estimation, not forced alignment.
+- [ ] Watch both final MP4s end-to-end and approve the exact final media package.
+
+## YouTube account and analytics
+
+- [ ] Create a Google OAuth client and store its client-secrets file securely on the host.
+- [ ] Set `YOUTUBE_CLIENT_SECRETS_FILE` and a private `YOUTUBE_TOKEN_FILE` path on the persistent data volume.
+- [ ] Complete OAuth consent personally. Default configured scopes are read-only YouTube Data + Analytics; verify the returned channel identity is the intended Planet Today channel.
+- [ ] Run a read-only Analytics smoke test and inspect monetization eligibility/policy status in YouTube Studio. Do not treat API metrics as proof of eligibility.
+- [ ] After the exact final video+metadata package is ready, separately authorize the upload scope/consent and approve its package fingerprint. Perform a private upload first and verify channel, privacy, processing and playback in Studio.
+
+## Controlled public launch
+
+- [ ] Verify persistent backup/restore, monitoring alerts, restart/recovery and rollback on the real host.
+- [ ] Confirm every evidence item in Day 18's launch gate is backed by an inspectable record.
+- [ ] Approve the exact final artifact SHA256 and metadata package.
+- [ ] Give a separate explicit public-release approval. Private upload approval is not public publication approval.
+
+## What the owner does NOT need to do
+
+- Do not edit code, run tests manually, create the scheduled worker, configure retry logic, validate Compose manifests, or prepare the handover report; those are engineering responsibilities in PR #23.
+- Do not approve any generated story automatically. Source collection and AI output remain drafts until reviewed.
