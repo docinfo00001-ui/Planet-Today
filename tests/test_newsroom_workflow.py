@@ -131,3 +131,22 @@ def test_single_workflow_fails_closed_on_unexpected_language_exception(tmp_path,
     assert "KeyError" in result["blockers"]["bn"]
     assert result["publication_status"] == "NOT_PUBLISHED"
     assert result["owner_approval_required"] is True
+
+
+def test_single_workflow_converts_unexpected_tts_engine_error_into_language_blocker(tmp_path):
+    class PartialEngine:
+        def generate(self, text, *, lang, voice, normalize):
+            if lang == "bn":
+                raise KeyError("voice configuration missing")
+            return [0.0] * 24000
+
+    db, draft_id = _approved_draft()
+    result = run_approved_newsroom_workflow(
+        db, draft_id, tmp_path, tts_engine=PartialEngine()
+    )
+
+    assert result["status"] == "BLOCKED_AUDIO"
+    assert "bn" in result["blockers"]
+    assert "KeyError" in result["blockers"]["bn"]
+    assert "en" in result["preview"]["assets"]["audio"]
+    assert result["publication_status"] == "NOT_PUBLISHED"
