@@ -119,8 +119,9 @@ class RuntimeTaskStore:
             raise ValueError("retry_delay_seconds cannot be negative")
         with self._db() as db:
             db.execute("BEGIN IMMEDIATE")
-            row=db.execute("SELECT attempts,max_attempts,status,lease_owner FROM runtime_tasks WHERE task_id=?",(task_id,)).fetchone()
-            if row is None or row["status"] != "RUNNING" or row["lease_owner"] != worker_id:
+            row=db.execute("SELECT attempts,max_attempts,status,lease_owner,lease_until FROM runtime_tasks WHERE task_id=?",(task_id,)).fetchone()
+            if (row is None or row["status"] != "RUNNING" or row["lease_owner"] != worker_id
+                    or row["lease_until"] is None or row["lease_until"] <= now):
                 db.rollback()
                 raise ValueError("Task is not leased by this worker")
             status="RETRY" if row["attempts"] < row["max_attempts"] else "FAILED"
@@ -134,8 +135,8 @@ class RuntimeTaskStore:
     def _finish(self, task_id, worker_id, status, now, error):
         with self._db() as db:
             cursor=db.execute("""UPDATE runtime_tasks SET status=?,lease_owner=NULL,lease_until=NULL,
-                last_error=?,updated_at=? WHERE task_id=? AND status='RUNNING' AND lease_owner=?""",
-                (status,error,now,task_id,worker_id))
+                last_error=?,updated_at=? WHERE task_id=? AND status='RUNNING' AND lease_owner=? AND lease_until > ?""",
+                (status,error,now,task_id,worker_id,now))
             if cursor.rowcount != 1:
                 raise ValueError("Task is not leased by this worker")
 
