@@ -27,7 +27,8 @@ def _write_test_inputs(tmp_path):
     return image, audio, captions
 
 
-@pytest.mark.parametrize(("language", "expected_tag"), [("en", "eng"), ("bn", "ben")])\ndef test_video_assembly_produces_probeable_review_mp4_with_language_metadata(tmp_path, language, expected_tag):
+@pytest.mark.parametrize(("language", "expected_tag"), [("en", "eng"), ("bn", "ben")])
+def test_video_assembly_produces_probeable_review_mp4_with_language_metadata(tmp_path, language, expected_tag):
     if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
         pytest.skip("FFmpeg and FFprobe are required for the media integration test")
 
@@ -39,7 +40,7 @@ def _write_test_inputs(tmp_path):
         audio_path=audio,
         captions_path=captions,
         output_path=output,
-        language="en",
+        language=language,
         editorial_approved=True,
     )
 
