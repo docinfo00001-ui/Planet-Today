@@ -57,27 +57,30 @@ def validate_srt_captions(path: str | Path, script_text: str,
 
     content = target.read_text(encoding="utf-8-sig").strip()
     blocks = [block for block in re.split(r"\n\s*\n", content) if block.strip()]
-    timestamp = r"(\d{2}:\d{2}:\d{2},\d{3})"
-    cue_pattern = re.compile(rf"^(\d+)\s*\n({timestamp}) --> ({timestamp})\s*\n(.+)$", re.S)
     normalized_captions = []
     previous_end = 0.0
     first_start = None
     final_end = None
 
     def seconds(value: str) -> float:
-        clock, millis = value.split(",", 1)
+        clock, millis = value.strip().split(",", 1)
         hours, minutes, seconds_value = map(int, clock.split(":"))
         return hours * 3600 + minutes * 60 + seconds_value + int(millis) / 1000
 
     for expected_index, block in enumerate(blocks, start=1):
-        match = cue_pattern.match(block.strip())
-        if not match:
+        lines = block.strip().splitlines()
+        if len(lines) < 3 or " --> " not in lines[1]:
             errors.append(f"cue {expected_index} has invalid SRT structure")
             continue
-        index = int(match.group(1))
-        start = seconds(match.group(2))
-        end = seconds(match.group(3))
-        cue_text = match.group(4).strip()
+        try:
+            index = int(lines[0].strip())
+            start_value, end_value = lines[1].split(" --> ", 1)
+            start = seconds(start_value)
+            end = seconds(end_value)
+        except (ValueError, TypeError):
+            errors.append(f"cue {expected_index} has invalid SRT timestamps")
+            continue
+        cue_text = "\n".join(lines[2:]).strip()
         if index != expected_index:
             errors.append(f"cue index {index} is not sequential")
         if start >= end:
