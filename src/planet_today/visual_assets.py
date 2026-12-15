@@ -70,7 +70,7 @@ def create_story_fact_card(*, headline: str, fact_text: str, fact_id: str,
 
     lines = textwrap.wrap(fact_text.strip(), width=54, break_long_words=True,
                           break_on_hyphens=False)
-    if not lines or len(lines) > 8:
+    if not lines or len(lines) > 6:
         raise ValueError("fact excerpt is too long for one scene; split it into shorter reviewed facts")
     font = "Noto Sans Bengali, Noto Sans, sans-serif" if language == "bn" else "Noto Sans, sans-serif"
     tspans = "".join(
