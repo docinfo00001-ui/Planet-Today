@@ -2,7 +2,31 @@
 from __future__ import annotations
 
 from pathlib import Path
+from threading import Lock
 from typing import Any
+
+
+_DEFAULT_ENGINE = None
+_DEFAULT_ENGINE_LOCK = Lock()
+
+
+def _load_default_engine():
+    """Load the large local model once per process for both language passes."""
+    global _DEFAULT_ENGINE
+    if _DEFAULT_ENGINE is not None:
+        return _DEFAULT_ENGINE
+    with _DEFAULT_ENGINE_LOCK:
+        if _DEFAULT_ENGINE is None:
+            try:
+                from maya3 import Maya3TTS
+            except ImportError as exc:
+                raise RuntimeError(
+                    "Maya 2 Native runtime is not installed; use a free compatible Linux/CUDA runtime"
+                ) from exc
+            _DEFAULT_ENGINE = Maya3TTS.from_pretrained(
+                "maya-research/maya2-native", max_seats=1
+            )
+    return _DEFAULT_ENGINE
 
 
 def generate_maya_preview(*, text: str, language: str, voice: str,
@@ -17,13 +41,7 @@ def generate_maya_preview(*, text: str, language: str, voice: str,
         raise ValueError("text and an explicitly selected voice are required")
 
     if engine is None:
-        try:
-            from maya3 import Maya3TTS
-        except ImportError as exc:
-            raise RuntimeError(
-                "Maya 2 Native runtime is not installed; use a free compatible Linux/CUDA runtime"
-            ) from exc
-        engine = Maya3TTS.from_pretrained("maya-research/maya2-native", max_seats=1)
+        engine = _load_default_engine()
 
     audio = engine.generate(text, lang=language, voice=voice, normalize=True)
     target = Path(output_path)
