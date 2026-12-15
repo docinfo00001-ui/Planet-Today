@@ -42,3 +42,9 @@ def test_missing_token_never_starts_oauth_without_explicit_opt_in(tmp_path):
         assert "Explicit owner OAuth consent" in str(exc)
     else:
         raise AssertionError("Missing token must not start OAuth or return credentials")
+
+def test_default_oauth_scopes_are_read_only_and_include_analytics():
+    from planet_today.youtube_api import YouTubeApiConfig,YOUTUBE_READONLY_SCOPE,YOUTUBE_ANALYTICS_READONLY_SCOPE
+    config=YouTubeApiConfig.from_env()
+    assert config.required_scopes == (YOUTUBE_READONLY_SCOPE,YOUTUBE_ANALYTICS_READONLY_SCOPE)
+    assert "youtube.upload" not in " ".join(config.required_scopes)
