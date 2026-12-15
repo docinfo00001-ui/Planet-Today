@@ -283,7 +283,7 @@ with newsroom_tab:
                         st.warning("Fact-check incomplete: every active material claim needs two distinct supporting publishers and no contradiction.")
                 fact_check_ready = bool(story_statuses) and all(story_statuses)
             if fact_check_ready:
-                st.success("Day 6 fact-check gate passed for all stories in this brief.")
+                st.success("Day 6 evidence threshold passed for all stories. Human factual truth and publisher independence review is still required.")
             else:
                 st.warning("Day 7 selection is locked until all stories pass the Day 6 fact-check gate.")
 
