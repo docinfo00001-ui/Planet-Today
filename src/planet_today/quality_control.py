@@ -4,6 +4,7 @@ import json
 import shutil
 import subprocess
 from pathlib import Path
+from planet_today.captions import validate_srt_captions
 
 
 def inspect_media_package(*, video_path: str | Path, language: str,
