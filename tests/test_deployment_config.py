@@ -15,6 +15,7 @@ def _config():
                 "volumes": ["newsroom_data:/data"],
                 "read_only": True,
                 "security_opt": ["no-new-privileges:true"],
+                "healthcheck": {"test": ["CMD", "python", "-c", "check-worker-process"]},
             },
             "backup": {"volumes": ["newsroom_backups:/backups"], "read_only": True,
                        "security_opt": ["no-new-privileges:true"]},
@@ -53,3 +54,12 @@ def test_deployment_config_rejects_writable_or_privileged_sidecars():
 
     assert any("runtime-worker container filesystem" in issue for issue in issues)
     assert any("backup must enable no-new-privileges" in issue for issue in issues)
+
+
+def test_deployment_config_requires_worker_process_healthcheck():
+    config = _config()
+    del config["services"]["runtime-worker"]["healthcheck"]
+
+    issues = validate_compose_config(config)
+
+    assert any("runtime-worker healthcheck" in issue for issue in issues)
