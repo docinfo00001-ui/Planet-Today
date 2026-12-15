@@ -6,6 +6,7 @@ import scripts.verify_maya_runtime as verifier
 def test_runtime_preflight_reports_missing_maya_module(monkeypatch, capsys):
     monkeypatch.setattr(verifier, "inspect_runtime", lambda: {
         "maya_module_available": False,
+        "torch_available": True,
         "cuda_available": False,
         "blocker": "maya3 module is not installed",
     })
@@ -32,6 +33,7 @@ def test_runtime_preflight_runs_bilingual_inference_and_writes_valid_wavs(tmp_pa
 
     monkeypatch.setattr(verifier, "inspect_runtime", lambda: {
         "maya_module_available": True,
+        "torch_available": True,
         "cuda_available": True,
     })
 
@@ -53,6 +55,7 @@ def test_runtime_preflight_runs_bilingual_inference_and_writes_valid_wavs(tmp_pa
 def test_runtime_preflight_does_not_load_large_model_without_inference(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(verifier, "inspect_runtime", lambda: {
         "maya_module_available": True,
+        "torch_available": True,
         "cuda_available": False,
     })
 
