@@ -125,3 +125,16 @@ No OAuth consent, upload, public publication, deployment, or PR merge is perform
 - Regression test verifies both generated MP4 hashes match the manifest and that caption hashes exist. The end-to-end media test ran with FFmpeg/ffprobe in CI as part of the successful test job.
 - YouTube upload channel-preflight finding `PT-AUDIT-20261215-001`: pre-upload identity check and regression test are covered by the passing full test suite; state CLOSED for repository-level behavior. Live OAuth/channel verification remains untested and owner-only.
 - PR #23 remains Draft/Open and unmerged. CI verifies this exact repository commit only; it does not establish a deployed host, live Maya inference, source truth, rights clearance, human bilingual media acceptance, YouTube OAuth/private upload, operational restore/rollback or public launch.
+
+
+## Superseding verification update — 2026-12-15 (latest head)
+
+This section supersedes older CI-status statements above wherever they describe a prior SHA as the latest verified head.
+
+- Current verified branch head at audit time: `1b7b89dd87b32b250575c655fadafe477be2518f` on `integration/production-readiness-all-stages`, PR #23.
+- PR test workflow run `49556604072`: test job PASS. The full regression suite, persistent deployment manifest validation, production Docker image build, and Streamlit startup smoke test all completed successfully. Groq API key/model-access preflight also passed without inference.
+- Parallel audit workflow run `49556604478`: reliability auditor PASS (runtime queue/worker regression plus full suite); security/dependency auditor PASS; deployment auditor PASS (Compose validation, deployment security invariants and production image build); code-quality auditor PASS (Python compilation); audit evidence summary PASS and machine-readable report uploaded.
+- Maya runtime preflight helper `scripts/verify_maya_runtime.py` and tests are implemented. Dependency-only preflight does not load model weights. Actual Maya model loading and bilingual inference remain NOT VERIFIED against a real compatible CUDA/GPU runtime. Current app adapter is in-process; no separate GPU service is connected.
+- Production UI retry behavior is now status-aware: completed `REVIEW_REQUIRED` packages do not offer a retry; retries are offered for blocked statuses. Existing review manifest, English/Bangla MP4/SRT and WAV artifacts are exposed through download controls when present. Regression tests cover these behaviors.
+- PR #23 remains Draft/Open and unmerged. No production host deployment, OAuth consent, live channel verification, upload, or publication occurred.
+- CI PASS is repository evidence only. Stages 10–12 still require real bilingual voice/media playback, forced-alignment/subtitle synchronization, rights review and human QC. Stages 13–18 retain the external gates listed above.
