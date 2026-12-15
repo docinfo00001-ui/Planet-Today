@@ -14,7 +14,16 @@ This checklist contains only actions that require the owner's Google/YouTube ide
 
 ## Real TTS and bilingual production
 
-- [ ] Provide a compatible runtime with the official Maya 2 Native `maya3` module and required model/runtime dependencies. The standard Docker image intentionally does not download a large model or install unverified GPU dependencies.
+- [ ] Provide a dedicated Linux runtime for the official Maya 2 Native `maya3` engine. Upstream currently documents Python 3.10–3.12, an NVIDIA GPU with CUDA 12.8-compatible driver and at least 8 GB VRAM. Start with `max_seats=1`; the published single-seat peak is about 9.2 GB plus CUDA context, so 12 GB or more is a safer target. The standard Planet Today Docker image intentionally does not download model weights or install the large GPU dependency stack.
+- [ ] Install the official engine in a dedicated compatible environment (keep its CUDA/PyTorch stack isolated from the lightweight newsroom image):
+  ```bash
+  git clone https://github.com/MayaResearch/maya2-native maya3
+  cd maya3
+  python -m venv .venv
+  source .venv/bin/activate
+  pip install -e ".[server]" --extra-index-url https://download.pytorch.org/whl/cu128
+  ```
+  The model weights, Mimi codec and speaker encoder download on first model load. Confirm disk/network capacity before starting inference. Official reference: https://github.com/MayaResearch/maya2-native.
 - [ ] Run the lightweight dependency check from the repository root: `python scripts/verify_maya_runtime.py`. It checks the `maya3` and PyTorch imports without downloading/loading the model; CUDA availability is reported separately.
 - [ ] After confirming an appropriate GPU/runtime and accepting the model download, run `python scripts/verify_maya_runtime.py --run-inference`. This explicitly loads Maya 2 Native and generates short disposable English/Bangla WAV samples under `/tmp/planet-today-maya-preflight`; listen to both and inspect the JSON report.
 - [ ] Verify the runtime can import `Maya3TTS` and load `maya-research/maya2-native` inside the production app runtime/container.
