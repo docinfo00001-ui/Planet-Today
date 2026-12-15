@@ -10,15 +10,15 @@ This checklist contains only actions that require the owner's Google/YouTube ide
 - [ ] Configure DNS and TLS through a maintained host reverse proxy. Keep the app bound to `127.0.0.1:8501`; do not expose Streamlit directly to the internet.
 - [ ] Configure encrypted off-host backup storage and monitoring/alert destinations.
 - [ ] Start the stack with `docker compose up -d --build`; verify `newsroom`, `runtime-worker`, and `backup` are healthy/running. Review worker and backup logs.
-- [ ] Add only trusted publisher HTTPS RSS URLs. Manually review each publisher/feed and enable it. The worker then collects reviewed feeds every 15 minutes; all resulting briefs stay in `REVIEW_REQUIRED`.
+- [ ] Add only trusted publisher HTTPS RSS URLs. Manually review each publisher/feed and enable it. The worker then collects reviewed feeds every 15 minutes; all resulting briefs stay in `REVIEW_REQUIRED`. After you approve a brief and select a story, the worker automatically generates English/Bangla drafts when the LLM key is configured.
 
 ## Real TTS and bilingual production
 
 - [ ] Provide a compatible runtime with the official Maya 2 Native `maya3` module and required model/runtime dependencies. The standard Docker image intentionally does not download a large model or install unverified GPU dependencies.
-- [ ] Verify the runtime can import `Maya3TTS` and load `maya-research/maya2-native` on the selected host.
+- [ ] Verify the runtime can import `Maya3TTS` and load `maya-research/maya2-native` inside the production app runtime/container.
 - [ ] Review each story's source evidence and factual claims; approve/reject the research brief.
-- [ ] Complete the bilingual canonical fact ledger and English/Bangla parity review; approve the script.
-- [ ] Listen to the complete English and Bangla audio; verify pronunciation, names, numbers, dates and meaning.
+- [ ] Review the automatically generated English/Bangla script draft, complete the bilingual canonical fact ledger and exact-excerpt parity review, then approve/reject the script. On approval, the app automatically starts the review-only production preview.
+- [ ] If preview generation was blocked because Maya was unavailable, install/configure the compatible runtime and use the production-preview retry action. Listen to the complete English and Bangla audio; verify pronunciation, names, numbers, dates and meaning.
 - [ ] Review all visuals and rights/attribution. Inspect subtitles against the actual audio; current timing is proportional estimation, not forced alignment.
 - [ ] Watch both final MP4s end-to-end and approve the exact final media package.
 
