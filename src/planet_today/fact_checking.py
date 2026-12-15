@@ -42,17 +42,24 @@ def evaluate_claim(connection: sqlite3.Connection, claim_id: str,
         raise KeyError(f"Unknown claim: {claim_id}")
 
     rows = connection.execute(
-        """SELECT source_id, assessment FROM claim_evidence
-           WHERE claim_id = ? AND assessment != 'UNREVIEWED'""",
+        """SELECT ce.source_id, ce.assessment, s.publisher
+           FROM claim_evidence ce
+           JOIN sources s ON s.source_id=ce.source_id
+           WHERE ce.claim_id = ? AND ce.assessment != 'UNREVIEWED'""",
         (claim_id,),
     ).fetchall()
     support_sources = {row["source_id"] for row in rows if row["assessment"] == "SUPPORTS"}
+    support_publishers = {
+        (row["publisher"] or "").strip().casefold()
+        for row in rows if row["assessment"] == "SUPPORTS" and (row["publisher"] or "").strip()
+    }
     contradict_sources = {row["source_id"] for row in rows if row["assessment"] == "CONTRADICTS"}
     context_sources = {row["source_id"] for row in rows if row["assessment"] == "CONTEXT"}
 
     if contradict_sources:
         verdict = "DISPUTED"
-    elif len(support_sources) >= minimum_independent_sources:
+    elif (len(support_sources) >= minimum_independent_sources
+          and len(support_publishers) >= minimum_independent_sources):
         verdict = "SUPPORTED"
     else:
         verdict = "INSUFFICIENT_EVIDENCE"
@@ -76,9 +83,56 @@ def evaluate_claim(connection: sqlite3.Connection, claim_id: str,
         "claim_id": claim_id,
         "verdict": verdict,
         "supporting_source_count": len(support_sources),
+        "supporting_publisher_count": len(support_publishers),
         "contradicting_source_count": len(contradict_sources),
         "context_source_count": len(context_sources),
         "minimum_independent_sources": minimum_independent_sources,
         "reviewer": reviewer,
+        "automated_truth_determination": False,
+    }
+
+
+def story_fact_check_status(connection: sqlite3.Connection, story_id: str,
+                            minimum_independent_sources: int = 2) -> dict:
+    """Read-only readiness summary; all recorded claims must be supported."""
+    claims = connection.execute(
+        """SELECT claim_id, claim_text, verification_status FROM claims
+           WHERE story_id=? ORDER BY claim_id""",
+        (story_id,),
+    ).fetchall()
+    results = []
+    for claim in claims:
+        rows = connection.execute(
+            """SELECT ce.source_id, ce.assessment, s.publisher
+               FROM claim_evidence ce JOIN sources s ON s.source_id=ce.source_id
+               WHERE ce.claim_id=? AND ce.assessment != 'UNREVIEWED'""",
+            (claim["claim_id"],),
+        ).fetchall()
+        supporting_sources = {r["source_id"] for r in rows if r["assessment"] == "SUPPORTS"}
+        supporting_publishers = {
+            (r["publisher"] or "").strip().casefold()
+            for r in rows if r["assessment"] == "SUPPORTS" and (r["publisher"] or "").strip()
+        }
+        contradicting_sources = {r["source_id"] for r in rows if r["assessment"] == "CONTRADICTS"}
+        verdict = claim["verification_status"]
+        ready = (
+            verdict == "SUPPORTED"
+            and len(supporting_sources) >= minimum_independent_sources
+            and len(supporting_publishers) >= minimum_independent_sources
+            and not contradicting_sources
+        )
+        results.append({
+            "claim_id": claim["claim_id"], "claim_text": claim["claim_text"],
+            "verdict": verdict, "supporting_source_count": len(supporting_sources),
+            "supporting_publisher_count": len(supporting_publishers),
+            "contradicting_source_count": len(contradicting_sources),
+            "ready": ready,
+        })
+    return {
+        "story_id": story_id,
+        "ready": bool(results) and all(item["ready"] for item in results),
+        "claim_count": len(results),
+        "claims": results,
+        "minimum_independent_publishers": minimum_independent_sources,
         "automated_truth_determination": False,
     }
