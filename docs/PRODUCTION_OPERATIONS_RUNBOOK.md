@@ -3,11 +3,11 @@
 ## Start
 - Set `PLANET_TODAY_ACCESS_PASSWORD` in the host environment (never commit it).
 - Optionally set `PLANET_TODAY_LLM_API_KEY`.
-- Start: `docker compose up -d --build`.
+- Start: `docker compose up -d --build` (newsroom, scheduled reviewed-feed worker, and backup sidecar start together).
 - Inspect: `docker compose ps` and `docker compose logs --tail=200 newsroom backup`.
 - Local health endpoint: `http://HOST:8501/_stcore/health`. Do not expose port 8501 publicly without TLS and a reverse proxy.
 
-## Data and backup
+## Background worker\n- The `runtime-worker` service polls the durable SQLite queue and schedules collection every 15 minutes for feeds that are both `REVIEWED` and active.\n- Only RSS collection is automated. Research briefs remain `REVIEW_REQUIRED`; the worker never approves a source, fact, script, video, or publication.\n- Inspect worker activity: `docker compose logs --tail=200 runtime-worker`.\n- Pause collection: `docker compose stop runtime-worker`; resume: `docker compose start runtime-worker`.\n- Failed tasks use bounded retries. Review the error and feed status before any manual replay.\n\n## Data and backup
 - App database and generated output live in named volume `newsroom_data`.
 - Backup sidecar runs daily and retains 14 local backups in `newsroom_backups`.
 - List backups: `docker compose exec backup ls -lh /backups`.
