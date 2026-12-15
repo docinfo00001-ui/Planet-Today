@@ -70,6 +70,13 @@ def validate_compose_config(config: dict) -> list[str]:
             issues.append("backup must enable no-new-privileges")
         if "/backups" not in _mount_targets(backup):
             issues.append("backup service persistent /backups volume is missing")
+        healthcheck = backup.get("healthcheck")
+        if not isinstance(healthcheck, dict) or not healthcheck.get("test"):
+            issues.append("backup healthcheck must verify recent integrity-checked backup freshness")
+        command = backup.get("command", [])
+        command_text = " ".join(command) if isinstance(command, list) else str(command)
+        if "set -e" not in command_text and "set -o errexit" not in command_text:
+            issues.append("backup loop must fail fast on backup errors so restart policy can retry")
     return issues
 
 
