@@ -121,3 +121,25 @@ def test_worker_renews_lease_during_long_running_handler(tmp_path):
     assert competing_claim is None
     assert outcomes[0]["status"] == "COMPLETED"
     assert store.get(task["task_id"])["status"] == "COMPLETED"
+
+
+def test_expired_lease_owner_cannot_complete_before_reclaim(tmp_path):
+    store = RuntimeTaskStore(tmp_path / "expired-complete.sqlite3")
+    task = store.enqueue("expired:complete", "render", {}, now=10)
+    store.claim_next("worker-a", now=10, lease_seconds=2)
+
+    with pytest.raises(ValueError, match="not leased"):
+        store.complete(task["task_id"], "worker-a", now=12)
+
+    assert store.get(task["task_id"])["status"] == "RUNNING"
+
+
+def test_expired_lease_owner_cannot_fail_before_reclaim(tmp_path):
+    store = RuntimeTaskStore(tmp_path / "expired-fail.sqlite3")
+    task = store.enqueue("expired:fail", "render", {}, now=10)
+    store.claim_next("worker-a", now=10, lease_seconds=2)
+
+    with pytest.raises(ValueError, match="not leased"):
+        store.fail(task["task_id"], "worker-a", "late failure", now=12)
+
+    assert store.get(task["task_id"])["status"] == "RUNNING"
