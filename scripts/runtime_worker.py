@@ -54,7 +54,7 @@ def enqueue_selected_brief_draft_tasks(connection, store: RuntimeTaskStore, *,
     if not os.environ.get("PLANET_TODAY_LLM_API_KEY", "").strip():
         return []
     rows = connection.execute(
-        """SELECT b.brief_id, d.decision_id
+        """SELECT b.brief_id, b.payload_json, d.decision_id
            FROM research_briefs b
            JOIN editorial_decisions d ON d.brief_id=b.brief_id
            WHERE b.editorial_status='APPROVED'
@@ -72,6 +72,14 @@ def enqueue_selected_brief_draft_tasks(connection, store: RuntimeTaskStore, *,
     results = []
     for row in rows:
         brief_id, decision_id = row["brief_id"], row["decision_id"]
+        brief_payload = json.loads(row["payload_json"])
+        stories = brief_payload.get("stories", [])
+        if not stories or not all(
+            story.get("story_id")
+            and story_fact_check_status(connection, story["story_id"])["ready"]
+            for story in stories
+        ):
+            continue
         results.append(store.enqueue(
             f"ai-draft:{brief_id}:{decision_id}",
             "draft_selected_brief",
@@ -144,6 +152,13 @@ def build_worker(database_path: str | Path, worker_id: str | None = None) -> Run
             if existing:
                 return {"status": "ALREADY_EXISTS", "draft_id": existing["draft_id"]}
             brief = json.loads(brief_row["payload_json"])
+            stories = brief.get("stories", [])
+            if not stories or not all(
+                story.get("story_id")
+                and story_fact_check_status(connection, story["story_id"])["ready"]
+                for story in stories
+            ):
+                return {"status": "SKIPPED", "reason": "Story fact-check evidence is not approved"}
             analysis = analyze_research_brief({"stories": brief["stories"]}, call_configured_model)
             script = generate_bilingual_script(brief, analysis, call_configured_model)
             draft_id = save_ai_script_draft(
