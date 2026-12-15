@@ -45,6 +45,10 @@ def load_user_credentials(config: YouTubeApiConfig, *, run_local_server=False):
     credentials=None
     if token_path.is_file():
         credentials=Credentials.from_authorized_user_file(str(token_path), list(config.required_scopes))
+    if credentials and not credentials.has_scopes(list(config.required_scopes)):
+        if not run_local_server:
+            raise RuntimeError("Saved token lacks required scopes. Explicit owner OAuth consent is required.")
+        credentials=None
     if credentials and credentials.expired and credentials.refresh_token:
         credentials.refresh(Request())
     if not credentials or not credentials.valid:
