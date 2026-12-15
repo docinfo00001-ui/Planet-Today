@@ -50,7 +50,7 @@ def setup_approved_draft():
     }]
     coverage_bn = [{
         "fact_id": "fact-1",
-        "excerpt": "প্রতিষ্ঠানটি একটি বিবৃতি প্রকাশ করেছে।",
+        "excerpt": "একটি সরকারি প্রতিষ্ঠান বিবৃতি প্রকাশ করেছে।",
         "alignment_status": "MATCHED",
         "entities": ["Public institution"],
         "quantities": [],
