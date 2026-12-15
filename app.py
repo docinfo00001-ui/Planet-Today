@@ -223,24 +223,29 @@ with newsroom_tab:
                                     f"{evidence['publisher']} · {evidence['assessment']} · {evidence['url']}"
                                 )
                                 st.write(evidence["excerpt"])
-                                if evidence["assessment"] == "UNREVIEWED":
-                                    with st.form(f"evidence_review_{evidence['evidence_id']}"):
-                                        assessment = st.selectbox(
-                                            "Assessment", ["SUPPORTS", "CONTRADICTS", "CONTEXT"],
-                                            key=f"assessment_{evidence['evidence_id']}",
-                                        )
-                                        evidence_reviewer = st.text_input(
-                                            "Evidence reviewer", value="newsroom-editor",
-                                            key=f"evidence_reviewer_{evidence['evidence_id']}",
-                                        )
-                                        if st.form_submit_button("Record evidence assessment"):
-                                            try:
-                                                review_claim_evidence(
-                                                    db, evidence["evidence_id"], assessment, evidence_reviewer
-                                                )
-                                                st.rerun()
-                                            except Exception as exc:
-                                                st.error(f"{type(exc).__name__}: {exc}")
+                                with st.form(f"evidence_review_{evidence['evidence_id']}"):
+                                    assessment_options = ["SUPPORTS", "CONTRADICTS", "CONTEXT"]
+                                    current_assessment = evidence["assessment"]
+                                    default_index = (
+                                        assessment_options.index(current_assessment)
+                                        if current_assessment in assessment_options else 0
+                                    )
+                                    assessment = st.selectbox(
+                                        "Assessment", assessment_options, index=default_index,
+                                        key=f"assessment_{evidence['evidence_id']}",
+                                    )
+                                    evidence_reviewer = st.text_input(
+                                        "Evidence reviewer", value="newsroom-editor",
+                                        key=f"evidence_reviewer_{evidence['evidence_id']}",
+                                    )
+                                    if st.form_submit_button("Record / update evidence assessment"):
+                                        try:
+                                            review_claim_evidence(
+                                                db, evidence["evidence_id"], assessment, evidence_reviewer
+                                            )
+                                            st.rerun()
+                                        except Exception as exc:
+                                            st.error(f"{type(exc).__name__}: {exc}")
                             if st.button("Evaluate claim", key=f"evaluate_{claim['claim_id']}"):
                                 try:
                                     claim_status = evaluate_claim(
