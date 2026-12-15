@@ -26,7 +26,7 @@ def test_register_feed_defaults_unreviewed_and_is_idempotent():
     assert (feed["status"], feed["active"], feed["reviewed_by"]) == ("UNREVIEWED", 1, None)
 
 
-@pytest.mark.parametrize("url", ["ftp://example.org/rss", "javascript:alert(1)", "/relative"])
+@pytest.mark.parametrize("url", ["http://example.org/rss", "ftp://example.org/rss", "javascript:alert(1)", "/relative"])
 def test_feed_registry_rejects_non_http_urls(url):
     c = connect_database(); initialize_database(c)
     with pytest.raises(ValueError):
