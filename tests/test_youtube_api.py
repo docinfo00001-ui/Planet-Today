@@ -30,3 +30,15 @@ def test_channel_identity_rejects_ambiguous_response():
     try: fetch_authenticated_channel(Service())
     except RuntimeError: pass
     else: raise AssertionError("Missing channel identity must fail closed")
+
+def test_missing_token_never_starts_oauth_without_explicit_opt_in(tmp_path):
+    from planet_today.youtube_api import load_user_credentials, YOUTUBE_READONLY_SCOPE
+    secrets=tmp_path/"client.json"
+    secrets.write_text('{"installed":{"client_id":"test","client_secret":"test","auth_uri":"https://example.test","token_uri":"https://example.test"}}')
+    config=YouTubeApiConfig(str(secrets),str(tmp_path/"token.json"),(YOUTUBE_READONLY_SCOPE,))
+    try:
+        load_user_credentials(config)
+    except RuntimeError as exc:
+        assert "Explicit owner OAuth consent" in str(exc)
+    else:
+        raise AssertionError("Missing token must not start OAuth or return credentials")
