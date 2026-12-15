@@ -87,6 +87,8 @@ def test_single_workflow_builds_and_qc_checks_both_mp4s_with_test_tts(tmp_path):
     assert set(result["quality_control"]) == {"en", "bn"}
     for language in ("en", "bn"):
         assert result["quality_control"][language]["status"] == "PASS"
+        assert result["videos"][language]["scene_count"] == 2
+        assert result["videos"][language]["scene_timing_method"] == "proportional_estimate"
         assert result["quality_control"][language]["metadata"]["video_codec"] == "h264"
         assert result["quality_control"][language]["metadata"]["audio_codec"] == "aac"
         assert result["quality_control"][language]["metadata"]["subtitle_codec"] == "mov_text"
