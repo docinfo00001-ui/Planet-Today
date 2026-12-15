@@ -1,9 +1,14 @@
 """Create traceable, renderer-compatible SVG title cards for approved stories."""
 from __future__ import annotations
+import hashlib
 import html
 import json
 import textwrap
 from pathlib import Path
+
+
+def _asset_sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def create_story_title_card(*, headline: str, language: str, story_id: str,
@@ -39,7 +44,8 @@ def create_story_title_card(*, headline: str, language: str, story_id: str,
     path.write_text(svg, encoding="utf-8")
     return {"path": str(path), "format": "svg", "language": language,
             "story_id": story_id, "source_ids": list(source_ids),
-            "attribution": attribution, "approved": True, "dimensions": [1280, 720]}
+            "attribution": attribution, "approved": True, "dimensions": [1280, 720],
+            "asset_sha256": _asset_sha256(path)}
 
 
 def write_visual_manifest(assets: list[dict], output_path: str | Path) -> None:
@@ -92,4 +98,5 @@ def create_story_fact_card(*, headline: str, fact_text: str, fact_id: str,
         "language": language, "story_id": story_id, "fact_id": fact_id,
         "source_ids": list(source_ids), "attribution": attribution,
         "approved": True, "dimensions": [1280, 720],
+        "asset_sha256": _asset_sha256(path),
     }
