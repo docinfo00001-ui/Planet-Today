@@ -278,9 +278,9 @@ with newsroom_tab:
                     story_status = story_fact_check_status(db, story_id)
                     story_statuses.append(story_status["ready"])
                     if story_status["ready"]:
-                        st.success("All recorded claims meet the two-publisher evidence threshold.")
+                        st.success("All active claims meet the two-publisher evidence threshold.")
                     else:
-                        st.warning("Fact-check incomplete: every material claim needs two distinct supporting publishers and no contradiction.")
+                        st.warning("Fact-check incomplete: every active material claim needs two distinct supporting publishers and no contradiction.")
                 fact_check_ready = bool(story_statuses) and all(story_statuses)
             if fact_check_ready:
                 st.success("Day 6 fact-check gate passed for all stories in this brief.")
