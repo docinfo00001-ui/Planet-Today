@@ -66,7 +66,7 @@ def enqueue_selected_brief_draft_tasks(connection, store: RuntimeTaskStore, *,
              AND NOT EXISTS (
                SELECT 1 FROM ai_script_drafts a WHERE a.brief_id=b.brief_id
              )
-           ORDER BY b.created_at,b.brief_id"""
+           ORDER BY b.generated_at,b.brief_id"""
     ).fetchall()
     results = []
     for row in rows:
