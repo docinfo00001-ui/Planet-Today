@@ -1,0 +1,70 @@
+import json
+from pathlib import Path
+from types import SimpleNamespace
+
+import scripts.verify_maya_runtime as verifier
+
+
+def test_runtime_preflight_reports_missing_maya_module(monkeypatch, capsys):
+    monkeypatch.setattr(verifier, "inspect_runtime", lambda: {
+        "maya_module_available": False,
+        "cuda_available": False,
+        "blocker": "maya3 module is not installed",
+    })
+
+    result = verifier.main([])
+
+    assert result == 2
+    report = json.loads(capsys.readouterr().out)
+    assert report["ready"] is False
+    assert report["blocker"] == "maya3 module is not installed"
+
+
+def test_runtime_preflight_runs_bilingual_inference_and_writes_valid_wavs(tmp_path, monkeypatch, capsys):
+    import numpy as np
+    import soundfile as sf
+
+    class FakeEngine:
+        def generate(self, text, *, lang, voice, normalize):
+            assert text.strip()
+            assert lang in {"en", "bn"}
+            assert voice
+            assert normalize is True
+            return np.zeros(2400, dtype="float32")
+
+    monkeypatch.setattr(verifier, "inspect_runtime", lambda: {
+        "maya_module_available": True,
+        "cuda_available": True,
+    })
+
+    result = verifier.main(
+        ["--run-inference", "--output-dir", str(tmp_path)],
+        engine_factory=FakeEngine,
+    )
+
+    assert result == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["ready"] is True
+    assert set(report["samples"]) == {"en", "bn"}
+    for language, item in report["samples"].items():
+        assert Path(item["path"]).is_file()
+        assert sf.info(item["path"]).samplerate == 24000
+        assert item["language"] == language
+
+
+def test_runtime_preflight_does_not_load_large_model_without_inference(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(verifier, "inspect_runtime", lambda: {
+        "maya_module_available": True,
+        "cuda_available": False,
+    })
+
+    def forbidden_load():
+        raise AssertionError("model must not load for a dependency-only check")
+
+    result = verifier.main([], engine_factory=forbidden_load)
+
+    assert result == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["ready"] is True
+    assert report["model_loaded"] is False
+    assert report["cuda_available"] is False
