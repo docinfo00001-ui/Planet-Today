@@ -93,3 +93,10 @@ def test_apply_fact_parity_review_rejects_missing_language_mapping():
         assert False, "both language versions are mandatory"
     except ValueError as exc:
         assert "both English and Bangla" in str(exc)
+
+
+def test_rejects_fact_excerpt_that_is_not_in_its_language_narration():
+    package = valid_package()
+    package["language_versions"]["bn"]["fact_coverage"][0]["excerpt"] = "The council approved 12 projects."
+    errors = validate_bilingual_script_package(package)
+    assert any("bn: fact-1 excerpt is not present in the narration" in error for error in errors)
