@@ -64,7 +64,9 @@ jobs:
       - name: Validate deployment security invariants
         env:
           PLANET_TODAY_ACCESS_PASSWORD: audit-only-ci-password
-        run: python scripts/validate_deployment.py
+        run: |
+          docker compose config --format json > /tmp/compose-config.json
+          python scripts/validate_deployment.py --config /tmp/compose-config.json
       - name: Build production image
         run: docker build --tag planet-today:audit .
 
