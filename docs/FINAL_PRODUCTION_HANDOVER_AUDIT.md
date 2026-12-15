@@ -21,11 +21,11 @@ A green CI result proves repository tests/build checks only. It does not prove r
 | 1 | Foundation/repository | Implemented in release candidate | Owner review and merge of release candidate |
 | 2 | Environment/configuration | Implemented; CI config checks | Real host secrets and runtime config verification |
 | 3 | Database/memory | Implemented | Production backup/restore drill on target host |
-| 4 | Supervisor/orchestration | Durable queue plus supervised reviewed-feed worker now wired; not full newsroom orchestration | Other newsroom task handlers, centralized scheduling/monitoring, and live restart/retry validation remain |
+| 4 | Supervisor/orchestration | Durable queue, supervised reviewed-feed collection and post-selection bilingual draft worker wired; not full newsroom orchestration | Other newsroom task handlers, centralized scheduling/monitoring, and live restart/retry validation remain |
 | 5 | Research/source collection | Reviewed RSS feeds can now be collected automatically every 15 minutes; briefs remain REVIEW_REQUIRED | Real source coverage, source freshness, attribution and failure handling sign-off |
 | 6 | Fact-check/evidence | Partial evidence/fact-check workflow | Human verification of every factual claim and source traceability on real stories |
 | 7 | Editorial selection/review | Review gate implemented | Owner/editor must perform real editorial decision |
-| 8 | Script writing | Bilingual script and parity structures exist | Human fact/script parity approval for each story |
+| 8 | Script writing | Bilingual script generation is queued automatically after human selection; exact language excerpts and human parity review remain | Human fact/script parity approval for each story |
 | 9 | Visual assets | Bilingual title cards plus source-traced fact-scene SVG graphics; Bengali Noto fonts included | Licensed editorial footage/photos, advanced animation/data visuals, rights evidence and human visual review |
 | 10 | Voice/narration | TTS adapter/integration path exists | Real Maya inference, Bangla/English pronunciation, voice quality and final audio sign-off |
 | 11 | Video assembly | FFmpeg multi-scene title+fact slideshow assembly with proportional scene timing and synthetic E2E test | Real-story playback review; confirm visual pacing against narration |
@@ -39,7 +39,7 @@ A green CI result proves repository tests/build checks only. It does not prove r
 
 ## Additional engineering work completed in the release candidate
 
-- Added a supervised background worker that schedules 15-minute collection jobs only for feeds explicitly marked REVIEWED and active. It re-checks feed approval at execution time, uses the durable idempotent queue, and records generated briefs as human-review-required. It does not approve stories or publish.
+- Added a supervised background worker that schedules 15-minute collection jobs only for feeds explicitly marked REVIEWED and active. It re-checks feed approval at execution time, uses the durable idempotent queue, and records generated briefs as human-review-required.\n- Added automatic bilingual AI analysis/script drafting after a human approves a research brief and selects it; this requires the configured Groq-compatible key and leaves output in DRAFT_REVIEW_REQUIRED with no parity sign-off or publication. The worker does not approve stories or publish.
 - Added worker tests for reviewed-feed filtering, idempotent schedule slots, restricted-feed re-check, and safe task execution.
 - Integrated structural SRT validation into media QC: sequential cues, valid timing, no overlaps, media-duration bounds, and exact caption/script text parity. QC explicitly reports proportional timing and that forced alignment remains unverified.
 - Added bilingual fact-scene SVG generation with canonical fact IDs/source provenance and multi-scene FFmpeg slideshow assembly; visual scene timing is explicitly estimated.
