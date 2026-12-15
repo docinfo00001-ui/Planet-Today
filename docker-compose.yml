@@ -90,6 +90,11 @@ services:
     volumes:
       - newsroom_data:/data
       - newsroom_backups:/backups
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
     depends_on:
       newsroom:
         condition: service_healthy
