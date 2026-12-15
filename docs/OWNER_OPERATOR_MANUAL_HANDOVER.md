@@ -73,3 +73,13 @@ This checklist contains only actions that require the owner's Google/YouTube ide
 - Audio metadata now records the exact approved script SHA-256, draft ID, editorial decision ID, source IDs and generated WAV SHA-256. Visual title/fact SVG assets now carry SHA-256 provenance; regression tests verify the hashes against the generated files.
 - These automated improvements do not remove the owner-only actions above. In particular, do not treat the Maya adapter or CI media tests as proof of live GPU inference, human listening review, subtitle alignment, rights clearance, OAuth consent, production hosting or publication approval.
 - PR #23 remains Draft/Open/unmerged. No upload or publication is authorized by this update.
+
+
+## Superseding engineering verification — 2026-12-15 (exact current PR head)
+
+- Exact PR #23 head: `424db50635a845675653f40f7b5cf3c95a2b9c2e`.
+- Python Tests run `49560278352`: PASS; full tests, deployment manifest validation, production Docker image build, Streamlit startup smoke test, and Groq access preflight without inference all completed successfully.
+- Parallel Audit Team run `49560287269`: PASS; reliability, security/dependency, deployment, code-quality, and audit-summary jobs all completed successfully.
+- Machine-readable audit artifact ID: `16891455230`; SHA-256: `9db60a650f67c1904f2c4a73360b7d1c6e8bb846ed473b2fd6bd41b7d2c355f5`.
+- No owner action is needed to repeat repository tests. The actual owner-only actions remain those listed above: host provisioning and secrets, Google OAuth consent/channel identity, real human editorial/rights/voice/subtitle/media review, operational restore/monitoring/rollback drills, exact-package approval, and a separate public-release approval.
+- PR #23 remains Draft/Open/unmerged. No deployment, OAuth consent, upload, or publication was performed by this verification update.
