@@ -93,7 +93,10 @@ jobs:
     steps:
       - name: Build run report
         env:
-          COMMIT_SHA: ${{ github.sha }}
+          TESTED_COMMIT_SHA: ${{ github.sha }}
+          SOURCE_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          BASE_COMMIT_SHA: ${{ github.event.pull_request.base.sha || '' }}
+          EVENT_NAME: ${{ github.event_name }}
           RUN_ID: ${{ github.run_id }}
           RELIABILITY: ${{ needs.reliability.result }}
           SECURITY: ${{ needs.security.result }}
@@ -109,7 +112,10 @@ jobs:
               "code_quality": os.environ["CODE_QUALITY"],
           }
           report = {
-              "commit_sha": os.environ["COMMIT_SHA"],
+              "tested_commit_sha": os.environ["TESTED_COMMIT_SHA"],
+              "source_head_sha": os.environ["SOURCE_HEAD_SHA"],
+              "base_commit_sha": os.environ["BASE_COMMIT_SHA"],
+              "event": os.environ["EVENT_NAME"],
               "workflow_run_id": os.environ["RUN_ID"],
               "lanes": lanes,
               "overall": "PASS" if all(v == "success" for v in lanes.values()) else "FAIL_OR_BLOCKED",
