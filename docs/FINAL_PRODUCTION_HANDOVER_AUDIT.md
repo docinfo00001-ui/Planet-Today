@@ -27,7 +27,7 @@ A green CI result proves repository tests/build checks only. It does not prove r
 | 7 | Editorial selection/review | Review gate implemented | Owner/editor must perform real editorial decision |
 | 8 | Script writing | Bilingual script generation is queued automatically after human selection; exact language excerpts and human parity review remain | Human fact/script parity approval for each story |
 | 9 | Visual assets | Bilingual title cards plus source-traced fact-scene SVG graphics; Bengali Noto fonts included | Licensed editorial footage/photos, advanced animation/data visuals, rights evidence and human visual review |
-| 10 | Voice/narration | TTS adapter/integration path exists | Real Maya inference, Bangla/English pronunciation, voice quality and final audio sign-off |
+| 10 | Voice/narration | TTS adapter and approval-triggered review-only production preview exist | Real Maya inference, Bangla/English pronunciation, voice quality and final audio sign-off |
 | 11 | Video assembly | FFmpeg multi-scene title+fact slideshow assembly with proportional scene timing and synthetic E2E test | Real-story playback review; confirm visual pacing against narration |
 | 12 | Quality control | Technical media QC plus SRT structure/timeline/text parity checks | Forced audio alignment, source truth, visual rights and bilingual human QC |
 | 13 | YouTube API | OAuth/API client and tests integrated | Owner OAuth consent, channel identity verification and live read-only API smoke test |
@@ -41,6 +41,7 @@ A green CI result proves repository tests/build checks only. It does not prove r
 
 - Added a supervised background worker that schedules 15-minute collection jobs only for feeds explicitly marked REVIEWED and active. It re-checks feed approval at execution time, uses the durable idempotent queue, and records generated briefs as human-review-required.
 - Added automatic bilingual AI analysis/script drafting after a human approves a research brief and selects it; this requires the configured Groq-compatible key and leaves output in DRAFT_REVIEW_REQUIRED with no parity sign-off or publication. The worker does not approve stories or publish.
+- Approving a parity-reviewed script for production now triggers the review-only audio/video workflow automatically; if the Maya runtime is unavailable, the workflow returns a blocker and can be retried after runtime setup.
 - Added worker tests for reviewed-feed filtering, idempotent schedule slots, restricted-feed re-check, and safe task execution.
 - Integrated structural SRT validation into media QC: sequential cues, valid timing, no overlaps, media-duration bounds, and exact caption/script text parity. QC explicitly reports proportional timing and that forced alignment remains unverified.
 - Added bilingual fact-scene SVG generation with canonical fact IDs/source provenance and multi-scene FFmpeg slideshow assembly; visual scene timing is explicitly estimated.
