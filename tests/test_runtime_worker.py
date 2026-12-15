@@ -117,3 +117,93 @@ def test_worker_skips_feed_if_it_was_restricted_after_enqueue(tmp_path, monkeypa
     assert result["result"]["status"] == "SKIPPED"
     assert store.get(task["task_id"])["status"] == "COMPLETED"
     db.close()
+
+
+def _add_selected_brief(connection):
+    import json
+    from planet_today.editorial_selection import record_editorial_decision
+    from planet_today.research_subsystem import review_research_brief
+
+    brief = {"stories": [{
+        "story_id": "story-1", "title": "Verified source report",
+        "summary": "A public institution issued a statement.",
+        "sources": [{"source_id": "source-1", "publisher": "Example",
+                     "url": "https://example.org/story"}],
+    }]}
+    connection.execute(
+        "INSERT INTO research_briefs (brief_id,candidate_title,payload_json) VALUES (?,?,?)",
+        ("brief-script-1", "Verified source report", json.dumps(brief)),
+    )
+    connection.commit()
+    review_research_brief(connection, "brief-script-1", "APPROVED", "editor", "Reviewed")
+    return record_editorial_decision(
+        connection, "brief-script-1", "SELECTED", "editor", 5, "Selected for bilingual draft"
+    )
+
+
+def test_script_scheduler_requires_configured_llm_and_selected_approved_brief(tmp_path, monkeypatch):
+    path = tmp_path / "script-worker.sqlite3"
+    db = _database(path)
+    decision_id = _add_selected_brief(db)
+    store = RuntimeTaskStore(path)
+
+    monkeypatch.delenv("PLANET_TODAY_LLM_API_KEY", raising=False)
+    assert enqueue_selected_brief_draft_tasks(db, store, now=1800) == []
+
+    monkeypatch.setenv("PLANET_TODAY_LLM_API_KEY", "test-key")
+    results = enqueue_selected_brief_draft_tasks(db, store, now=1800)
+
+    assert len(results) == 1
+    task = store.get(results[0]["task_id"])
+    assert task["task_type"] == "draft_selected_brief"
+    assert task["payload"] == {"brief_id": "brief-script-1", "decision_id": decision_id}
+
+
+def test_worker_generates_unapproved_bilingual_script_draft_after_selection(tmp_path, monkeypatch):
+    import json
+    import scripts.runtime_worker as runtime_worker
+
+    path = tmp_path / "script-worker.sqlite3"
+    db = _database(path)
+    decision_id = _add_selected_brief(db)
+    store = RuntimeTaskStore(path)
+    store.enqueue(
+        f"ai-draft:brief-script-1:{decision_id}",
+        "draft_selected_brief",
+        {"brief_id": "brief-script-1", "decision_id": decision_id},
+        now=10,
+    )
+    monkeypatch.setenv("PLANET_TODAY_LLM_API_KEY", "test-key")
+
+    def fake_model(prompt):
+        if "research analyst" in prompt.lower():
+            return json.dumps({
+                "summary": "A public institution issued a statement.",
+                "key_points": [{"point": "Statement issued", "source_ids": ["source-1"]}],
+                "disagreements": [], "unknowns": [], "follow_up_questions": [],
+                "confidence": "LOW", "editorial_warning": "Human review required",
+            })
+        return json.dumps({
+            "en": {"headline": "Institution issues statement",
+                   "narration": "A public institution issued a statement.",
+                   "source_ids": ["source-1"]},
+            "bn": {"headline": "প্রতিষ্ঠান বিবৃতি প্রকাশ করেছে",
+                   "narration": "একটি প্রতিষ্ঠান বিবৃতি প্রকাশ করেছে।",
+                   "source_ids": ["source-1"]},
+        })
+
+    monkeypatch.setattr(runtime_worker, "call_configured_model", fake_model)
+    worker = runtime_worker.build_worker(path, "script-worker")
+    result = worker.run_once(now=10)
+
+    draft = db.execute(
+        "SELECT status,script_json FROM ai_script_drafts WHERE brief_id='brief-script-1'"
+    ).fetchone()
+    script = json.loads(draft["script_json"])
+
+    assert result["status"] == "COMPLETED"
+    assert draft["status"] == "DRAFT_REVIEW_REQUIRED"
+    assert set(script["languages"]) == {"en", "bn"}
+    assert script["human_review_required"] is True
+    assert script["publication_status"] == "NOT_PUBLISHED"
+    assert "parity_review" not in script
