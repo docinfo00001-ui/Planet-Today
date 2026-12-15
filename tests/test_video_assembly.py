@@ -1,4 +1,5 @@
 import json
+import math
 import shutil
 import subprocess
 import wave
@@ -70,3 +71,23 @@ def test_video_assembly_refuses_unapproved_story_package(tmp_path):
             image_path=image, audio_path=audio, captions_path=captions,
             output_path=tmp_path / "blocked.mp4", language="en",
         )
+
+@pytest.mark.parametrize("duration", [math.nan, math.inf, -math.inf, 0.0, -1.0, True])
+def test_multi_scene_video_rejects_non_finite_or_non_positive_scene_durations(tmp_path, duration):
+    image, audio, captions = _write_test_inputs(tmp_path)
+    second_image = tmp_path / "scene-two.ppm"
+    shutil.copyfile(image, second_image)
+
+    with pytest.raises(ValueError, match="positive finite duration"):
+        assemble_video(
+            image_path=image,
+            audio_path=audio,
+            captions_path=captions,
+            output_path=tmp_path / "invalid-scenes.mp4",
+            language="en",
+            editorial_approved=True,
+            scene_images=[image, second_image],
+            scene_durations=[duration, 1.0],
+        )
+    assert not (tmp_path / "invalid-scenes.mp4").exists()
+
