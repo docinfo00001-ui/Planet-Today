@@ -197,3 +197,19 @@ CI PASS certifies this exact repository head and the listed automated checks onl
 - Verification: Parallel Audit Team run `49586159741` PASS on that exact SHA. Reliability auditor (runtime regression and full suite), security/dependency auditor, code-quality auditor, deployment auditor (Compose validation, security invariants and production Docker image build), and audit evidence summary all passed. Audit artifact ID `16901743384`, SHA-256 `e99e906cb1da956d6d0cb82d0e11eaea562e0396c97cdd0152d9ef60abe32229`.
 - This verifies repository behavior and container build only. No live host backup has run; off-site replication, alert delivery and restore drills remain unverified and require the real host.
 - PR #23 remains Draft/Open/unmerged. No deployment, OAuth, upload or publication occurred.
+
+## Superseding exact-head verification — 2026-12-15 (commit 3d61f8a5)
+
+This section supersedes earlier statements in this document that identify older commits as the latest CI-verified baseline.
+
+- Exact PR #23 head verified: `3d61f8a5074e4144ef12313cac07b4fd03e388b6`.
+- Python Tests pull_request run `49587558645`: completed SUCCESS; `groq-auth-check` and `test` jobs both succeeded.
+- Parallel Audit Team push run `49587541265`: completed SUCCESS; Reliability, Code Quality, Deployment, Security and Dependency, and Audit Evidence Summary jobs all succeeded.
+- Parallel Audit Team pull_request run `49587558643`: completed SUCCESS; the same five audit jobs all succeeded.
+- The README development-install instructions now distinguish runtime dependencies from development/test dependencies; pytest is installed through `requirements-dev.txt`.
+- PR #23 remains OPEN and DRAFT; it has not been merged. Production deployment remains NOT DEPLOYED. No Google OAuth consent, YouTube upload, or publication has been performed.
+- These green workflows verify the repository state at the exact SHA above. They do not certify real Maya inference, bilingual human audio review, factual/editorial approval, visual rights, forced caption alignment, persistent host deployment, off-site backup/restore, monitoring, rollback, live OAuth/channel identity, Analytics, or owner launch approval.
+
+## Remaining acceptance status
+
+The original 18-stage roadmap remains unchanged. Repository implementation and automated verification have advanced, but the project is not launch-ready until the outstanding real-world and owner-controlled acceptance evidence listed above is collected. Keep PR #23 unmerged and all publishing gates closed until explicit owner authorization.
