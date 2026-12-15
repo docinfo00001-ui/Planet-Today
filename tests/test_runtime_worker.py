@@ -129,8 +129,12 @@ def _add_selected_brief(connection, *, fact_checked=True):
     brief = {"stories": [{
         "story_id": "story-1", "title": "Verified source report",
         "summary": "A public institution issued a statement.",
-        "sources": [{"source_id": "source-1", "publisher": "Example",
-                     "url": "https://example.org/story"}],
+        "sources": [
+            {"source_id": "script-source-1", "publisher": "Publisher A",
+             "url": "https://publisher-1.example/story"},
+            {"source_id": "script-source-2", "publisher": "Publisher B",
+             "url": "https://publisher-2.example/story"},
+        ],
     }]}
     connection.execute("INSERT INTO stories (story_id,title) VALUES ('story-1','Verified source report')")
     for index, publisher in enumerate(("Publisher A", "Publisher B"), start=1):
@@ -196,7 +200,7 @@ def test_worker_generates_unapproved_bilingual_script_draft_after_selection(tmp_
         if "research analyst" in prompt.lower():
             return json.dumps({
                 "summary": "A public institution issued a statement.",
-                "key_points": [{"point": "Statement issued", "source_ids": ["source-1"]}],
+                "key_points": [{"point": "Statement issued", "source_ids": ["script-source-1", "script-source-2"]}],
                 "disagreements": [], "unknowns": [], "follow_up_questions": [],
                 "confidence": "LOW", "editorial_warning": "Human review required",
             })
