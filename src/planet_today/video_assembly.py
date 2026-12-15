@@ -1,5 +1,6 @@
 """Render review-only MP4s from approved bilingual scene graphics, narration and captions."""
 from __future__ import annotations
+import math
 import shutil
 import subprocess
 from pathlib import Path
@@ -26,8 +27,14 @@ def assemble_video(*, image_path: str | Path, audio_path: str | Path,
         if not scene.is_file() or scene.stat().st_size == 0:
             raise ValueError(f"Scene image is missing or empty: {scene}")
     if scene_durations is not None:
-        if len(scene_durations) != len(scenes) or any(float(value) <= 0 for value in scene_durations):
-            raise ValueError("Each scene requires a positive duration")
+        if len(scene_durations) != len(scenes) or any(
+            not isinstance(value, (int, float))
+            or isinstance(value, bool)
+            or not math.isfinite(value)
+            or value <= 0
+            for value in scene_durations
+        ):
+            raise ValueError("Each scene requires a positive finite duration")
     elif len(scenes) > 1:
         raise ValueError("Multi-scene video requires an explicit duration for every scene")
 
