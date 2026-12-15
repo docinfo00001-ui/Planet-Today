@@ -200,11 +200,17 @@ class RuntimeWorker:
 
         stop_heartbeat = threading.Event()
         lease_lost = threading.Event()
+        # Use the caller's lease-time domain (also deterministic in tests),
+        # advancing it with monotonic elapsed time while the handler runs.
+        started_monotonic = time.monotonic()
+
+        def lease_now():
+            return now + (time.monotonic() - started_monotonic)
 
         def keep_lease_alive():
             interval = max(0.1, self.lease_seconds / 3)
             while not stop_heartbeat.wait(interval):
-                current_time = time.time()
+                current_time = lease_now()
                 try:
                     renewed = self.store.renew_lease(
                         task["task_id"], self.worker_id, now=current_time,
@@ -228,7 +234,7 @@ class RuntimeWorker:
             if lease_lost.is_set():
                 return {"status":"LOST_LEASE","task_id":task["task_id"]}
             error=f"{type(exc).__name__}: {exc}"
-            status=self.store.fail(task["task_id"],self.worker_id,error,now=time.time(),
+            status=self.store.fail(task["task_id"],self.worker_id,error,now=lease_now(),
                                    retry_delay_seconds=self.retry_delay_seconds)
             return {"status":status,"task_id":task["task_id"],"error":error}
         finally:
@@ -237,5 +243,5 @@ class RuntimeWorker:
 
         if lease_lost.is_set():
             return {"status":"LOST_LEASE","task_id":task["task_id"]}
-        self.store.complete(task["task_id"],self.worker_id,now=time.time())
+        self.store.complete(task["task_id"],self.worker_id,now=lease_now())
         return {"status":"COMPLETED","task_id":task["task_id"],"result":result}
