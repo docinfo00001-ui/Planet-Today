@@ -169,3 +169,15 @@ This section supersedes all older statements above about the latest branch head 
 - Remaining external acceptance gates remain: live Maya GPU inference and bilingual voice review; real-story factual/editorial and visual-rights review; actual MP4 playback and forced-alignment subtitle sync; owner OAuth/channel verification; persistent host, off-site backup, monitoring, restore/rollback drills; exact-package owner approval and separate public-release authorization.
 
 CI PASS certifies this exact repository head and the listed automated checks only. It does not mean production-deployed, launch-ready, or published.
+
+
+## Supervisor persistence finding and verified correction — 2026-12-15
+
+- Finding: `PT-AUDIT-20261215-002` · Severity: P2 · State: FIXED_AND_CI_VERIFIED.
+- Root cause: `Supervisor.__init__` created a new empty in-memory `AgentRegistry` on every process start, even though agent definitions were persisted in SQLite. After a restart, valid previously registered agents appeared unknown and could not be assigned to new tasks.
+- Reproduction: test-only commit `068025128c367f64069d0cc7b001dceb6f138ca3`; Python Tests run `49584589526` failed exactly the new restart/rehydration test (188 passed, 1 failed). The failure showed `KeyError: Unknown agent: research` after reopening the same SQLite database.
+- Correction: commit `7e9ba791a7bd071d5192f3185e7e349e0bf617a1` reloads persisted agent ID, name, role and enabled state into the registry during Supervisor initialization.
+- Regression verification: Python Tests run `49584849624` passed, with `189 passed in 4.78s`; deployment manifest validation, production Docker image build, and Streamlit startup smoke test also passed.
+- Parallel Audit Team run `49584849620` passed all five jobs: Reliability, Security/Dependencies, Deployment, Code Quality and Audit Evidence Summary. Audit artifact ID `16901468321`, SHA-256 `239f78e0f237952d20313cae6cf90ce2efd1982d9b60115b3aaaf61747f2d5b7`.
+- This closes the registry rehydration defect for repository behavior. It does not turn the Supervisor into a full autonomous newsroom orchestrator: current worker handlers remain scoped to reviewed-feed collection and selected-brief draft generation. Additional task handlers and live host restart/lease/monitoring drills remain outstanding.
+- PR #23 remains Draft/Open/unmerged. No production deployment, OAuth, upload or publication occurred.
