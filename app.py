@@ -4,6 +4,7 @@ from __future__ import annotations
 import hmac
 import json
 import os
+from uuid import uuid4
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -11,12 +12,15 @@ import streamlit as st
 
 from planet_today.ai_script_drafts import list_ai_script_drafts, review_ai_script_draft
 from planet_today.database import connect_database, initialize_database
+from planet_today.fact_checking import create_claim, evaluate_claim, story_fact_check_status
 from planet_today.editorial_selection import record_editorial_decision
 from planet_today.research_subsystem import (
     list_research_briefs, review_research_brief, run_live_research_cycle,
 )
 from planet_today.script_acceptance import apply_fact_parity_review
-from planet_today.source_registry import list_feeds, register_feed, review_feed
+from planet_today.source_registry import (
+    add_claim_evidence, list_feeds, register_feed, review_claim_evidence, review_feed,
+)
 from planet_today.newsroom_workflow import run_approved_newsroom_workflow
 from planet_today.runtime_queue import RuntimeTaskStore
 
@@ -140,6 +144,127 @@ with newsroom_tab:
                 st.write(story.get("summary") or "No RSS summary supplied.")
                 for source in story.get("sources", []):
                     st.markdown(f"- [{source.get('publisher') or 'Source'}]({source.get('url')})")
+        fact_check_ready = False
+        if brief.get("editorial_status") == "APPROVED":
+            with st.expander("Day 6 · Claim evidence review", expanded=True):
+                story_statuses = []
+                st.caption(
+                    "Create every material factual claim, attach exact source excerpts, and assess each one. "
+                    "A claim needs two distinct supporting publishers and no contradiction. Publisher names "
+                    "are not proof of separate ownership; verify independence manually."
+                )
+                for story in brief.get("stories", []):
+                    story_id = story.get("story_id")
+                    if not story_id:
+                        st.error("Story is missing a stable story_id; fact-checking is blocked.")
+                        story_statuses.append(False)
+                        continue
+                    st.markdown(f"**{story.get('title', story_id)}**")
+                    source_rows = db.execute(
+                        "SELECT source_id,publisher,url FROM sources WHERE story_id=? ORDER BY publisher,source_id",
+                        (story_id,),
+                    ).fetchall()
+                    with st.form(f"claim_create_{story_id}"):
+                        claim_text = st.text_area(
+                            "Material factual claim", key=f"claim_text_{story_id}",
+                            placeholder="Write one specific, testable factual claim.",
+                        )
+                        claim_reviewer = st.text_input(
+                            "Claim reviewer", value="newsroom-editor", key=f"claim_reviewer_{story_id}"
+                        )
+                        add_claim = st.form_submit_button("Add claim")
+                        if add_claim:
+                            try:
+                                create_claim(db, f"claim_{uuid4().hex}", story_id, claim_text)
+                                st.success("Claim recorded. Add source evidence below.")
+                                st.rerun()
+                            except Exception as exc:
+                                st.error(f"{type(exc).__name__}: {exc}")
+
+                    claims = db.execute(
+                        "SELECT claim_id,claim_text,verification_status FROM claims WHERE story_id=? ORDER BY claim_id",
+                        (story_id,),
+                    ).fetchall()
+                    if not claims:
+                        st.warning("No claims recorded yet; this story cannot be selected for script drafting.")
+                    source_options = {
+                        f"{row['publisher']} · {row['url']}": row["source_id"]
+                        for row in source_rows
+                    }
+                    for claim in claims:
+                        with st.container(border=True):
+                            st.write(f"**Claim:** {claim['claim_text']}")
+                            st.caption(f"Status: {claim['verification_status']}")
+                            if source_options:
+                                with st.form(f"evidence_add_{claim['claim_id']}"):
+                                    source_label = st.selectbox(
+                                        "Source", list(source_options),
+                                        key=f"evidence_source_{claim['claim_id']}",
+                                    )
+                                    excerpt = st.text_area(
+                                        "Exact evidence excerpt",
+                                        key=f"evidence_excerpt_{claim['claim_id']}",
+                                    )
+                                    add_evidence = st.form_submit_button("Attach evidence")
+                                    if add_evidence:
+                                        try:
+                                            add_claim_evidence(
+                                                db, claim["claim_id"], source_options[source_label], excerpt
+                                            )
+                                            st.rerun()
+                                        except Exception as exc:
+                                            st.error(f"{type(exc).__name__}: {exc}")
+                            evidence_rows = db.execute(
+                                """SELECT ce.evidence_id,ce.source_id,ce.excerpt,ce.assessment,
+                                          ce.reviewer,s.publisher,s.url
+                                   FROM claim_evidence ce JOIN sources s ON s.source_id=ce.source_id
+                                   WHERE ce.claim_id=? ORDER BY ce.source_id""",
+                                (claim["claim_id"],),
+                            ).fetchall()
+                            for evidence in evidence_rows:
+                                st.caption(
+                                    f"{evidence['publisher']} · {evidence['assessment']} · {evidence['url']}"
+                                )
+                                st.write(evidence["excerpt"])
+                                if evidence["assessment"] == "UNREVIEWED":
+                                    with st.form(f"evidence_review_{evidence['evidence_id']}"):
+                                        assessment = st.selectbox(
+                                            "Assessment", ["SUPPORTS", "CONTRADICTS", "CONTEXT"],
+                                            key=f"assessment_{evidence['evidence_id']}",
+                                        )
+                                        evidence_reviewer = st.text_input(
+                                            "Evidence reviewer", value="newsroom-editor",
+                                            key=f"evidence_reviewer_{evidence['evidence_id']}",
+                                        )
+                                        if st.form_submit_button("Record evidence assessment"):
+                                            try:
+                                                review_claim_evidence(
+                                                    db, evidence["evidence_id"], assessment, evidence_reviewer
+                                                )
+                                                st.rerun()
+                                            except Exception as exc:
+                                                st.error(f"{type(exc).__name__}: {exc}")
+                            if st.button("Evaluate claim", key=f"evaluate_{claim['claim_id']}"):
+                                try:
+                                    claim_status = evaluate_claim(
+                                        db, claim["claim_id"], "newsroom-editor"
+                                    )
+                                    st.json(claim_status)
+                                    st.rerun()
+                                except Exception as exc:
+                                    st.error(f"{type(exc).__name__}: {exc}")
+                    story_status = story_fact_check_status(db, story_id)
+                    story_statuses.append(story_status["ready"])
+                    if story_status["ready"]:
+                        st.success("All recorded claims meet the two-publisher evidence threshold.")
+                    else:
+                        st.warning("Fact-check incomplete: every material claim needs two distinct supporting publishers and no contradiction.")
+                fact_check_ready = bool(story_statuses) and all(story_statuses)
+            if fact_check_ready:
+                st.success("Day 6 fact-check gate passed for all stories in this brief.")
+            else:
+                st.warning("Day 7 selection is locked until all stories pass the Day 6 fact-check gate.")
+
         if brief.get("editorial_status") == "REVIEW_REQUIRED":
             reviewer = st.text_input("Editor name", value="newsroom-editor", key="brief_reviewer")
             if st.button("Approve this research brief", type="primary"):
@@ -152,14 +277,17 @@ with newsroom_tab:
             ).fetchone()
             if decisions is None or decisions["decision"] != "SELECTED":
                 reviewer = st.text_input("Editorial reviewer", value="newsroom-editor", key="decision_reviewer")
-                if st.button("Select for script drafting", type="primary"):
-                    record_editorial_decision(db, brief_id, "SELECTED", reviewer, 5, "Selected for bilingual AI draft.")
+                if st.button("Select for script drafting", type="primary", disabled=not fact_check_ready):
+                    record_editorial_decision(db, brief_id, "SELECTED", reviewer, 5, "Selected after supported fact-check evidence.")
                     st.rerun()
             else:
-                st.success(
-                    "Selected by editor. The background worker automatically creates the "
-                    "English + Bangla AI draft; it remains DRAFT_REVIEW_REQUIRED until a human reviews it."
-                )
+                if fact_check_ready:
+                    st.success(
+                        "Selected by editor. The background worker automatically creates the "
+                        "English + Bangla AI draft; it remains DRAFT_REVIEW_REQUIRED until a human reviews it."
+                    )
+                else:
+                    st.warning("Story is selected, but the worker will not draft until the Day 6 fact-check gate passes.")
                 existing_draft = db.execute(
                     """SELECT draft_id,status FROM ai_script_drafts
                        WHERE brief_id=? ORDER BY created_at DESC,rowid DESC LIMIT 1""",
