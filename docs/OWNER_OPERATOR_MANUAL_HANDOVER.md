@@ -14,7 +14,7 @@ This checklist contains only actions that require the owner's Google/YouTube ide
 
 ## Real TTS and bilingual production
 
-- [ ] Provide a dedicated Linux runtime for the official Maya 2 Native `maya3` engine. Upstream currently documents Python 3.10–3.12, an NVIDIA GPU with CUDA 12.8-compatible driver and at least 8 GB VRAM. Start with `max_seats=1`; the published single-seat peak is about 9.2 GB plus CUDA context, so 12 GB or more is a safer target. The standard Planet Today Docker image intentionally does not download model weights or install the large GPU dependency stack.
+- [ ] Provide a dedicated Linux runtime for the official Maya 2 Native `maya3` engine. Upstream currently documents Python 3.10–3.12, an NVIDIA GPU with CUDA 12.8-compatible driver and at least 8 GB VRAM. Start with `max_seats=1`; the published single-seat peak is about 9.2 GB plus CUDA context, so 12 GB or more is a safer target. The standard Planet Today Docker image intentionally does not download model weights or install the large GPU dependency stack. Important architecture note: the current application adapter loads Maya in-process (`Maya3TTS.from_pretrained`); a separate GPU machine/service is not yet connected to the app. Therefore install the engine in the actual GPU-enabled runtime that executes the Planet Today app, or treat a separate GPU server as blocked until a remote TTS client/endpoint adapter is implemented and tested. Installing Maya in an unrelated host environment will not make the Dockerized app able to use it.
 - [ ] Install the official engine in a dedicated compatible environment (keep its CUDA/PyTorch stack isolated from the lightweight newsroom image):
   ```bash
   git clone https://github.com/MayaResearch/maya2-native maya3
