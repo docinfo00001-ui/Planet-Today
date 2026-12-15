@@ -7,15 +7,15 @@ This document maps the unchanged 18-stage master roadmap to the actual repositor
 | 1 | Foundation and repository | Repository, project configuration, README and CI foundation | Clean checkout and CI |
 | 2 | Development environment and configuration | Python environment, SQLite development foundation, GitHub Actions | Dependency install, compile, tests |
 | 3 | Data, database, and memory design | SQLite schema, provenance, evidence and audit tables | Schema/idempotency/FK tests; backup/restore test still required |
-| 4 | Central Supervisor and task orchestration | Agent registry, task lifecycle and SQLite Supervisor service | Persisted task lifecycle and audit tests; full queue/scheduler/retry/health runtime still required |
+| 4 | Central Supervisor and task orchestration | Agent registry, task lifecycle, durable SQLite queue, worker leases/retries, and supervised reviewed-feed plus post-selection bilingual-draft handlers | Remaining newsroom task handlers, centralized orchestration across every stage, and live restart/retry validation |
 | 5 | Research and source collection | Reviewed-feed registry, guarded RSS connector, research briefs, AI analyst adapter | Real permitted feed ingestion and analyst run; editorial review |
 | 6 | Fact-checking and evidence management | Claims, source-linked evidence, human assessments and conservative verdicts | Claim-level evidence review; no automated truth claims |
 | 7 | Editorial selection and review | Append-only editorial decisions with reviewer, rationale and priority | Approved research brief plus selected editorial decision |
 | 8 | Script writing | Bilingual script drafts, fact ledger, source/entity/quantity coverage and editor parity attestation | Both languages, same facts and provenance, editor sign-off |
-| 9 | Visual asset preparation | Attributed SVG title-card generation | Asset provenance/rights and visual review; full multi-scene graphics/footage pipeline is a separate acceptance item |
+| 9 | Visual asset preparation | Bilingual title cards and source-traced fact-scene SVG graphics are assembled into multi-scene slideshows | Licensed editorial footage/photos, advanced motion/data graphics, rights evidence and human visual review |
 | 10 | Voice and narration | Maya 2 Native adapter | Real compatible-runtime inference and human listening review in both languages; synthetic test audio is not acceptance |
-| 11 | Video assembly | FFmpeg MP4 assembly with audio and subtitle stream | Real bilingual assets produce playable MP4s |
-| 12 | Quality control | ffprobe technical media checks and review gates | Technical QC plus human checks for facts, voice, visuals, subtitle timing and final owner approval |
+| 11 | Video assembly | FFmpeg title+fact multi-scene MP4 assembly with audio/subtitle stream and proportional scene timing | Real bilingual assets produce playable MP4s; human pacing/playback review and audio-alignment evidence |
+| 12 | Quality control | ffprobe technical media checks, SRT structure/timeline/script-text parity checks and review gates; forced alignment is explicitly unverified | Technical QC plus human checks for facts, voice, visuals, subtitle synchronization and final owner approval |
 
 ## Cross-stage contract
 1. One story/brief and one selected editorial decision are the common parent for both language outputs.
