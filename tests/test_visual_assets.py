@@ -67,8 +67,8 @@ def test_title_card_records_integrity_hash_and_source_provenance(tmp_path):
 
 
 def test_fact_scene_rejects_text_that_would_overlap_provenance_footer(tmp_path):
-    # Seven wrapped lines extend into the source/attribution footer region.
-    long_fact = " ".join(["fact"] * 70)
+    # Six wrapped lines leave insufficient clearance above the provenance footer.
+    long_fact = " ".join(["fact"] * 60)
     with pytest.raises(ValueError, match="too long"):
         create_story_fact_card(
             headline="A verified headline", fact_text=long_fact,
