@@ -46,12 +46,12 @@ A green CI result proves repository tests/build checks only. It does not prove r
 - Integrated structural SRT validation into media QC: sequential cues, valid timing, no overlaps, media-duration bounds, and exact caption/script text parity. QC explicitly reports proportional timing and that forced alignment remains unverified.
 - Added bilingual fact-scene SVG generation with canonical fact IDs/source provenance and multi-scene FFmpeg slideshow assembly; visual scene timing is explicitly estimated.
 - Hardened Compose ingress by binding Streamlit to host loopback only. Worker and backup containers use read-only root filesystems and no-new-privileges.
-- Added a deployment validator and CI gate for loopback ingress, persistent volumes, worker/backup services, and container hardening.
+- Added a deployment validator and CI gate for loopback ingress, persistent volumes, worker/backup services, and container hardening; the runtime worker now has its own process healthcheck.
 - Queue health now degrades when terminal failures or expired leases exist; the newsroom sidebar surfaces failed task and lease counts.
 
 ## Verified automated evidence
 
-- Integrated release-candidate run #49534577158 on code-equivalent SHA `3091e6371c252669e7b75777e08ccf088e11698e` passed all 146 tests, Compose security validation, Docker image build, and Streamlit startup smoke test. A newer run is required after subsequent queue-health code changes.
+- Integrated release-candidate run #49538610756 on SHA `fae79b1b0c9614b977fe9dcb7ed412a1c3ea9512` passed **162 tests**, Compose security validation, Docker image build, and Streamlit startup smoke test. The latest commit adds a runtime-worker process healthcheck; its fresh CI run #49539008374 is in progress.
 
 - Day 15 dependency-alignment PR and push runs: test and Groq authentication jobs passed.
 - Day 16–18 dependency-alignment PR and push runs: test and Groq authentication jobs passed.
