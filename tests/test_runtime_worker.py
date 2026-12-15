@@ -267,3 +267,71 @@ def test_worker_rechecks_fact_check_evidence_before_drafting(tmp_path, monkeypat
     assert result["status"] == "COMPLETED"
     assert result["result"]["status"] == "SKIPPED"
     assert "fact-check evidence" in result["result"]["reason"].lower()
+
+
+def _add_approved_production_draft(connection):
+    import json
+    _add_selected_brief(connection)
+    script = {
+        "languages": {"en": {"headline": "English", "narration": "English narration", "source_ids": ["script-source-1"]},
+                      "bn": {"headline": "বাংলা", "narration": "বাংলা narration", "source_ids": ["script-source-1"]}},
+        "parity_review": {"status": "PASS", "reviewer": "editor"},
+        "human_review_required": True,
+        "publication_status": "NOT_PUBLISHED",
+    }
+    connection.execute(
+        """INSERT INTO ai_script_drafts
+           (draft_id,brief_id,writer,analysis_json,script_json,status)
+           VALUES ('approved-production-1','brief-script-1','editor','{}',?,'APPROVED_FOR_PRODUCTION')""",
+        (json.dumps(script, ensure_ascii=False),),
+    )
+    connection.commit()
+    return "approved-production-1"
+
+
+def test_production_scheduler_enqueues_only_approved_parity_reviewed_scripts(tmp_path):
+    from scripts.runtime_worker import enqueue_approved_production_tasks
+
+    path = tmp_path / "production-worker.sqlite3"
+    db = _database(path)
+    draft_id = _add_approved_production_draft(db)
+    store = RuntimeTaskStore(path)
+
+    first = enqueue_approved_production_tasks(db, store, now=100)
+    again = enqueue_approved_production_tasks(db, store, now=101)
+
+    assert len(first) == 1
+    assert first[0]["created"] is True
+    assert again[0]["created"] is False
+    task = store.get(first[0]["task_id"])
+    assert task["task_type"] == "produce_approved_script"
+    assert task["payload"] == {"draft_id": draft_id}
+
+
+def test_production_worker_rechecks_approval_and_never_publishes(tmp_path, monkeypatch):
+    import scripts.runtime_worker as runtime_worker
+
+    path = tmp_path / "production-worker-recheck.sqlite3"
+    db = _database(path)
+    draft_id = _add_approved_production_draft(db)
+    store = RuntimeTaskStore(path)
+    store.enqueue("production:approved-production-1", "produce_approved_script",
+                  {"draft_id": draft_id}, now=10)
+    called = []
+    monkeypatch.setattr(
+        runtime_worker, "run_approved_newsroom_workflow",
+        lambda connection, selected_draft_id, output_dir: (
+            called.append(selected_draft_id) or {
+                "draft_id": selected_draft_id, "status": "REVIEW_REQUIRED",
+                "publication_status": "NOT_PUBLISHED", "owner_approval_required": True,
+            }
+        ),
+    )
+
+    db.execute("UPDATE ai_script_drafts SET status='REJECTED' WHERE draft_id=?", (draft_id,))
+    db.commit()
+    result = runtime_worker.build_worker(path, "production-worker").run_once(now=10)
+
+    assert result["status"] == "COMPLETED"
+    assert result["result"]["status"] == "SKIPPED"
+    assert called == []
