@@ -49,11 +49,13 @@ def test_deployment_config_rejects_writable_or_privileged_sidecars():
     config = _config()
     config["services"]["runtime-worker"]["read_only"] = False
     config["services"]["backup"]["security_opt"] = []
+    config["services"]["backup"]["read_only"] = False
 
     issues = validate_compose_config(config)
 
     assert any("runtime-worker container filesystem" in issue for issue in issues)
     assert any("backup must enable no-new-privileges" in issue for issue in issues)
+    assert any("backup container filesystem must be read-only" in issue for issue in issues)
 
 
 def test_deployment_config_requires_worker_process_healthcheck():
