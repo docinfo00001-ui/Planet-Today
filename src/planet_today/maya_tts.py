@@ -5,6 +5,8 @@ from pathlib import Path
 from threading import Lock
 from typing import Any
 
+import numpy as np
+
 
 _DEFAULT_ENGINE = None
 _DEFAULT_ENGINE_LOCK = Lock()
@@ -44,13 +46,25 @@ def generate_maya_preview(*, text: str, language: str, voice: str,
         engine = _load_default_engine()
 
     audio = engine.generate(text, lang=language, voice=voice, normalize=True)
+    try:
+        waveform = np.asarray(audio)
+    except (TypeError, ValueError) as exc:
+        raise RuntimeError("Maya 2 Native returned an unreadable audio waveform") from exc
+    if waveform.size == 0:
+        raise RuntimeError("Maya 2 Native returned an empty audio waveform")
+    if waveform.ndim == 2 and waveform.shape[1] == 1:
+        waveform = waveform[:, 0]
+    if waveform.ndim != 1:
+        raise RuntimeError("Maya 2 Native must return a mono audio waveform")
+    if not np.issubdtype(waveform.dtype, np.number) or not np.isfinite(waveform).all():
+        raise RuntimeError("Maya 2 Native returned non-finite or non-numeric audio samples")
     target = Path(output_path)
     target.parent.mkdir(parents=True, exist_ok=True)
     try:
         import soundfile as sf
     except ImportError as exc:
         raise RuntimeError("soundfile is required to write the local WAV preview") from exc
-    sf.write(str(target), audio, 24000, subtype="PCM_16")
+    sf.write(str(target), waveform, 24000, subtype="PCM_16")
     info = sf.info(str(target))
     if not target.is_file() or target.stat().st_size <= 44 or info.samplerate != 24000 or info.channels != 1:
         target.unlink(missing_ok=True)
