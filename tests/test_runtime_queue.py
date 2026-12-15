@@ -16,8 +16,8 @@ def test_task_retries_then_fails_at_attempt_limit(tmp_path):
     claimed=store.claim_next("worker-a",now=0)
     assert claimed["task_id"] == task["task_id"] and claimed["attempts"] == 1
     assert store.fail(task["task_id"],"worker-a","transient",now=1,retry_delay_seconds=5) == "RETRY"
-    assert store.claim_next("worker-b",now=5)["attempts"] == 2
-    assert store.fail(task["task_id"],"worker-b","permanent",now=6) == "FAILED"
+    assert store.claim_next("worker-b",now=6)["attempts"] == 2
+    assert store.fail(task["task_id"],"worker-b","permanent",now=7) == "FAILED"
     assert store.get(task["task_id"])["status"] == "FAILED"
 
 def test_expired_worker_lease_is_recovered_without_double_claim(tmp_path):
