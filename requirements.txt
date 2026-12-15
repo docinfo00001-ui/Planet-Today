@@ -1,6 +1,5 @@
 # Runtime UI and test dependencies.
 streamlit>=1.40,<2.0
-pytest>=9.0.3,<10.0
 soundfile>=0.12,<1.0
 CairoSVG>=2.7,<3.0
 
