@@ -93,14 +93,41 @@ def evaluate_claim(connection: sqlite3.Connection, claim_id: str,
     }
 
 
+def withdraw_claim(connection: sqlite3.Connection, claim_id: str,
+                   reviewer: str, reason: str) -> None:
+    """Audibly exclude a non-material/invalid claim without deleting its history."""
+    reviewer = (reviewer or "").strip()
+    reason = (reason or "").strip()
+    if not reviewer or not reason:
+        raise ValueError("Reviewer and withdrawal reason are required")
+    claim = connection.execute(
+        "SELECT claim_text,verification_status FROM claims WHERE claim_id=?", (claim_id,)
+    ).fetchone()
+    if claim is None:
+        raise KeyError(f"Unknown claim: {claim_id}")
+    if claim["verification_status"] == "WITHDRAWN":
+        return
+    connection.execute(
+        "UPDATE claims SET verification_status='WITHDRAWN' WHERE claim_id=?", (claim_id,)
+    )
+    connection.execute(
+        """INSERT INTO audit_events (actor, action, target_type, target_id, details)
+           VALUES (?, 'CLAIM_WITHDRAWN', 'claim', ?, ?)""",
+        (reviewer, claim_id, f"reason={reason}; claim_text={claim['claim_text']}"),
+    )
+    connection.commit()
+
+
 def story_fact_check_status(connection: sqlite3.Connection, story_id: str,
                             minimum_independent_sources: int = 2) -> dict:
-    """Read-only readiness summary; all recorded claims must be supported."""
+    """Read-only readiness summary; all active claims must be supported."""
     claims = connection.execute(
         """SELECT claim_id, claim_text, verification_status FROM claims
            WHERE story_id=? ORDER BY claim_id""",
         (story_id,),
     ).fetchall()
+    withdrawn_count = sum(1 for claim in claims if claim["verification_status"] == "WITHDRAWN")
+    claims = [claim for claim in claims if claim["verification_status"] != "WITHDRAWN"]
     results = []
     for claim in claims:
         rows = connection.execute(
@@ -134,6 +161,7 @@ def story_fact_check_status(connection: sqlite3.Connection, story_id: str,
         "story_id": story_id,
         "ready": bool(results) and all(item["ready"] for item in results),
         "claim_count": len(results),
+        "withdrawn_claim_count": withdrawn_count,
         "claims": results,
         "minimum_independent_publishers": minimum_independent_sources,
         "automated_truth_determination": False,
