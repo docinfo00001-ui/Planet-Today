@@ -181,3 +181,19 @@ CI PASS certifies this exact repository head and the listed automated checks onl
 - Parallel Audit Team run `49584849620` passed all five jobs: Reliability, Security/Dependencies, Deployment, Code Quality and Audit Evidence Summary. Audit artifact ID `16901468321`, SHA-256 `239f78e0f237952d20313cae6cf90ce2efd1982d9b60115b3aaaf61747f2d5b7`.
 - This closes the registry rehydration defect for repository behavior. It does not turn the Supervisor into a full autonomous newsroom orchestrator: current worker handlers remain scoped to reviewed-feed collection and selected-brief draft generation. Additional task handlers and live host restart/lease/monitoring drills remain outstanding.
 - PR #23 remains Draft/Open/unmerged. No production deployment, OAuth, upload or publication occurred.
+
+
+## Backup reliability finding and verified correction — 2026-12-15
+
+- Finding: `PT-AUDIT-20261215-003` · Severity: P1 · State: FIXED_AND_CI_VERIFIED.
+- Root cause: the backup sidecar loop continued sleeping after a failed backup command and had no freshness/integrity healthcheck. The container could remain running while the newest backup was missing, stale or corrupt.
+- Reproduction: test-only commit `9112bc780dbef18435ee8d0f0fb949c0f1db0855`; Python Tests run `49585839889` failed four new tests (189 passed, 4 failed), covering missing freshness function, missing backup healthcheck and missing fail-fast behavior.
+- Correction:
+  - Added `verify_recent_backup`, which checks that a retained SQLite backup exists, is within the configured maximum age, and passes SQLite integrity validation.
+  - Backup sidecar now runs with `set -e`, so a backup error exits the process and allows Docker's `restart: unless-stopped` policy to retry rather than silently sleeping.
+  - Added a Compose healthcheck that verifies the newest backup is integrity-valid and no older than 30 hours; healthcheck interval is 30 minutes.
+  - Deployment validator now rejects a backup service without a healthcheck or fail-fast command.
+- Exact integrated head: `a0ba2a21027cda339e7373d8ba04322882a387ab`.
+- Verification: Parallel Audit Team run `49586159741` PASS on that exact SHA. Reliability auditor (runtime regression and full suite), security/dependency auditor, code-quality auditor, deployment auditor (Compose validation, security invariants and production Docker image build), and audit evidence summary all passed. Audit artifact ID `16901743384`, SHA-256 `e99e906cb1da956d6d0cb82d0e11eaea562e0396c97cdd0152d9ef60abe32229`.
+- This verifies repository behavior and container build only. No live host backup has run; off-site replication, alert delivery and restore drills remain unverified and require the real host.
+- PR #23 remains Draft/Open/unmerged. No deployment, OAuth, upload or publication occurred.
