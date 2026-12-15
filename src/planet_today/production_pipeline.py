@@ -108,7 +108,9 @@ def prepare_production_preview(connection, draft_id: str, output_dir: str | Path
                 output_path=root / f"{draft_id}-{lang}-voice.wav",
                 script_editorially_approved=True, engine=tts_engine,
             )
-        except (RuntimeError, ImportError, OSError, ValueError) as exc:
+        except Exception as exc:
+            # Provider/runtime failures are isolated per language; keep the other
+            # preview for diagnosis but never mark a partial bilingual package ready.
             audio_errors[lang] = f"{type(exc).__name__}: {exc}"
 
     result = {
