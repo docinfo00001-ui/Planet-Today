@@ -137,7 +137,11 @@ def story_fact_check_status(connection: sqlite3.Connection, story_id: str,
            WHERE story_id=? ORDER BY claim_id""",
         (story_id,),
     ).fetchall()
-    withdrawn_count = sum(1 for claim in claims if claim["verification_status"] == "REJECTED")
+    withdrawn_claims = [
+        {"claim_id": claim["claim_id"], "claim_text": claim["claim_text"]}
+        for claim in claims if claim["verification_status"] == "REJECTED"
+    ]
+    withdrawn_count = len(withdrawn_claims)
     claims = [claim for claim in claims if claim["verification_status"] != "REJECTED"]
     results = []
     for claim in claims:
@@ -173,6 +177,7 @@ def story_fact_check_status(connection: sqlite3.Connection, story_id: str,
         "ready": bool(results) and all(item["ready"] for item in results),
         "claim_count": len(results),
         "withdrawn_claim_count": withdrawn_count,
+        "withdrawn_claims": withdrawn_claims,
         "claims": results,
         "minimum_independent_publishers": minimum_independent_sources,
         "automated_truth_determination": False,
