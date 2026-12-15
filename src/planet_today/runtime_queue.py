@@ -2,6 +2,7 @@
 from __future__ import annotations
 import json
 import sqlite3
+import time
 import uuid
 from contextlib import contextmanager
 from pathlib import Path
@@ -132,11 +133,31 @@ class RuntimeTaskStore:
             result["payload"]=json.loads(result.pop("payload_json"))
             return result
 
-    def health(self) -> dict:
+    def health(self, *, now: float | None = None) -> dict:
+        """Report degraded queue states instead of hiding failed/expired work."""
+        now = time.time() if now is None else now
         with self._db() as db:
             counts={row["status"]:row["n"] for row in db.execute(
                 "SELECT status,COUNT(*) AS n FROM runtime_tasks GROUP BY status")}
-            return {"status":"HEALTHY","database":"reachable","task_counts":counts}
+            failed_count = counts.get("FAILED", 0)
+            expired_lease_count = db.execute(
+                """SELECT COUNT(*) FROM runtime_tasks
+                   WHERE status='RUNNING' AND lease_until <= ?""", (now,)
+            ).fetchone()[0]
+            oldest = db.execute(
+                """SELECT MIN(created_at) FROM runtime_tasks
+                   WHERE status IN ('PENDING','RETRY')"""
+            ).fetchone()[0]
+            oldest_pending_age = max(0.0, now - oldest) if oldest is not None else 0.0
+            status = "DEGRADED" if failed_count or expired_lease_count else "HEALTHY"
+            return {
+                "status": status,
+                "database": "reachable",
+                "task_counts": counts,
+                "failed_count": failed_count,
+                "expired_lease_count": expired_lease_count,
+                "oldest_pending_age_seconds": oldest_pending_age,
+            }
 
 class RuntimeWorker:
     """One-shot worker. Call run_once from a supervised scheduler/process."""
