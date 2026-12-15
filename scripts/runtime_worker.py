@@ -20,6 +20,7 @@ from planet_today.fact_checking import story_fact_check_status
 from planet_today.llm_provider import call_configured_model
 from planet_today.research_subsystem import run_live_research_cycle
 from planet_today.runtime_queue import RuntimeTaskStore, RuntimeWorker
+from planet_today.newsroom_workflow import run_approved_newsroom_workflow
 
 
 def enqueue_reviewed_feed_tasks(connection, store: RuntimeTaskStore, *, now: float,
@@ -87,6 +88,54 @@ def enqueue_selected_brief_draft_tasks(connection, store: RuntimeTaskStore, *,
             {"brief_id": brief_id, "decision_id": decision_id},
             now=now,
             max_attempts=3,
+        ))
+    return results
+
+
+def _production_script_is_eligible(row) -> bool:
+    """Require an explicit production approval and a passing bilingual parity review."""
+    if row["status"] != "APPROVED_FOR_PRODUCTION":
+        return False
+    try:
+        script = json.loads(row["script_json"])
+    except (TypeError, json.JSONDecodeError):
+        return False
+    parity = script.get("parity_review")
+    if not isinstance(parity, dict) or parity.get("status") != "PASS":
+        return False
+    languages = script.get("languages")
+    if not isinstance(languages, dict) or not {"en", "bn"}.issubset(languages):
+        return False
+    for language in ("en", "bn"):
+        version = languages.get(language)
+        if not isinstance(version, dict):
+            return False
+        if not str(version.get("headline", "")).strip() or not str(version.get("narration", "")).strip():
+            return False
+        if not isinstance(version.get("source_ids"), list) or not version["source_ids"]:
+            return False
+    return True
+
+
+def enqueue_approved_production_tasks(connection, store: RuntimeTaskStore, *,
+                                      now: float) -> list[dict]:
+    """Queue media previews only for explicitly approved, parity-reviewed bilingual scripts."""
+    rows = connection.execute(
+        """SELECT draft_id,script_json,status FROM ai_script_drafts
+           WHERE status='APPROVED_FOR_PRODUCTION'
+           ORDER BY created_at,draft_id"""
+    ).fetchall()
+    results = []
+    for row in rows:
+        if not _production_script_is_eligible(row):
+            continue
+        draft_id = row["draft_id"]
+        results.append(store.enqueue(
+            f"production:{draft_id}",
+            "produce_approved_script",
+            {"draft_id": draft_id},
+            now=now,
+            max_attempts=2,
         ))
     return results
 
@@ -177,12 +226,39 @@ def build_worker(database_path: str | Path, worker_id: str | None = None) -> Run
         finally:
             connection.close()
 
+
+    def produce_approved_script(payload: dict) -> dict:
+        draft_id = str(payload.get("draft_id", "")).strip()
+        if not draft_id:
+            raise ValueError("draft_id is required")
+        connection = connect_database(database_path)
+        try:
+            initialize_database(connection)
+            row = connection.execute(
+                """SELECT draft_id,script_json,status FROM ai_script_drafts
+                   WHERE draft_id=?""", (draft_id,)
+            ).fetchone()
+            if row is None or not _production_script_is_eligible(row):
+                return {
+                    "status": "SKIPPED",
+                    "reason": "Script approval or bilingual parity review is no longer valid",
+                    "publication_status": "NOT_PUBLISHED",
+                }
+            output_dir = Path(os.environ.get("PLANET_TODAY_OUTPUT_DIR", "outputs/production"))
+            result = run_approved_newsroom_workflow(connection, draft_id, output_dir)
+            result["publication_status"] = "NOT_PUBLISHED"
+            result["owner_approval_required"] = True
+            return result
+        finally:
+            connection.close()
+
     return RuntimeWorker(
         store,
         worker_id or f"planet-today-{socket.gethostname()}",
         {
             "collect_reviewed_feed": collect_reviewed_feed,
             "draft_selected_brief": draft_selected_brief,
+            "produce_approved_script": produce_approved_script,
         },
         lease_seconds=600,
         retry_delay_seconds=60,
@@ -210,6 +286,7 @@ def run_forever(database_path: str | Path, *, poll_seconds: int = 5,
                     interval_seconds=collection_interval_seconds,
                 )
                 enqueue_selected_brief_draft_tasks(connection, store, now=now)
+                enqueue_approved_production_tasks(connection, store, now=now)
                 outcome = worker.run_once(now=now)
                 if outcome["status"] != "IDLE":
                     print(json.dumps(outcome, ensure_ascii=False, default=str), flush=True)
