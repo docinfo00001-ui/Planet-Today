@@ -93,6 +93,8 @@ def test_single_workflow_builds_and_qc_checks_both_mp4s_with_test_tts(tmp_path):
         assert result["quality_control"][language]["metadata"]["subtitle_language"] == ("eng" if language == "en" else "ben")
         assert result["quality_control"][language]["metadata"]["width"] == 1280
         assert result["quality_control"][language]["metadata"]["height"] == 720
+        assert result["quality_control"][language]["metadata"]["forced_alignment_verified"] is False
+        assert result["quality_control"][language]["metadata"]["caption_sync_review_required"] is True
         assert result["quality_control"][language]["release_status"] == "BLOCKED_OWNER_APPROVAL"
     assert result["publication_status"] == "NOT_PUBLISHED"
 
