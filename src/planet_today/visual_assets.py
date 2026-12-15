@@ -44,3 +44,52 @@ def create_story_title_card(*, headline: str, language: str, story_id: str,
 
 def write_visual_manifest(assets: list[dict], output_path: str | Path) -> None:
     Path(output_path).write_text(json.dumps(assets, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def create_story_fact_card(*, headline: str, fact_text: str, fact_id: str,
+                           language: str, story_id: str, source_ids: list[str],
+                           attribution: str, output_path: str | Path,
+                           approved: bool = False) -> dict:
+    """Render one bilingual, source-traceable fact scene as an original SVG."""
+    if not approved:
+        raise ValueError("Fact scene generation requires an editor-approved story")
+    if language not in {"en", "bn"}:
+        raise ValueError("language must be en or bn")
+    if not headline.strip() or not fact_text.strip() or not fact_id.strip() or not story_id.strip():
+        raise ValueError("headline, fact_text, fact_id and story_id are required")
+    if not source_ids or any(not isinstance(item, str) or not item.strip() for item in source_ids):
+        raise ValueError("fact scene requires traceable source IDs")
+    if not attribution.strip():
+        raise ValueError("asset attribution is required")
+
+    lines = textwrap.wrap(fact_text.strip(), width=54, break_long_words=True,
+                          break_on_hyphens=False)
+    if not lines or len(lines) > 8:
+        raise ValueError("fact excerpt is too long for one scene; split it into shorter reviewed facts")
+    font = "Noto Sans Bengali, Noto Sans, sans-serif" if language == "bn" else "Noto Sans, sans-serif"
+    tspans = "".join(
+        f'<tspan x="120" dy="{0 if i == 0 else 48}">{html.escape(line)}</tspan>'
+        for i, line in enumerate(lines)
+    )
+    sources_text = ", ".join(source_ids)
+    svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" role="img" aria-labelledby="title desc">
+<title id="title">{html.escape(headline.strip())}</title>
+<desc id="desc">Planet Today {language}; story {html.escape(story_id)}; fact {html.escape(fact_id)}; sources {html.escape(sources_text)}</desc>
+<rect width="1280" height="720" fill="#101827"/>
+<rect x="72" y="72" width="1136" height="576" rx="24" fill="#18263a"/>
+<rect x="72" y="72" width="12" height="576" fill="#36a3ff"/>
+<text x="120" y="145" fill="#9fcfff" font-family="{font}" font-size="28">PLANET TODAY · VERIFIED FACT</text>
+<text x="120" y="215" fill="#ffffff" font-family="{font}" font-size="34" font-weight="700">{html.escape(headline.strip())}</text>
+<text x="120" y="315" fill="#ffffff" font-family="{font}" font-size="38">{tspans}</text>
+<text x="120" y="585" fill="#c6d2e1" font-family="{font}" font-size="18">Fact: {html.escape(fact_id)} · Sources: {html.escape(sources_text)}</text>
+<text x="120" y="630" fill="#91a0b5" font-family="{font}" font-size="16">{html.escape(attribution.strip())}</text>
+</svg>'''
+    path = Path(output_path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(svg, encoding="utf-8")
+    return {
+        "path": str(path), "format": "svg", "scene_type": "fact_card",
+        "language": language, "story_id": story_id, "fact_id": fact_id,
+        "source_ids": list(source_ids), "attribution": attribution,
+        "approved": True, "dimensions": [1280, 720],
+    }
