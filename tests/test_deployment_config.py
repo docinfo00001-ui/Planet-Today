@@ -17,8 +17,13 @@ def _config():
                 "security_opt": ["no-new-privileges:true"],
                 "healthcheck": {"test": ["CMD", "python", "-c", "check-worker-process"]},
             },
-            "backup": {"volumes": ["newsroom_backups:/backups"], "read_only": True,
-                       "security_opt": ["no-new-privileges:true"]},
+            "backup": {
+                "volumes": ["newsroom_backups:/backups"],
+                "read_only": True,
+                "security_opt": ["no-new-privileges:true"],
+                "command": "set -e; while true; do python scripts/backup_database.py; sleep 86400; done",
+                "healthcheck": {"test": ["CMD", "python", "-c", "check-recent-backup"]},
+            },
         }
     }
 
