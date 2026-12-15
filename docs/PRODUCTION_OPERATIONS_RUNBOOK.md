@@ -28,3 +28,11 @@
 - Rotate leaked credentials immediately.
 - Review logs before sharing; redact tokens and private user data.
 - Public upload/publishing remains disabled until exact final artifact approval and all launch gates pass.
+
+
+## Backup sidecar health and failure recovery
+
+- Confirm the `backup` service is `healthy` in `docker compose ps`. Its healthcheck verifies that the newest retained backup is SQLite-integrity-valid and no older than 30 hours.
+- The sidecar runs the backup command with shell fail-fast behavior. If a backup fails, the process exits and Docker's `unless-stopped` restart policy retries it; it no longer sleeps for a full day after a failed run.
+- Inspect failures with `docker compose logs --tail=200 backup`. Do not treat a running container alone as proof of a recent valid backup.
+- This remains a local Docker-volume backup only. Configure off-site replication and alert delivery on the real host, then perform a restore drill to a separate database before production acceptance.
