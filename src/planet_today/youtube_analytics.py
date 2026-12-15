@@ -2,6 +2,8 @@
 from dataclasses import dataclass
 from datetime import date
 
+YOUTUBE_ANALYTICS_READONLY_SCOPE = "https://www.googleapis.com/auth/yt-analytics.readonly"
+
 ALLOWED_METRICS={
     "views","estimatedMinutesWatched","averageViewDuration","averageViewPercentage",
     "subscribersGained","subscribersLost","estimatedRevenue","estimatedAdRevenue",
@@ -43,6 +45,9 @@ def build_analytics_service(credentials):
     """Build a read-only Analytics API client from an already-authorized credential."""
     if credentials is None or not getattr(credentials, "valid", False):
         raise ValueError("Valid user-authorized Google credentials are required")
+    has_scopes = getattr(credentials, "has_scopes", None)
+    if not callable(has_scopes) or not has_scopes([YOUTUBE_ANALYTICS_READONLY_SCOPE]):
+        raise ValueError("Credentials must include the YouTube Analytics read-only OAuth scope")
     try:
         from googleapiclient.discovery import build
     except ImportError as exc:
