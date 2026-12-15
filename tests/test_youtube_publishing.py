@@ -74,6 +74,6 @@ def test_upload_adapter_blocks_wrong_authenticated_channel_before_upload(tmp_pat
     class Media:
         def __init__(self,*args,**kwargs): pass
     adapter=YouTubeUploadAdapter(Service(), media_upload_factory=Media)
-    with pytest.raises(ValueError, match="authenticated YouTube channel"):
+    with pytest.raises(ValueError, match="(?i)authenticated YouTube channel"):
         adapter.upload_video(str(p),"Title","Description","private",expected_channel_id="channel-1")
     assert state["inserted"] is False
