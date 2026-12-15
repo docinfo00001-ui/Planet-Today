@@ -6,7 +6,7 @@ from pathlib import Path
 
 from planet_today.maya_tts import generate_maya_preview
 from planet_today.script_acceptance import validate_bilingual_script_package
-from planet_today.visual_assets import create_story_title_card
+from planet_today.visual_assets import create_story_fact_card, create_story_title_card
 
 
 def _opening_and_closing(narration: str) -> tuple[str, str]:
@@ -96,12 +96,34 @@ def prepare_production_preview(connection, draft_id: str, output_dir: str | Path
     voice_map = voice_map or {"en": "Siddhant", "bn": "Jahnavi"}
     for lang in ("en", "bn"):
         version = versions[lang]
-        visuals[lang] = create_story_title_card(
+        title_card = create_story_title_card(
             headline=version["headline"], language=lang, story_id=story_id,
             source_ids=[s["source_id"] for s in version["sources"]],
             attribution="Original Planet Today graphic",
             output_path=root / f"{draft_id}-{lang}-title.svg", approved=True,
         )
+        fact_lookup = {
+            item["fact_id"]: item for item in script.get("fact_ledger", [])
+            if isinstance(item, dict) and item.get("fact_id")
+        }
+        scene_cards = []
+        for index, coverage in enumerate(version.get("fact_coverage", []), start=1):
+            fact_id = coverage["fact_id"]
+            fact = fact_lookup.get(fact_id)
+            if fact is None:
+                raise ValueError(f"Fact scene references unknown canonical fact: {fact_id}")
+            scene_cards.append(create_story_fact_card(
+                headline=version["headline"],
+                fact_text=coverage["excerpt"],
+                fact_id=fact_id,
+                language=lang,
+                story_id=story_id,
+                source_ids=fact["source_ids"],
+                attribution="Original Planet Today graphic · source IDs retained in manifest",
+                output_path=root / f"{draft_id}-{lang}-fact-{index:02d}.svg",
+                approved=True,
+            ))
+        visuals[lang] = {**title_card, "scene_cards": scene_cards}
         try:
             audio[lang] = generate_maya_preview(
                 text=version["narration"], language=lang, voice=voice_map[lang],
