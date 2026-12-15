@@ -49,7 +49,7 @@ def evaluate_claim(connection: sqlite3.Connection, claim_id: str,
     ).fetchone()
     if claim is None:
         raise KeyError(f"Unknown claim: {claim_id}")
-    if claim["verification_status"] == "WITHDRAWN":
+    if claim["verification_status"] == "REJECTED":
         raise ValueError("Withdrawn claims cannot be evaluated");
 
     rows = connection.execute(
@@ -116,10 +116,10 @@ def withdraw_claim(connection: sqlite3.Connection, claim_id: str,
     ).fetchone()
     if claim is None:
         raise KeyError(f"Unknown claim: {claim_id}")
-    if claim["verification_status"] == "WITHDRAWN":
+    if claim["verification_status"] == "REJECTED":
         return
     connection.execute(
-        "UPDATE claims SET verification_status='WITHDRAWN' WHERE claim_id=?", (claim_id,)
+        "UPDATE claims SET verification_status='REJECTED' WHERE claim_id=?", (claim_id,)
     )
     connection.execute(
         """INSERT INTO audit_events (actor, action, target_type, target_id, details)
@@ -138,7 +138,7 @@ def story_fact_check_status(connection: sqlite3.Connection, story_id: str,
         (story_id,),
     ).fetchall()
     withdrawn_count = sum(1 for claim in claims if claim["verification_status"] == "WITHDRAWN")
-    claims = [claim for claim in claims if claim["verification_status"] != "WITHDRAWN"]
+    claims = [claim for claim in claims if claim["verification_status"] != "REJECTED"]
     results = []
     for claim in claims:
         rows = connection.execute(
