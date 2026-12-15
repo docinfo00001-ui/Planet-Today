@@ -1,4 +1,5 @@
 from planet_today.captions import generate_srt_captions, validate_srt_captions
+import pytest
 
 
 def test_generated_srt_has_valid_ordered_timeline_and_script_parity(tmp_path):
@@ -36,3 +37,22 @@ def test_caption_validator_rejects_script_text_mismatch(tmp_path):
 
     assert result["valid"] is False
     assert "caption text does not match approved narration" in result["errors"]
+
+
+@pytest.mark.parametrize("duration", [float("nan"), float("inf"), float("-inf"), 0.0, -1.0])
+def test_caption_generation_rejects_non_finite_or_non_positive_duration(tmp_path, duration):
+    with pytest.raises(ValueError, match="finite positive"):
+        generate_srt_captions(
+            "A valid caption.", duration, "en", tmp_path / "invalid.srt"
+        )
+
+
+@pytest.mark.parametrize("duration", [float("nan"), float("inf"), float("-inf"), 0.0, -1.0])
+def test_caption_validation_rejects_non_finite_or_non_positive_media_duration(tmp_path, duration):
+    path = tmp_path / "captions.srt"
+    path.write_text("1\n00:00:00,000 --> 00:00:04,000\nA valid caption.\n", encoding="utf-8")
+
+    result = validate_srt_captions(path, "A valid caption.", duration)
+
+    assert result["valid"] is False
+    assert any("finite positive" in error for error in result["errors"])
