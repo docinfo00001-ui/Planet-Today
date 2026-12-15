@@ -9,3 +9,13 @@
 
 ## Acceptance rule
 A stage is not called live or production-verified solely because code and CI pass. External account, host, human-review, and owner-approval evidence must be recorded separately. No PR is merged and no content is uploaded or published by this change.
+
+
+## Latest CI evidence — 2026-12-15
+
+- Exact integrated candidate SHA: `1b7b89dd87b32b250575c655fadafe477be2518f`.
+- PR workflow run `49556604072`: automated tests, deployment manifest validation, Docker image build, Streamlit startup smoke test, and Groq access preflight all PASS.
+- Parallel audit run `49556604478`: reliability, security/dependency, deployment, code-quality, and audit-summary jobs all PASS.
+- These results supersede older stage-specific CI references as the latest integrated repository verification. They do not certify live Maya inference, actual newsroom content quality, host deployment, OAuth/channel identity, upload, monitoring, backup restore or public launch.
+- Maya 2 Native dependency/inference preflight tooling is implemented, but live model loading and Bangla/English audio review remain pending.
+- Production UI now suppresses retry for completed `REVIEW_REQUIRED` packages and exposes available review artifacts for download; tests cover the retry decision and artifact collection.
