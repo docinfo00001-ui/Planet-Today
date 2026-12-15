@@ -39,7 +39,8 @@ A green CI result proves repository tests/build checks only. It does not prove r
 
 ## Additional engineering work completed in the release candidate
 
-- Added a supervised background worker that schedules 15-minute collection jobs only for feeds explicitly marked REVIEWED and active. It re-checks feed approval at execution time, uses the durable idempotent queue, and records generated briefs as human-review-required.\n- Added automatic bilingual AI analysis/script drafting after a human approves a research brief and selects it; this requires the configured Groq-compatible key and leaves output in DRAFT_REVIEW_REQUIRED with no parity sign-off or publication. The worker does not approve stories or publish.
+- Added a supervised background worker that schedules 15-minute collection jobs only for feeds explicitly marked REVIEWED and active. It re-checks feed approval at execution time, uses the durable idempotent queue, and records generated briefs as human-review-required.
+- Added automatic bilingual AI analysis/script drafting after a human approves a research brief and selects it; this requires the configured Groq-compatible key and leaves output in DRAFT_REVIEW_REQUIRED with no parity sign-off or publication. The worker does not approve stories or publish.
 - Added worker tests for reviewed-feed filtering, idempotent schedule slots, restricted-feed re-check, and safe task execution.
 - Integrated structural SRT validation into media QC: sequential cues, valid timing, no overlaps, media-duration bounds, and exact caption/script text parity. QC explicitly reports proportional timing and that forced alignment remains unverified.
 - Added bilingual fact-scene SVG generation with canonical fact IDs/source provenance and multi-scene FFmpeg slideshow assembly; visual scene timing is explicitly estimated.
