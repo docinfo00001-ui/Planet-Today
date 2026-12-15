@@ -53,3 +53,13 @@ This checklist contains only actions that require the owner's Google/YouTube ide
 
 - Do not edit code, run tests manually, create the scheduled worker, configure retry logic, validate Compose manifests, or prepare the handover report; those are engineering responsibilities in PR #23.
 - Do not approve any generated story automatically. Source collection and AI output remain drafts until reviewed.
+
+
+## Latest engineering verification and operator notes — 2026-12-15
+
+- Latest verified release-candidate head: `1b7b89dd87b32b250575c655fadafe477be2518f`; PR #23 test run `49556604072` and parallel audit run `49556604478` both PASS.
+- The latest CI run includes full regression tests, Docker production image build, Streamlit startup smoke test, Compose/deployment security validation, reliability and dependency/security audits, Python compilation, and the Groq access preflight (no inference).
+- Maya preflight commands are now available: `python scripts/verify_maya_runtime.py` for dependency checks without model loading, and `python scripts/verify_maya_runtime.py --run-inference` for explicit GPU inference after the compatible runtime is provisioned. The inference command has NOT yet been verified on a live GPU runtime.
+- The app's completed `REVIEW_REQUIRED` outcome no longer presents a redundant retry action. Retry remains available for blocked outcomes. Existing review manifest, bilingual MP4/SRT and WAV artifacts can be downloaded from the production UI when they exist.
+- The current Maya adapter is in-process. A separate GPU host is not connected; do not assume installing Maya on an unrelated machine enables the app.
+- No owner action is needed to repeat repository tests. Owner-only gates remain OAuth consent/channel verification, human editorial and bilingual media/rights review, host provisioning, real restore/monitoring/rollback drills, and exact-package approval. No upload or publication is authorized by this documentation update.
