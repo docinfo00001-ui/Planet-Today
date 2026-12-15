@@ -154,3 +154,5 @@ def test_pipeline_binds_each_audio_artifact_to_exact_approved_script_version(tmp
         audio = result["assets"]["audio"][language]
         assert audio["script_draft_id"] == draft_id
         assert audio["script_sha256"] == expected_hash
+        assert audio["audio_sha256"] == hashlib.sha256(Path(audio["path"]).read_bytes()).hexdigest()
+        assert audio["editorial_decision_id"] == result["editorial_decision_id"]
