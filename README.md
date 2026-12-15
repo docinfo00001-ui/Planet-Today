@@ -46,7 +46,7 @@ Technology choices are provisional until tested and recorded in the decision log
 
 ## Development and deployment
 
-The initial development workflow is mobile-first, using Google Colab for development/prototypes, Google Drive for files and backups, and GitHub for version control. Colab is not the production 24/7 runtime. A persistent production host will be selected and tested in a later deployment phase.
+The initial development workflow is mobile-first, using Google Colab for development/prototypes, Google Drive for files and backups, and GitHub for version control. Colab is not the production 24/7 runtime. The current release candidate includes a Docker Compose architecture for a persistent Linux host; it is not deployed. See `docs/STREAMLIT_DEPLOYMENT.md`.
 
 ## Safety and publishing gate
 
@@ -71,7 +71,7 @@ Automation must not publish unverified or unchecked material. A human approval g
 
 ## Current project status — 2026-12-15
 
-**Release candidate:** Days 1–18 are consolidated in [PR #23](https://github.com/docinfo00001-ui/Planet-Today/pull/23). It is open, draft, mergeable, and not merged. The latest integrated CI run must pass before this candidate can be called CI-verified.
+**Release candidate:** Days 1–18 are consolidated in [PR #23](https://github.com/docinfo00001-ui/Planet-Today/pull/23). At commit `a0ba2a21027cda339e7373d8ba04322882a387ab`, Python Tests run `49586171043` and Parallel Audit Team run `49586170917` both PASS. PR #23 remains open, draft, mergeable, and not merged.
 
 **Implemented in the release candidate**
 - Human-reviewed HTTPS RSS source registry and live collection, research briefs, claim-level evidence UI (same-story sources, distinct-publisher threshold, contradiction handling and audited withdrawal), fact-check-gated editorial selection, bilingual script drafting and fact-parity gates.
@@ -79,13 +79,14 @@ Automation must not publish unverified or unchecked material. A human approval g
 - After a human approves a research brief and selects it, the background worker can automatically generate English/Bangla analysis and script drafts when the configured Groq-compatible key is present. Drafts remain `DRAFT_REVIEW_REQUIRED` until human review.
 - Maya 2 Native local TTS adapter, bilingual title and fact-scene SVG generation, proportional-timing SRT sidecars, multi-scene FFmpeg MP4 previews, technical QC and fail-closed owner-review status.
 - YouTube OAuth/API foundation, approval-bound upload adapter and post-upload verification logic; read-only Analytics client and monetization evidence checklist.
-- Docker/Compose deployment package with loopback-only ingress, persistent volumes, daily local backup sidecar, restore utility, queue worker, health checks and operations runbook.
+- Docker/Compose deployment package with loopback-only ingress, persistent volumes, daily local backup sidecar with freshness/integrity healthcheck, restore utility, queue worker, and security validation.
 - Durable SQLite task queue with idempotency, leases, bounded retries and failure-aware queue health.
+- Supervisor rehydrates persisted agent definitions from SQLite after restart.
 
 **Not yet production-verified**
 - Real Maya inference and listening review in Bangla/English; licensed footage/photo assets and visual rights review; forced audio-caption alignment (caption and scene timings are estimates).
 - Real channel OAuth consent/identity, private upload, live Analytics, monetization eligibility and YouTube Studio verification.
-- A provisioned 24/7 host, DNS/TLS/reverse proxy, off-site backup, monitoring alerts, restore/rollback drills and production reliability.
+- A provisioned 24/7 host, DNS/TLS/reverse proxy, encrypted off-host backup, monitoring alerts, restore/rollback drills and production reliability.
 - Full supervisor automation beyond the reviewed-feed worker and current registered task handler.
 
 **Deployment is not live.** No video has been uploaded or published. The workflow remains review-only until the exact final artifact and metadata are approved; public release requires a separate explicit owner approval.
@@ -98,9 +99,12 @@ Automation must not publish unverified or unchecked material. A human approval g
 - Production operations runbook: `docs/PRODUCTION_OPERATIONS_RUNBOOK.md`
 - Days 8–10 integration limits: `docs/DAY_08_10_INTEGRATION_PLAN.md`
 - Day 15–18 acceptance matrix: `docs/DAY_15_18_ACCEPTANCE_MATRIX.md`
+- Deployment guide: `docs/STREAMLIT_DEPLOYMENT.md`
 
 ## Bilingual requirement
+
 Both Bangla and English are core production languages. Writing, narration/voiceover, captions, and video workflows must support both. See `docs/BILINGUAL_REQUIREMENTS.md` for acceptance criteria and verified status.
 
 ## Project-wide language policy
+
 Bangla and English are first-class mandatory languages throughout Planet Today, not only for scripts and voice. All relevant agents, task handoffs, user-facing interfaces, reports, content, media, YouTube operations, and future website/magazine experiences must preserve both language capabilities. See `docs/PROJECT_LANGUAGE_POLICY.md`.
