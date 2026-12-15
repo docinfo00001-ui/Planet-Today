@@ -85,3 +85,39 @@ def test_queue_health_detects_expired_running_leases(tmp_path):
 
     assert health["status"] == "DEGRADED"
     assert health["expired_lease_count"] == 1
+
+
+def test_worker_renews_lease_during_long_running_handler(tmp_path):
+    import threading
+    import time
+    from planet_today.runtime_queue import RuntimeWorker
+
+    store = RuntimeTaskStore(tmp_path / "long-task.sqlite3")
+    task = store.enqueue("long:1", "long", {}, now=time.time(), max_attempts=2)
+    handler_started = threading.Event()
+    finish_handler = threading.Event()
+    outcomes = []
+
+    def long_handler(payload):
+        handler_started.set()
+        finish_handler.wait(timeout=3)
+        return "finished"
+
+    worker = RuntimeWorker(
+        store, "worker-a", {"long": long_handler}, lease_seconds=1
+    )
+    thread = threading.Thread(
+        target=lambda: outcomes.append(worker.run_once(now=time.time()))
+    )
+    thread.start()
+    assert handler_started.wait(timeout=1)
+    time.sleep(1.2)
+
+    competing_claim = store.claim_next("worker-b", now=time.time(), lease_seconds=1)
+    finish_handler.set()
+    thread.join(timeout=2)
+
+    assert not thread.is_alive()
+    assert competing_claim is None
+    assert outcomes[0]["status"] == "COMPLETED"
+    assert store.get(task["task_id"])["status"] == "COMPLETED"
