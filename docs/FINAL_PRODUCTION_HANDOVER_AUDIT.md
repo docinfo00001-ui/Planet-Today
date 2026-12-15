@@ -23,7 +23,7 @@ A green CI result proves repository tests/build checks only. It does not prove r
 | 3 | Database/memory | Implemented | Production backup/restore drill on target host |
 | 4 | Supervisor/orchestration | Durable queue, supervised reviewed-feed collection and post-selection bilingual draft worker wired; not full newsroom orchestration | Other newsroom task handlers, centralized scheduling/monitoring, and live restart/retry validation remain |
 | 5 | Research/source collection | Reviewed RSS feeds can now be collected automatically every 15 minutes; briefs remain REVIEW_REQUIRED | Real source coverage, source freshness, attribution and failure handling sign-off |
-| 6 | Fact-check/evidence | Partial evidence/fact-check workflow | Human verification of every factual claim and source traceability on real stories |
+| 6 | Fact-check/evidence | UI for claim creation, same-story evidence attachment, human assessment, and two-distinct-publisher threshold; selection/worker gates require all claims SUPPORTED | Human verification of truth and publisher ownership/independence on real stories |
 | 7 | Editorial selection/review | Review gate implemented | Owner/editor must perform real editorial decision |
 | 8 | Script writing | Bilingual script generation is queued automatically after human selection; exact language excerpts and human parity review remain | Human fact/script parity approval for each story |
 | 9 | Visual assets | Bilingual title cards plus source-traced fact-scene SVG graphics; Bengali Noto fonts included | Licensed editorial footage/photos, advanced animation/data visuals, rights evidence and human visual review |
