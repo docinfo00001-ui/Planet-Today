@@ -148,3 +148,16 @@ def test_withdrawn_claim_is_audited_and_excluded_from_story_readiness():
     assert status["withdrawn_claim_count"] == 1
     assert c.execute("SELECT verification_status FROM claims WHERE claim_id='claim-1'").fetchone()[0] == "WITHDRAWN"
     assert c.execute("SELECT COUNT(*) FROM audit_events WHERE action='CLAIM_WITHDRAWN'").fetchone()[0] == 1
+
+
+def test_claim_creation_records_audit_event():
+    c = setup_case()
+    create_claim(c, "claim-2", "story", "Another material claim.")
+
+    event = c.execute(
+        "SELECT actor,action,target_id,details FROM audit_events WHERE action='CLAIM_CREATED'"
+    ).fetchone()
+
+    assert event["actor"] == "newsroom-editor"
+    assert event["target_id"] == "claim-2"
+    assert "Another material claim." in event["details"]
