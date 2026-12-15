@@ -1,7 +1,5 @@
 import json
 from pathlib import Path
-from types import SimpleNamespace
-
 import scripts.verify_maya_runtime as verifier
 
 
