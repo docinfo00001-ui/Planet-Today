@@ -79,21 +79,24 @@ class Supervisor:
     def transition_task(self, task: Task, next_status: str) -> None:
         previous = task.status
         task.transition_to(next_status)
-        cursor = self.connection.execute(
-            "UPDATE tasks SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE task_id = ? AND status = ?",
-            (task.status, task.task_id, previous),
-        )
-        if cursor.rowcount != 1:
+        try:
+            cursor = self.connection.execute(
+                "UPDATE tasks SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE task_id = ? AND status = ?",
+                (task.status, task.task_id, previous),
+            )
+            if cursor.rowcount != 1:
+                raise ValueError(f"Stored task state mismatch for {task.task_id}")
+            self.connection.execute(
+                "INSERT INTO audit_events (actor, action, target_type, target_id, details) "
+                "VALUES (?, ?, ?, ?, ?)",
+                ("supervisor", "TASK_STATUS_CHANGED", "task", task.task_id,
+                 f"{previous} -> {task.status}"),
+            )
+            self.connection.commit()
+        except Exception:
             self.connection.rollback()
             task.status = previous
-            raise ValueError(f"Stored task state mismatch for {task.task_id}")
-        self.connection.execute(
-            "INSERT INTO audit_events (actor, action, target_type, target_id, details) "
-            "VALUES (?, ?, ?, ?, ?)",
-            ("supervisor", "TASK_STATUS_CHANGED", "task", task.task_id,
-             f"{previous} -> {task.status}"),
-        )
-        self.connection.commit()
+            raise
 
     def get_task_status(self, task_id: str) -> str:
         row = self.connection.execute(
