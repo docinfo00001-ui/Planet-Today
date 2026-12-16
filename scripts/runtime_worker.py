@@ -118,13 +118,18 @@ def _production_script_is_eligible(row) -> bool:
 
 
 def enqueue_approved_production_tasks(connection, store: RuntimeTaskStore, *,
-                                      now: float) -> list[dict]:
-    """Queue media previews only for explicitly approved, parity-reviewed bilingual scripts."""
-    rows = connection.execute(
-        """SELECT draft_id,script_json,status FROM ai_script_drafts
-           WHERE status='APPROVED_FOR_PRODUCTION'
-           ORDER BY created_at,draft_id"""
-    ).fetchall()
+                                      now: float, draft_id: str | None = None) -> list[dict]:
+    """Queue approved bilingual previews, optionally limiting work to one selected draft."""
+    if draft_id is not None and not draft_id.strip():
+        raise ValueError("draft_id must not be blank")
+    query = """SELECT draft_id,script_json,status FROM ai_script_drafts
+               WHERE status='APPROVED_FOR_PRODUCTION'"""
+    parameters = ()
+    if draft_id is not None:
+        query += " AND draft_id=?"
+        parameters = (draft_id.strip(),)
+    query += " ORDER BY created_at,draft_id"
+    rows = connection.execute(query, parameters).fetchall()
     results = []
     for row in rows:
         if not _production_script_is_eligible(row):
