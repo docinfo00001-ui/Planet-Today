@@ -335,3 +335,34 @@ def test_production_worker_rechecks_approval_and_never_publishes(tmp_path, monke
     assert result["status"] == "COMPLETED"
     assert result["result"]["status"] == "SKIPPED"
     assert called == []
+
+
+
+def test_production_scheduler_can_target_only_the_selected_draft(tmp_path):
+    import json
+    from scripts.runtime_worker import enqueue_approved_production_tasks
+
+    path = tmp_path / "selected-production-worker.sqlite3"
+    db = _database(path)
+    selected_draft_id = _add_approved_production_draft(db)
+    selected_row = db.execute(
+        "SELECT brief_id, writer, analysis_json, script_json FROM ai_script_drafts WHERE draft_id=?",
+        (selected_draft_id,),
+    ).fetchone()
+    db.execute(
+        """INSERT INTO ai_script_drafts
+           (draft_id,brief_id,writer,analysis_json,script_json,status)
+           VALUES ('other-approved-draft',?,?,?,?,'APPROVED_FOR_PRODUCTION')""",
+        tuple(selected_row),
+    )
+    db.commit()
+    store = RuntimeTaskStore(path)
+
+    queued = enqueue_approved_production_tasks(
+        db, store, now=200, draft_id=selected_draft_id
+    )
+
+    assert len(queued) == 1
+    task = store.get(queued[0]["task_id"])
+    assert task["payload"] == {"draft_id": selected_draft_id}
+    assert store.health(now=200)["task_counts"]["PENDING"] == 1
