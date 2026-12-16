@@ -55,6 +55,10 @@ Automation must not publish unverified or unchecked material. A human approval g
 ## Repository map
 
 - docs/ — plans, architecture, decisions, and execution records
+- [Security policy](SECURITY.md) — responsible vulnerability reporting
+- [Contributing](CONTRIBUTING.md) — contribution and review expectations
+- [Code of Conduct](CODE_OF_CONDUCT.md) — community standards
+- [Public release readiness](docs/PUBLIC_RELEASE_READINESS.md) — publication blockers and owner gates
 - src/ — application source code
 - tests/ — automated tests
 - data/ — local data placeholder; do not commit secrets or private datasets
