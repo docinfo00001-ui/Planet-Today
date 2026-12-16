@@ -50,3 +50,33 @@ def test_fact_parity_review_preserves_draft_schema_until_production_mapping():
     assert "language_versions" not in reviewed
     assert "fact_ledger" not in script
     assert "parity_review" not in script
+
+
+def test_fact_parity_review_rejects_non_string_reviewer_without_crashing():
+    script = {"languages": {"en": {}, "bn": {}}}
+    payload = {
+        "fact_ledger": [{"fact_id": "f1", "canonical_fact": "A fact."}],
+        "en_fact_coverage": [],
+        "bn_fact_coverage": [],
+    }
+
+    import pytest
+    with pytest.raises(ValueError, match="reviewer"):
+        apply_fact_parity_review(
+            script, payload, reviewer=None, reviewed_at="2026-12-15T00:00:00Z"
+        )
+
+
+def test_fact_parity_review_rejects_non_object_language_mapping():
+    script = {"languages": None}
+    payload = {
+        "fact_ledger": [{"fact_id": "f1", "canonical_fact": "A fact."}],
+        "en_fact_coverage": [],
+        "bn_fact_coverage": [],
+    }
+
+    import pytest
+    with pytest.raises(ValueError, match="both English and Bangla"):
+        apply_fact_parity_review(
+            script, payload, reviewer="editor", reviewed_at="2026-12-15T00:00:00Z"
+        )
