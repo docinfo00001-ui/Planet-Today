@@ -1,0 +1,64 @@
+import json
+import time
+
+from scripts.runtime_worker_healthcheck import check_worker_health
+
+
+def test_worker_health_requires_fresh_heartbeat_and_healthy_queue(tmp_path):
+    database = tmp_path / "worker-health.sqlite3"
+    from planet_today.runtime_queue import RuntimeTaskStore
+    RuntimeTaskStore(database)
+    heartbeat = tmp_path / "worker-heartbeat.json"
+    heartbeat.write_text(json.dumps({
+        "heartbeat_at": 100.0,
+        "consecutive_errors": 0,
+        "last_status": "IDLE",
+    }), encoding="utf-8")
+
+    assert check_worker_health(str(database), str(heartbeat), now=110.0) is True
+
+
+def test_worker_health_fails_for_stale_heartbeat(tmp_path):
+    database = tmp_path / "worker-stale.sqlite3"
+    from planet_today.runtime_queue import RuntimeTaskStore
+    RuntimeTaskStore(database)
+    heartbeat = tmp_path / "worker-heartbeat.json"
+    heartbeat.write_text(json.dumps({
+        "heartbeat_at": 10.0,
+        "consecutive_errors": 0,
+        "last_status": "IDLE",
+    }), encoding="utf-8")
+
+    assert check_worker_health(str(database), str(heartbeat), now=100.0,
+                               max_age_seconds=30) is False
+
+
+def test_worker_health_fails_after_repeated_loop_errors(tmp_path):
+    database = tmp_path / "worker-errors.sqlite3"
+    from planet_today.runtime_queue import RuntimeTaskStore
+    RuntimeTaskStore(database)
+    heartbeat = tmp_path / "worker-heartbeat.json"
+    heartbeat.write_text(json.dumps({
+        "heartbeat_at": 100.0,
+        "consecutive_errors": 3,
+        "last_status": "WORKER_LOOP_ERROR",
+    }), encoding="utf-8")
+
+    assert check_worker_health(str(database), str(heartbeat), now=110.0) is False
+
+
+def test_worker_health_fails_when_queue_has_terminal_failures(tmp_path):
+    database = tmp_path / "worker-failed-queue.sqlite3"
+    from planet_today.runtime_queue import RuntimeTaskStore
+    store = RuntimeTaskStore(database)
+    store.enqueue("health-task", "missing-handler", {}, now=1, max_attempts=1)
+    task = store.claim_next("worker", now=1)
+    store.fail(task["task_id"], "worker", "permanent failure", now=2)
+    heartbeat = tmp_path / "worker-heartbeat.json"
+    heartbeat.write_text(json.dumps({
+        "heartbeat_at": 100.0,
+        "consecutive_errors": 0,
+        "last_status": "IDLE",
+    }), encoding="utf-8")
+
+    assert check_worker_health(str(database), str(heartbeat), now=110.0) is False
