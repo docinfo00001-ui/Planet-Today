@@ -43,8 +43,12 @@ class Supervisor:
 
     def create_task(self, task: Task, task_type: str = "GENERAL",
                     assigned_agent_id: str | None = None) -> None:
+        if task.status != "REQUESTED":
+            raise ValueError("New tasks must start in REQUESTED state")
         if assigned_agent_id is not None:
-            self.registry.get(assigned_agent_id)
+            agent = self.registry.get(assigned_agent_id)
+            if not agent.enabled:
+                raise ValueError(f"Cannot assign task to disabled agent: {assigned_agent_id}")
         self.connection.execute(
             "INSERT INTO tasks (task_id, title, task_type, status, assigned_agent_id) "
             "VALUES (?, ?, ?, ?, ?)",
