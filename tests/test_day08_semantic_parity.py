@@ -101,3 +101,13 @@ def test_rejects_fact_excerpt_that_is_not_in_its_language_narration():
     package["language_versions"]["bn"]["fact_coverage"][0]["excerpt"] = "The council approved 12 projects."
     errors = validate_bilingual_script_package(package)
     assert any("bn: fact-1 excerpt is not present in the narration" in error for error in errors)
+
+def test_rejects_malformed_source_id_type_without_crashing():
+    package = valid_package()
+    package["language_versions"]["bn"]["sources"].append({
+        "source_id": 42, "publisher": "Example News", "url": "https://example.com/b"
+    })
+
+    errors = validate_bilingual_script_package(package)
+
+    assert any("source record is incomplete" in error for error in errors)
