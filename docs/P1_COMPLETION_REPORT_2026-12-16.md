@@ -234,3 +234,27 @@ Issues #5–#7 remain OPEN. PR #23 remains OPEN, DRAFT, and UNMERGED. Production
 No PR merge, production deployment, OAuth consent, YouTube upload, or publication occurred.
 
 **Status on exact head `1f63933`: automated push + pull-request CI = PASS (4 workflows; 14 successful jobs). Production/owner acceptance and 100% P1 completion = NOT COMPLETE.**
+
+
+## Superseding exact-head verification — 2026-12-16 (9fde320)
+
+This section supersedes the previous exact-head CI statement above.
+
+**Exact PR #23 head verified:** `9fde32004425e88df12d424366a8f8f6d12023c8`
+
+| Event | Workflow | Run | Result |
+|---|---|---:|---|
+| push | Parallel Audit Team | 49914712221 | PASS |
+| push | Python tests | 49914712412 | PASS |
+| pull_request | Parallel Audit Team | 49914721204 | PASS |
+| pull_request | Python tests | 49914721297 | PASS |
+
+Job-level inspection confirms all 14 jobs succeeded: both Python test workflows passed `groq-auth-check` and `test`; both Parallel Audit Team workflows passed Deployment, Security/Dependency, Reliability, Code Quality, and Audit Evidence Summary. This is the current exact-head automated CI evidence.
+
+The application-code behavior in this report was last changed and tested at `1f63933ad613c970a3a066de53b8f95ad5da7438`; `9fde320` is the subsequent report/documentation-only commit. The four workflows above ran on the exact report head `9fde320` and therefore also cover the unchanged application code.
+
+PR #23 remains OPEN, DRAFT, and UNMERGED. Issues #5 (Day 8 scripts), #6 (Day 9 visuals), and #7 (Day 10 real bilingual voice) remain OPEN. The current Maya adapter is in-process; the standard Docker image has no Maya/PyTorch/CUDA runtime and Compose has no GPU pass-through or connected remote TTS service. No real GPU inference or human English/Bangla listening acceptance is evidenced. Source/editorial and factual-parity approval, visual-rights review, subtitle/audio alignment and final MP4 playback review, OAuth/channel identity, private upload/processing, Analytics/monetization evidence, production host/DNS/TLS, encrypted off-site backup/restore, monitoring/alerts, recovery/rollback/soak tests, exact-artifact owner approval, and separate public-release approval remain NOT VERIFIED.
+
+No merge, production deployment, OAuth consent, YouTube upload, or publication occurred.
+
+**Status on exact report head `9fde320`: automated push + pull-request CI = PASS (4 workflows; 14 successful jobs). P1 production/owner acceptance = NOT COMPLETE.**
