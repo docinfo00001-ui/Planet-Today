@@ -4,7 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 
 
-_RETRYABLE_STATUSES = {"BLOCKED", "BLOCKED_AUDIO", "BLOCKED_MEDIA", "BLOCKED_QC"}
+_RETRYABLE_STATUSES = {"BLOCKED", "BLOCKED_AUDIO", "BLOCKED_MEDIA", "BLOCKED_QC", "QUEUE_FAILED"}
 
 
 def should_offer_retry(selected_draft_id: str, last_draft_id: str | None,
