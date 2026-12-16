@@ -270,3 +270,13 @@ Repository CI: PASS on exact head `a14eaddf`. Production deployment: NOT DEPLOYE
 - Inspected raw GitHub Actions job payloads for runs `49833695347` and `49833695075`. Every job has `runner_id: 0`, blank `runner_name`, and an empty `steps` array. The workflow job log endpoint returns 404 BlobNotFound. Both workflows start and fail within seconds without any runner executing a step. This is evidence of a runner allocation/execution-start failure, not evidence of failing application tests. The available GitHub connection cannot inspect repository Actions permissions or runner administration endpoints, so the external runner cause cannot be corrected from this session.
 - The source changes and newly added tests remain CI-UNVERIFIED until a GitHub-hosted runner actually executes them. Do not rerun blindly or mark tests green.
 - Gate 1 remains OPEN; no merge, deployment, OAuth consent, YouTube upload, or publication has occurred.
+
+
+## Production image import-path correction — 2026-12-16
+
+- Gate 1 image inspection found a concrete deployment defect: the project uses a `src/planet_today` package layout, but the production Dockerfile installed only `requirements.txt` and never installed the project package. Pytest's configured `pythonpath = ["src"]` masks this in CI tests, but it does not configure the runtime container. The Streamlit app, runtime worker and worker health probe import `planet_today`, so the image could build successfully and still fail at process startup with `ModuleNotFoundError`.
+- Fixed the image build by installing the local project after copying source (`python -m pip install .`). Added a Docker-image smoke test to import the runtime package, worker and health probe and execute `python -m scripts.runtime_worker --help`.
+- Commits: `cb5941f8` (Dockerfile package install), `08bff118` (container import smoke test).
+- Exact head `08bff11895e085bffb877ffe5a35025fc91925ab` still has GitHub Actions jobs failing before runner assignment: raw job records show `runner_id: 0`, blank runner name, and empty steps for every job. The new Docker smoke test has therefore not executed. Treat the package-install correction as implemented but CI-unverified.
+- The worker health probe is now read-only and fail-closed; regression tests cover empty/corrupt DB cases, but those tests are likewise CI-unverified.
+- Gate 1 remains OPEN. No merge, deployment, OAuth consent, YouTube upload, or publication has occurred.
