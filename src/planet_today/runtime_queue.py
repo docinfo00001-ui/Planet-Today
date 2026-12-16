@@ -20,6 +20,7 @@ class RuntimeTaskStore:
                     idempotency_key TEXT NOT NULL UNIQUE,
                     task_type TEXT NOT NULL,
                     payload_json TEXT NOT NULL,
+                    result_json TEXT,
                     status TEXT NOT NULL CHECK(status IN ('PENDING','RUNNING','RETRY','COMPLETED','FAILED')),
                     attempts INTEGER NOT NULL DEFAULT 0,
                     max_attempts INTEGER NOT NULL,
@@ -31,6 +32,9 @@ class RuntimeTaskStore:
                     updated_at REAL NOT NULL
                 )
             """)
+            columns = {row["name"] for row in db.execute("PRAGMA table_info(runtime_tasks)")}
+            if "result_json" not in columns:
+                db.execute("ALTER TABLE runtime_tasks ADD COLUMN result_json TEXT")
             db.execute("CREATE INDEX IF NOT EXISTS idx_runtime_tasks_ready ON runtime_tasks(status, available_at, created_at)")
             db.commit()
 
@@ -96,8 +100,9 @@ class RuntimeTaskStore:
             result["payload"] = json.loads(result.pop("payload_json"))
             return result
 
-    def complete(self, task_id: str, worker_id: str, *, now: float) -> None:
-        self._finish(task_id,worker_id,"COMPLETED",now,None)
+    def complete(self, task_id: str, worker_id: str, *, now: float, result: Any = None) -> None:
+        result_json = json.dumps(result, ensure_ascii=False, separators=(",", ":"))
+        self._finish(task_id,worker_id,"COMPLETED",now,None,result_json)
 
     def renew_lease(self, task_id: str, worker_id: str, *, now: float,
                     lease_seconds: int) -> bool:
@@ -127,16 +132,16 @@ class RuntimeTaskStore:
             status="RETRY" if row["attempts"] < row["max_attempts"] else "FAILED"
             available=now+retry_delay_seconds
             db.execute("""UPDATE runtime_tasks SET status=?, available_at=?, lease_owner=NULL,
-                lease_until=NULL,last_error=?,updated_at=? WHERE task_id=?""",
+                lease_until=NULL,last_error=?,result_json=NULL,updated_at=? WHERE task_id=?""",
                 (status,available,error[:2000],now,task_id))
             db.commit()
             return status
 
-    def _finish(self, task_id, worker_id, status, now, error):
+    def _finish(self, task_id, worker_id, status, now, error, result_json=None):
         with self._db() as db:
             cursor=db.execute("""UPDATE runtime_tasks SET status=?,lease_owner=NULL,lease_until=NULL,
-                last_error=?,updated_at=? WHERE task_id=? AND status='RUNNING' AND lease_owner=? AND lease_until > ?""",
-                (status,error,now,task_id,worker_id,now))
+                last_error=?,result_json=?,updated_at=? WHERE task_id=? AND status='RUNNING' AND lease_owner=? AND lease_until > ?""",
+                (status,error,result_json,now,task_id,worker_id,now))
             if cursor.rowcount != 1:
                 raise ValueError("Task is not leased by this worker")
 
@@ -147,6 +152,8 @@ class RuntimeTaskStore:
                 return None
             result=dict(row)
             result["payload"]=json.loads(result.pop("payload_json"))
+            raw_result = result.pop("result_json", None)
+            result["result"] = json.loads(raw_result) if raw_result else None
             return result
 
     def health(self, *, now: float | None = None) -> dict:
@@ -243,5 +250,5 @@ class RuntimeWorker:
 
         if lease_lost.is_set():
             return {"status":"LOST_LEASE","task_id":task["task_id"]}
-        self.store.complete(task["task_id"],self.worker_id,now=lease_now())
+        self.store.complete(task["task_id"],self.worker_id,now=lease_now(),result=result)
         return {"status":"COMPLETED","task_id":task["task_id"],"result":result}
