@@ -76,3 +76,16 @@ def test_worker_heartbeat_writer_atomically_publishes_loop_state(tmp_path):
         "last_status": "WORKER_LOOP_ERROR",
     }
     assert not heartbeat.with_name("worker.json.tmp").exists()
+
+
+def test_worker_health_does_not_create_a_missing_database(tmp_path):
+    heartbeat = tmp_path / "worker-heartbeat.json"
+    heartbeat.write_text(json.dumps({
+        "heartbeat_at": 100.0,
+        "consecutive_errors": 0,
+        "last_status": "IDLE",
+    }), encoding="utf-8")
+
+    missing_database = tmp_path / "missing.sqlite3"
+    assert check_worker_health(str(missing_database), str(heartbeat), now=110.0) is False
+    assert not missing_database.exists()
