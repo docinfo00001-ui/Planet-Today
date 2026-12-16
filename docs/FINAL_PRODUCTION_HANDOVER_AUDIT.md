@@ -241,3 +241,14 @@ Repository CI: PASS on exact head `a14eaddf`. Production deployment: NOT DEPLOYE
 - GitHub Actions runs triggered for `d37a41a` and `840cbfd` returned failed job states with no step records/logs available through the connected GitHub interface, including after retrying failed jobs. Treat this as **CI execution unverified / infrastructure-level failure suspected**, not as a code pass and not as a diagnosed root cause. Do not close any finding based on these runs.
 - The result-persistence migration, worker result retrieval in Production Studio, and retry-after-blocked workflow are implemented; their initial exact-head reliability regression suite passed on `21ba5df`. The additional same-second retry-collision test/fix on `840cbfd` still requires a valid CI run.
 - No merge, deployment, OAuth consent, YouTube upload, or publication has occurred. Gate 1 remains open. Human voice/media review, live-host recovery drills, off-site backup, alerting and owner approvals remain external acceptance gates.
+
+
+## Worker health hardening — 2026-12-16
+
+- Added a dedicated runtime-worker health probe that checks a fresh heartbeat, repeated loop errors, SQLite-backed queue health, terminal task failures, and expired leases.
+- Replaced the Compose worker's process-exists-only probe with the queue-aware health probe. The worker now atomically writes a heartbeat after each scheduler/worker loop; three consecutive loop errors make the probe unhealthy.
+- Added regression coverage for fresh/stale heartbeat, repeated loop errors, terminal queue failures, and atomic heartbeat publication.
+- Implementation commits: `71ec876a` (tests), `7694a4c5` (probe), `59b798e1` (heartbeat), `0d02f255` (Compose), `88384ff9` (heartbeat test).
+- Exact latest head at this entry: `88384ff9be27bb3d39fdf9060dac978d467aa358`. The Python Tests push run `49833320776` failed in 3 seconds; both jobs report no steps and no log URLs. Earlier latest-head push and pull_request runs likewise failed in 3–5 seconds with no job steps/logs. The evidence does not identify a source-code failure or a runner/platform root cause. Treat all new changes as **CI-unverified** until a run exposes actual execution steps and passes.
+- Gate 1 remains OPEN. Do not mark the worker-health finding closed until exact-head tests, Compose validation and Docker healthcheck behavior are verified.
+- No merge, deployment, OAuth consent, YouTube upload, or publication has occurred.
