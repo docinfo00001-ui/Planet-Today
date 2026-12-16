@@ -13,6 +13,20 @@ import socket
 import time
 from pathlib import Path
 
+
+def write_worker_heartbeat(path: str | Path, *, now: float, consecutive_errors: int,
+                           last_status: str) -> None:
+    """Atomically publish loop liveness for the container health probe."""
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    temporary = target.with_name(target.name + ".tmp")
+    temporary.write_text(json.dumps({
+        "heartbeat_at": now,
+        "consecutive_errors": consecutive_errors,
+        "last_status": last_status,
+    }), encoding="utf-8")
+    os.replace(temporary, target)
+
 from planet_today.ai_research_analyst import analyze_research_brief
 from planet_today.ai_script_drafts import generate_bilingual_script, save_ai_script_draft
 from planet_today.database import connect_database, initialize_database
@@ -301,9 +315,14 @@ def run_forever(database_path: str | Path, *, poll_seconds: int = 5,
     initialize_database(connection)
     store = RuntimeTaskStore(database_path)
     worker = build_worker(database_path)
+    heartbeat_path = Path(os.environ.get(
+        "PLANET_TODAY_WORKER_HEARTBEAT", "/tmp/runtime-worker-heartbeat.json"
+    ))
+    consecutive_errors = 0
     try:
         while True:
             now = time.time()
+            last_status = "IDLE"
             try:
                 enqueue_reviewed_feed_tasks(
                     connection, store, now=now,
@@ -312,13 +331,21 @@ def run_forever(database_path: str | Path, *, poll_seconds: int = 5,
                 enqueue_selected_brief_draft_tasks(connection, store, now=now)
                 enqueue_approved_production_tasks(connection, store, now=now)
                 outcome = worker.run_once(now=now)
+                last_status = outcome["status"]
+                consecutive_errors = 0
                 if outcome["status"] != "IDLE":
                     print(json.dumps(outcome, ensure_ascii=False, default=str), flush=True)
             except Exception as exc:
+                consecutive_errors += 1
+                last_status = "WORKER_LOOP_ERROR"
                 print(json.dumps({
-                    "status": "WORKER_LOOP_ERROR",
+                    "status": last_status,
                     "error": f"{type(exc).__name__}: {exc}",
                 }), flush=True)
+            write_worker_heartbeat(
+                heartbeat_path, now=time.time(),
+                consecutive_errors=consecutive_errors, last_status=last_status,
+            )
             time.sleep(poll_seconds)
     finally:
         connection.close()
