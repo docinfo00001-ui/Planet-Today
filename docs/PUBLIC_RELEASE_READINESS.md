@@ -9,7 +9,7 @@ This document distinguishes repository checks from account-level checks. A clean
 ## Evidence collected
 
 - Repository is currently private; default branch is `main`.
-- The GitHub account currently exposes 24 branches and 18 open pull requests. Making the repository public exposes the code, commit history, branches, tags, issues, pull requests, and public workflow information to everyone.
+- At the audit snapshot, the GitHub account exposed 24 branches and 18 open pull requests. The temporary hardening branch was created after that snapshot. The 18 open PRs remain the same. Making the repository public exposes the code, commit history, branches, tags, issues, pull requests, and public workflow information to everyone.
 - Recursive Git tree checks were completed for all 24 listed branches. No tracked file path matching common local secret, token, database, key, log, backup, or media filename patterns was found; `.env.example` was the only expected environment-file match. This is a filename-only check, not a content or historical secret scan.
 - GitHub code search on the current default branch returned no matches for common token/private-key patterns queried (GitHub tokens, `sk-`, Google API keys, private-key headers, bearer strings, password/API-key assignments, and common personal email domains). Code search is not a substitute for scanning every branch and commit.
 - PR #23 contains 84 changed files and 373 commits. Its complete diff was pattern-checked for common credential formats. No API-key/private-key pattern was detected. One credential-bearing URL match was an intentional negative test fixture using the reserved `example.org` domain. Email-pattern matches were false positives from Python `pytest.mark.parametrize` syntax.
