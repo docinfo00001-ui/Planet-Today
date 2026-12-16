@@ -85,3 +85,26 @@ These checks establish automated repository acceptance on this exact commit. The
 PR #23 remains OPEN, DRAFT and UNMERGED. No merge, production deployment, OAuth consent, YouTube upload, or publication was performed by this verification.
 
 **Current status:** Exact-head automated CI = PASS. Production readiness / 100% completion = **NOT COMPLETE** until the external, human and operational gates are evidenced and approved.
+
+
+## Superseding exact-head verification — 2026-12-16 (e837890)
+
+This section supersedes all earlier exact-head CI statements above.
+
+**Exact PR #23 head:** `e837890b05c1ab7d1a7851b4ce64565625c70ec0`
+
+| Check | Run | Result |
+|---|---:|---|
+| Python Tests — push | 49902359752 | PASS |
+| Parallel Audit Team — push | 49902359753 | PASS |
+| Python Tests — pull request | 49902369905 | PASS |
+| Parallel Audit Team — pull request | 49902370068 | PASS |
+| PR #23 CodeQL security analysis | 49902360268 | PASS |
+
+Job-level evidence: both Python Tests runs passed the full automated test suite, persistent deployment manifest validation and Docker image build, production-image package import smoke test, and Streamlit startup smoke test. The PR run also passed the Groq credential/model-access preflight without running inference. Both parallel audits passed Reliability (runtime queue/worker regression and full regression suite), Code Quality (Python compilation), Deployment (Compose validation, deployment security invariants and production image build), Security/Dependency audit, and machine-readable audit evidence generation. CodeQL Actions and Python analyses passed.
+
+The Live Newsroom AI E2E workflow is enabled, but no run for this exact head is present in the returned run set; therefore this report does not claim a fresh live-feed-to-AI E2E pass on `e837890`. Earlier live E2E evidence remains historical only.
+
+PR #23 remains OPEN, DRAFT and UNMERGED. No merge, production deployment, OAuth consent, YouTube upload, or publication was performed. Automated CI success does not satisfy real Maya GPU inference, human bilingual voice/editorial/visual-rights/subtitle/media review, YouTube OAuth/channel/private-upload verification, production hosting, encrypted off-site backup/restore, monitoring/rollback/soak testing, or final owner release approvals.
+
+**Status on exact head `e837890`: automated CI and CodeQL = PASS. Production readiness / 100% launch completion = NOT COMPLETE — external, human and operational gates remain open.**
