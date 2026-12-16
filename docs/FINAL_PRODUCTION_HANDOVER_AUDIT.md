@@ -230,3 +230,14 @@ This entry supersedes earlier statements in this document that name an older PR 
 ## Current disposition
 
 Repository CI: PASS on exact head `a14eaddf`. Production deployment: NOT DEPLOYED. Launch readiness: BLOCKED pending the evidence above and the owner-only actions in the handover checklist. Publishing remains disabled without explicit owner approval.
+
+
+## Latest engineering continuation — 2026-12-16
+
+- Latest release-candidate head: `840cbfd7b22433e8e3a6cd834d9ae10227f6c57f` (PR #23, open/draft/unmerged).
+- Verified on the immediately preceding head `21ba5dfb63da7d38c5f8086f1e62f56f6d23e6b3`: Python automated tests, Streamlit startup smoke test, Docker image build, Groq authentication/model listing, and the reliability, security/dependency, deployment and code-quality audit lanes passed.
+- The audit-evidence-summary job failed on that head. The report-generation job had no explicit Python setup. Updated `.github/workflows/parallel-audit.yml` to install Python 3.11 and validate the generated JSON evidence report before upload (commit `d37a41ad6de6ba65fd8686b30f9837b12e87810d`). Exact-head verification of this workflow correction is pending.
+- Added a regression test for two blocked production retries occurring within the same second. It reproduced a collision in timestamp-based idempotency keys. Fixed retry idempotency to key off the previous task ID (test commit `dbd5410f0568587f17f1dce9ed43020c06ee7391`; fix/current head `840cbfd7b22433e8e3a6cd834d9ae10227f6c57f`).
+- GitHub Actions runs triggered for `d37a41a` and `840cbfd` returned failed job states with no step records/logs available through the connected GitHub interface, including after retrying failed jobs. Treat this as **CI execution unverified / infrastructure-level failure suspected**, not as a code pass and not as a diagnosed root cause. Do not close any finding based on these runs.
+- The result-persistence migration, worker result retrieval in Production Studio, and retry-after-blocked workflow are implemented; their initial exact-head reliability regression suite passed on `21ba5df`. The additional same-second retry-collision test/fix on `840cbfd` still requires a valid CI run.
+- No merge, deployment, OAuth consent, YouTube upload, or publication has occurred. Gate 1 remains open. Human voice/media review, live-host recovery drills, off-site backup, alerting and owner approvals remain external acceptance gates.
