@@ -412,3 +412,31 @@ def test_production_retry_rejects_a_task_that_is_still_running(tmp_path):
             db, store, now=200, draft_id=draft_id,
             retry=True, previous_task_id=first[0]["task_id"],
         )
+
+
+def test_multiple_blocked_retries_in_same_second_create_distinct_attempts(tmp_path):
+    from scripts.runtime_worker import enqueue_approved_production_tasks
+
+    path = tmp_path / "production-retry-collision.sqlite3"
+    db = _database(path)
+    draft_id = _add_approved_production_draft(db)
+    store = RuntimeTaskStore(path)
+
+    first = enqueue_approved_production_tasks(db, store, now=100, draft_id=draft_id)
+    store.claim_next("worker", now=100)
+    store.complete(first[0]["task_id"], "worker", now=101,
+                   result={"status": "BLOCKED_AUDIO"})
+    second = enqueue_approved_production_tasks(
+        db, store, now=200, draft_id=draft_id, retry=True,
+        previous_task_id=first[0]["task_id"],
+    )
+    store.claim_next("worker", now=200)
+    store.complete(second[0]["task_id"], "worker", now=201,
+                   result={"status": "BLOCKED_AUDIO"})
+    third = enqueue_approved_production_tasks(
+        db, store, now=200, draft_id=draft_id, retry=True,
+        previous_task_id=second[0]["task_id"],
+    )
+
+    assert third[0]["created"] is True
+    assert third[0]["task_id"] not in {first[0]["task_id"], second[0]["task_id"]}
