@@ -89,3 +89,37 @@ def test_worker_health_does_not_create_a_missing_database(tmp_path):
     missing_database = tmp_path / "missing.sqlite3"
     assert check_worker_health(str(missing_database), str(heartbeat), now=110.0) is False
     assert not missing_database.exists()
+
+
+def test_worker_health_does_not_initialize_an_empty_existing_database(tmp_path):
+    import sqlite3
+
+    database = tmp_path / "empty.sqlite3"
+    sqlite3.connect(database).close()
+    heartbeat = tmp_path / "worker-heartbeat.json"
+    heartbeat.write_text(json.dumps({
+        "heartbeat_at": 100.0,
+        "consecutive_errors": 0,
+        "last_status": "IDLE",
+    }), encoding="utf-8")
+
+    assert check_worker_health(str(database), str(heartbeat), now=110.0) is False
+    connection = sqlite3.connect(database)
+    tables = connection.execute(
+        "SELECT name FROM sqlite_master WHERE type='table'"
+    ).fetchall()
+    connection.close()
+    assert tables == []
+
+
+def test_worker_health_fails_closed_for_corrupt_database(tmp_path):
+    database = tmp_path / "corrupt.sqlite3"
+    database.write_bytes(b"not a sqlite database")
+    heartbeat = tmp_path / "worker-heartbeat.json"
+    heartbeat.write_text(json.dumps({
+        "heartbeat_at": 100.0,
+        "consecutive_errors": 0,
+        "last_status": "IDLE",
+    }), encoding="utf-8")
+
+    assert check_worker_health(str(database), str(heartbeat), now=110.0) is False
