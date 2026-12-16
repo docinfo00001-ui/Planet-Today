@@ -204,3 +204,33 @@ PR #23 remains OPEN, DRAFT, and UNMERGED. Issues #5 (bilingual script acceptance
 No merge, production deployment, OAuth consent, YouTube upload, or publication occurred.
 
 **Status on exact head `d616ff0`: push and pull-request automated CI = PASS (4 workflows; 16 successful jobs). Production/owner acceptance and 100% launch completion = NOT COMPLETE.**
+
+
+
+## Superseding exact-head verification — 2026-12-16 (1f63933)
+
+This section supersedes all earlier exact-head CI statements above.
+
+**Exact PR #23 head tested:** `1f63933ad613c970a3a066de53b8f95ad5da7438`
+
+| Event | Workflow | Run | Result |
+|---|---|---:|---|
+| push | Python tests | 49911150646 | PASS |
+| pull_request | Python tests | 49911161535 | PASS |
+| push | Parallel Audit Team | 49911150668 | PASS |
+| pull_request | Parallel Audit Team | 49911161459 | PASS |
+
+Job-level verification:
+- Both Python Tests runs: Groq credential/model-access preflight and full test job completed successfully.
+- Both Parallel Audit Team runs: Reliability, Security/Dependency, Deployment, Code Quality, and Audit Evidence Summary jobs all completed successfully.
+- Total exact-head CI evidence: 4 successful workflow runs and 14 successful jobs.
+
+The Day 10 TTS adapter now returns a SHA-256 fingerprint of the exact UTF-8 narration text alongside the review-only WAV metadata. The test-first commit `9437670` exposed the missing metadata (254 passed, 1 failed); fix commit `1f63933` passed both push and pull-request Python test workflows and both audit workflows.
+
+This is automated verification only. No fresh Live Newsroom AI E2E run or CodeQL run is claimed on `1f63933`. Groq preflight does not run inference. Real Maya GPU inference, English/Bangla listening review, editorial and source-evidence approval, visual rights review, subtitle/audio synchronization, and final MP4 playback remain unverified. The standard Docker image still does not provide the Maya/PyTorch CUDA runtime or a connected remote GPU TTS endpoint; no GPU host credentials or hardware details are available.
+
+Issues #5–#7 remain OPEN. PR #23 remains OPEN, DRAFT, and UNMERGED. Production host/DNS/TLS, OAuth/channel identity, private upload/processing, Analytics/monetization evidence, encrypted off-site backup/restore, monitoring/alerts, recovery/rollback/soak tests, exact-artifact owner approval, and separate public-release approval remain NOT VERIFIED.
+
+No PR merge, production deployment, OAuth consent, YouTube upload, or publication occurred.
+
+**Status on exact head `1f63933`: automated push + pull-request CI = PASS (4 workflows; 14 successful jobs). Production/owner acceptance and 100% P1 completion = NOT COMPLETE.**
