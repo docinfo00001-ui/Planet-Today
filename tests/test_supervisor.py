@@ -109,3 +109,26 @@ def test_supervisor_requires_new_tasks_to_start_in_requested_state():
         "SELECT COUNT(*) FROM tasks WHERE task_id = ?", (task.task_id,)
     ).fetchone()[0] == 0
     connection.close()
+
+
+def test_failed_agent_persistence_does_not_pollute_in_memory_registry():
+    import sqlite3
+
+    connection = connect_database()
+    supervisor = Supervisor(connection)
+    connection.execute("""
+        CREATE TRIGGER reject_agent_insert BEFORE INSERT ON agents
+        BEGIN SELECT RAISE(ABORT, 'simulated storage failure'); END
+    """)
+    connection.commit()
+
+    with pytest.raises(sqlite3.IntegrityError, match="simulated storage failure"):
+        supervisor.register_agent(
+            AgentDefinition("research", "Research Agent", "Research")
+        )
+
+    assert supervisor.registry.list_agents() == []
+    assert connection.execute(
+        "SELECT COUNT(*) FROM agents WHERE agent_id = 'research'"
+    ).fetchone()[0] == 0
+    connection.close()
