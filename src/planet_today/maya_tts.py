@@ -1,6 +1,7 @@
-"""Optional self-hosted Maya 2 Native TTS adapter (no hosted/paid API)."""
+""""Optional self-hosted Maya 2 Native TTS adapter (no hosted/paid API)."""
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
 from threading import Lock
 from typing import Any
@@ -72,6 +73,7 @@ def generate_maya_preview(*, text: str, language: str, voice: str,
     return {
         "path": str(target), "format": "wav", "sample_rate": 24000,
         "channels": 1, "language": language, "voice": voice, "provider": "Maya 2 Native",
+        "script_sha256": hashlib.sha256(text.encode("utf-8")).hexdigest(),
         "review_status": "AWAITING_OWNER_REVIEW", "publication_status": "NOT_PUBLISHED",
         "human_review_required": True,
     }
