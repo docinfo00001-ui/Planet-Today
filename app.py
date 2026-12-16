@@ -450,9 +450,13 @@ with production_tab:
             )
             if st.button(button_label, type="primary", key="retry_single_newsroom_workflow"):
                 store = RuntimeTaskStore(db_path)
+                is_retry = last_draft_id == chosen["draft_id"]
+                previous_task_ids = previous.get("task_ids", [])
                 queued = enqueue_approved_production_tasks(
                     db, store, now=datetime.now(timezone.utc).timestamp(),
                     draft_id=chosen["draft_id"],
+                    retry=is_retry,
+                    previous_task_id=previous_task_ids[-1] if is_retry and previous_task_ids else None,
                 )
                 st.session_state["last_production_workflow"] = {
                     "draft_id": chosen["draft_id"],
