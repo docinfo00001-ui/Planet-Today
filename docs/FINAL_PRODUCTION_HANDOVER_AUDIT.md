@@ -280,3 +280,12 @@ Repository CI: PASS on exact head `a14eaddf`. Production deployment: NOT DEPLOYE
 - Exact head `08bff11895e085bffb877ffe5a35025fc91925ab` still has GitHub Actions jobs failing before runner assignment: raw job records show `runner_id: 0`, blank runner name, and empty steps for every job. The new Docker smoke test has therefore not executed. Treat the package-install correction as implemented but CI-unverified.
 - The worker health probe is now read-only and fail-closed; regression tests cover empty/corrupt DB cases, but those tests are likewise CI-unverified.
 - Gate 1 remains OPEN. No merge, deployment, OAuth consent, YouTube upload, or publication has occurred.
+
+
+## Task and agent input validation — 2026-12-16
+
+- Added Task model validation for non-empty task identifiers/titles and valid initial lifecycle states. Added AgentRegistry validation requiring non-empty agent names and roles.
+- Regression tests were added first, followed by implementation commits `550ce21b` + `a079665a` for Task validation and `88218355` + `fc3c77df` for AgentRegistry validation.
+- Latest exact source head at this audit note: `fc3c77df7550835ebe27e38d2c0dec5ce2bc148d`. The latest Python Tests run `49834981255` again ended before any runner was assigned; raw job records show `runner_id: 0`, blank runner name and empty steps. Thus the newly added tests and fixes are still CI-unverified.
+- Docker packaging correction, read-only worker health probe, Supervisor lifecycle guards and queue retry idempotency changes are implemented but not certified by a successful test run on the current branch head.
+- Gate 1 remains OPEN. No merge, deployment, OAuth consent, YouTube upload, or publication has occurred.
