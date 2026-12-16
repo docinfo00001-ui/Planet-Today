@@ -258,3 +258,47 @@ PR #23 remains OPEN, DRAFT, and UNMERGED. Issues #5 (Day 8 scripts), #6 (Day 9 v
 No merge, production deployment, OAuth consent, YouTube upload, or publication occurred.
 
 **Status on exact report head `9fde320`: automated push + pull-request CI = PASS (4 workflows; 14 successful jobs). P1 production/owner acceptance = NOT COMPLETE.**
+
+
+## Superseding Product-First P1 audit — 2026-12-16 (exact PR #23 head 7f4dcce)
+
+This section supersedes earlier status statements in this report.
+
+**Verified PR #23 head:** `7f4dcceb82fe076ce237a5aa8545fe64ff65e90d`
+
+### Exact-head automated evidence
+
+| Event | Workflow | Run | Result |
+|---|---|---:|---|
+| push | Python tests | 49916364560 | PASS |
+| push | Parallel Audit Team | 49916364642 | PASS |
+| pull_request | Python tests | 49916376015 | PASS |
+| pull_request | Parallel Audit Team | 49916376103 | PASS |
+
+All 14 jobs completed successfully. The Python test jobs passed the full automated test suite, media-tool installation, deployment manifest validation, production Docker image build, installed-package import smoke test, Streamlit startup smoke test, and Groq credential/model-access preflight (without model inference). The audit jobs passed code compilation, reliability/full regression tests, dependency/security audit, Compose/deployment security validation, production image build, and machine-readable audit evidence generation.
+
+### Product-first scope correction
+
+The owner's current decision is **Product First, 24/7 Later**. The present P1 work is to make the application usable and verify the integrated product; always-on hosting, cloud provisioning, DNS/TLS, off-host backup, and production operations are deferred to a later phase. The existing Docker Compose package remains a future deployment foundation, not a deployed service.
+
+### Engineering status and honest acceptance boundary
+
+- The integrated newsroom application, Streamlit UI, reviewed-feed worker foundation, bilingual draft/review path, visual generation, review-only media assembly, queue, deployment package, and automated test/audit workflows are implemented in the release candidate and pass the exact-head automated checks above.
+- CI's Streamlit smoke test proves the app starts in the CI environment. It is not a user-operated local session or a live browser acceptance test on the owner's device.
+- The current agent registry is a basic Supervisor registry, not yet a complete public extension/plugin contract. Versioned module interfaces, provider capability contracts, safe registration/discovery, migration compatibility rules, and a tested sample extension still need explicit acceptance before claiming broad future-feature extensibility.
+- Real Maya GPU inference has not been demonstrated. The current Maya adapter loads in-process; the standard app image does not include its CUDA/model runtime or a connected remote TTS endpoint. The optional Colab notebook is only a temporary free-GPU experiment and does not make the application voice path production-ready.
+- Synthetic CI audio does not prove natural English/Bangla voice, pronunciation, semantic parity, or audio quality. Human listening review, source/editorial review, visual-rights review, subtitle-to-audio timing review, and full MP4 playback review remain required.
+- YouTube OAuth/channel identity, private upload/processing, live Analytics/monetization, and all public-release gates remain unverified. No upload or publication is authorized without separate explicit owner approval.
+
+### Owner actions to perform when available
+
+1. Start the product in a local development environment using the repository's documented runtime setup; keep it local/private and do not provision a 24/7 host now.
+2. Open the running Streamlit app and review the actual dashboard and workflow screens.
+3. Provide/approve only the trusted RSS feed URLs and editorial decisions that require owner judgment.
+4. Review real English/Bangla script outputs and approve/reject them; do not treat automated parity checks as human semantic approval.
+5. When a compatible free GPU runtime is actually available, decide whether to run the optional Maya inference notebook and listen to both language samples. No paid GPU or service is authorized.
+6. Review visual rights, captions against real audio, and both MP4s before approving any exact output package.
+
+No PR merge, production deployment, OAuth consent, YouTube upload, or publication was performed.
+
+**P1 result:** exact-head automated engineering acceptance = PASS. Product-first implementation is substantially integrated, but P1 is **not honestly 100% owner-accepted** until local app review and the real-output human gates are completed. Broad future-feature extensibility is recorded as an explicit engineering acceptance item, not falsely marked complete.
