@@ -252,3 +252,12 @@ Repository CI: PASS on exact head `a14eaddf`. Production deployment: NOT DEPLOYE
 - Exact latest head at this entry: `88384ff9be27bb3d39fdf9060dac978d467aa358`. The Python Tests push run `49833320776` failed in 3 seconds; both jobs report no steps and no log URLs. Earlier latest-head push and pull_request runs likewise failed in 3–5 seconds with no job steps/logs. The evidence does not identify a source-code failure or a runner/platform root cause. Treat all new changes as **CI-unverified** until a run exposes actual execution steps and passes.
 - Gate 1 remains OPEN. Do not mark the worker-health finding closed until exact-head tests, Compose validation and Docker healthcheck behavior are verified.
 - No merge, deployment, OAuth consent, YouTube upload, or publication has occurred.
+
+
+## Supervisor and worker-health findings — 2026-12-16
+
+- Added Supervisor regression tests and guards: a new task must enter through `REQUESTED`, and disabled agents cannot receive new assignments. This closes two lifecycle/assignment bypasses found during Gate 1 review (test commit `c481d157`; fix `70f0e14d`).
+- Worker-health hardening now includes a missing-database fail-closed check and a regression test ensuring the probe does not create an empty database while checking health (test `f6b4844e`; fix `ce214310`).
+- The health probe checks heartbeat age, consecutive scheduler-loop errors, queue terminal failures and expired leases. Compose no longer treats a surviving Python process as proof that the worker is healthy.
+- Latest tested code head before this audit note: `ce214310b0415d7d929e501c4b78af5548012100`. Both push and pull_request Python Tests and Parallel Audit Team runs are failed. Earlier exact run inspection shows jobs finishing within seconds with no step records and no job log URLs. No evidence yet identifies a failing source-code step or confirms a GitHub runner/platform cause. New changes remain CI-UNVERIFIED.
+- Gate 1 remains OPEN. No merge, deployment, OAuth consent, YouTube upload, or publication has occurred.
