@@ -33,3 +33,33 @@ The automated test job includes the full repository test suite, media-tool insta
 ## Final P1 status
 
 **PASS — P1 complete for integrated code and automated acceptance on the verified head above.** This is not a production-launch approval.
+
+
+## Superseding exact-head re-audit — 2026-12-16
+
+The earlier verified-head statement above is historical and is superseded by this section.
+
+**Exact PR #23 head audited:** `b202507559f2b90c3252d3df66c976eab2fe868c`
+
+| Check | Run | Result |
+|---|---:|---|
+| Python Tests — pull request | 49900738071 | PASS |
+| Parallel Audit Team — pull request | 49900738141 | PASS |
+| Python Tests — push | 49900725291 | PASS |
+| Parallel Audit Team — push | 49900725307 | PASS |
+
+Job-level inspection confirms the test job completed, including production Docker image build and Streamlit startup smoke test. The parallel audit's Reliability, Security/Dependency, Deployment, Code Quality, and Audit Evidence Summary jobs all completed successfully. Groq credential/model-access preflight passed without running inference.
+
+## Corrected completion boundary
+
+These results establish automated repository verification on the exact head above. They do **not** establish end-to-end production readiness or a 100% production launch. The following remain open and must not be represented as complete:
+
+- Real Maya GPU model inference in the application runtime, followed by human listening approval for both languages.
+- Human editorial/source evidence review, bilingual fact parity approval, visual rights/attribution review, subtitle-to-audio alignment review, and end-to-end review of final MP4 outputs.
+- Google OAuth consent and intended YouTube channel identity verification; live Analytics and monetization review; initial private upload and processing/playback verification.
+- Provisioned persistent production host, DNS/TLS, secret configuration, encrypted off-site backup, real restore test, monitoring/alert delivery, restart/recovery and rollback drills, and production worker soak/load testing.
+- Final owner approval of the exact artifact fingerprint and separate explicit public-release approval.
+
+PR #23 remains OPEN, DRAFT and UNMERGED. No production deployment, OAuth consent, YouTube upload, or publication was performed. Future external service, model, infrastructure, policy, or content changes can also require maintenance; no responsible audit can guarantee that software will never need a future change.
+
+**Status:** Automated CI acceptance on exact head `b2025075` = PASS. Production readiness / 100% completion = **NOT COMPLETE — external, human and operational acceptance gates remain open**.
