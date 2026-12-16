@@ -2,7 +2,7 @@ name: Parallel Audit Team
 
 on:
   pull_request:
-    branches: [main, integration/production-readiness-all-stages]
+    branches: [main, integration/production-readiness-all-stages, public-readiness/hardening]
   push:
     branches: [main, integration/production-readiness-all-stages]
   workflow_dispatch:
