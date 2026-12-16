@@ -69,9 +69,9 @@ Automation must not publish unverified or unchecked material. A human approval g
 4. Copy `.env.example` to `.env` and fill values locally. Never commit `.env`.
 5. Run tests with `python -m pytest`.
 
-## Current project status — 2026-12-15
+## Current project status — 2026-12-16
 
-**Release candidate:** Days 1–18 are consolidated in [PR #23](https://github.com/docinfo00001-ui/Planet-Today/pull/23). The latest branch head `fb43e44cb92730d75528c6dd5e0c5c33ea9983c1` has successful Python Tests run `49601154496` and Parallel Audit Team run `49601154500`; both workflows and all jobs completed successfully. PR #23 remains open, draft, mergeable, and unmerged. This is repository CI evidence, not production deployment or launch approval.
+**Release candidate:** Days 1–18 are consolidated in [PR #23](https://github.com/docinfo00001-ui/Planet-Today/pull/23). PR #23 is open, draft, and unmerged. The last known fully green CI evidence is historical: commit `fb43e44cb92730d75528c6dd5e0c5c33ea9983c1` (Python Tests run `49601154496`; Parallel Audit Team run `49601154500`). The current head `0ebc32a8a4399eec1c1ab224c2e2b4631c5ef342` has failing Python Tests run `49836336685` and Parallel Audit Team run `49836336672`. All seven jobs terminate before any step executes; job logs are unavailable (`BlobNotFound`). The runner/account/billing cause is not yet established, so the current code changes are not CI-verified. See `docs/FINAL_PRODUCTION_HANDOVER_AUDIT.md` for evidence and the remaining diagnostic gate. This is not production deployment or launch approval.
 
 **Implemented in the release candidate**
 - Human-reviewed HTTPS RSS source registry and live collection, research briefs, claim-level evidence UI (same-story sources, distinct-publisher threshold, contradiction handling and audited withdrawal), fact-check-gated editorial selection, bilingual script drafting and fact-parity gates.
