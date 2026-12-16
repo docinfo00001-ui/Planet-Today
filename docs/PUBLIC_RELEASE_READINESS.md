@@ -32,15 +32,25 @@ Run a dedicated secret scanner against the complete Git object history for every
 
 Do not treat an ignored file or a later deletion as remediation for a credential already committed.
 
-### 2. Branch and pull-request exposure — OWNER GATE
+### 2. Commit metadata privacy — OWNER GATE
+
+The reachable commit history contains a personal email address in Git author/committer metadata rather than a GitHub noreply address. This metadata is visible in commit records and would become public. Before publication:
+1. Set GitHub's **Keep my email addresses private** option and use the account's generated noreply address for all future commits.
+2. Rewrite author and committer metadata for every affected commit across all retained branches and tags.
+3. Force-update the affected refs only after making and verifying a complete backup; coordinate the rewrite because it changes commit SHAs and invalidates existing PR references.
+4. Re-scan the rewritten history and confirm that no personal email remains.
+
+Do not expose the repository until this privacy issue is resolved. A profile privacy setting alone does not erase email addresses already stored in Git commit objects.
+
+### 3. Branch and pull-request exposure — OWNER GATE
 
 Review the 24 branches and 18 open PRs. Identify the one canonical release branch and decide which old branches/PRs should be retained, merged, or closed. Do not delete branches until their unique work is confirmed preserved. Public visibility will expose every retained branch and PR, including stale or incomplete work.
 
-### 3. License decision — OWNER GATE
+### 4. License decision — OWNER GATE
 
 No `LICENSE` file is present in the audited release-candidate tree. Repository visibility alone does not grant others permission to copy, modify, or redistribute the code. The owner must choose and approve a license before describing this repository as open source. Do not add a license without owner approval.
 
-### 4. GitHub security settings — OWNER GATE AFTER PUBLICATION
+### 5. GitHub security settings — OWNER GATE AFTER PUBLICATION
 
 After visibility is changed, open **Settings → Advanced Security** and verify:
 - Dependency graph enabled.
@@ -52,7 +62,7 @@ After visibility is changed, open **Settings → Advanced Security** and verify:
 
 GitHub documents that code scanning and secret protection availability differs between public and private repositories. See the official [repository security quickstart](https://docs.github.com/en/code-security/getting-started/quickstart-for-securing-your-repository) and [security settings guide](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-security-and-analysis-settings-for-your-repository).
 
-### 5. CI and workflow review
+### 6. CI and workflow review
 
 - Restore a successful CI run on the exact final release commit.
 - Review all workflows and their triggers before enabling them on a public repository.
@@ -60,7 +70,7 @@ GitHub documents that code scanning and secret protection availability differs b
 - Keep all live API smoke tests restricted to trusted pushes/manual dispatch; do not make secrets available to fork pull requests.
 - Confirm no workflow logs or artifacts contain private editorial content, user data, credentials, or generated licensed media.
 
-### 6. Public project presentation
+### 7. Public project presentation
 
 - Confirm project name, tagline, brand/handle/domain/trademark availability before implying they are registered or official.
 - Review all documentation for private operational details and stale status claims.
