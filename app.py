@@ -409,7 +409,8 @@ with drafts_tab:
                             )
                             store = RuntimeTaskStore(db_path)
                             queued = enqueue_approved_production_tasks(
-                                db, store, now=datetime.now(timezone.utc).timestamp()
+                                db, store, now=datetime.now(timezone.utc).timestamp(),
+                                draft_id=draft["draft_id"],
                             )
                             st.session_state["last_production_workflow"] = {
                                 "draft_id": draft["draft_id"],
@@ -450,7 +451,8 @@ with production_tab:
             if st.button(button_label, type="primary", key="retry_single_newsroom_workflow"):
                 store = RuntimeTaskStore(db_path)
                 queued = enqueue_approved_production_tasks(
-                    db, store, now=datetime.now(timezone.utc).timestamp()
+                    db, store, now=datetime.now(timezone.utc).timestamp(),
+                    draft_id=chosen["draft_id"],
                 )
                 st.session_state["last_production_workflow"] = {
                     "draft_id": chosen["draft_id"],
