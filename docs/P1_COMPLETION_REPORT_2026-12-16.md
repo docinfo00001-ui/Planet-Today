@@ -155,3 +155,28 @@ PR #23 is still OPEN, DRAFT, and UNMERGED. Issues #5 (bilingual script acceptanc
 Other outstanding owner/production gates remain: human source/fact/editorial and bilingual parity review; visual rights review; real audio and subtitle synchronization review; final MP4 playback review; Google OAuth and intended channel verification; private YouTube upload/processing verification; live Analytics/monetization review; persistent host, DNS/TLS, encrypted off-site backup and restore, monitoring/alerts, recovery/rollback and soak/load tests; exact-artifact owner approval; and separate public-release approval.
 
 **Latest verified result:** automated push CI on `c74dffe` = PASS (2 workflows, 7 successful jobs). **P1 production/owner acceptance = NOT COMPLETE.** No PR merge, production deployment, OAuth consent, YouTube upload, or publication occurred.
+
+
+## Superseding exact-head verification — 2026-12-16 (66f732f)
+
+This section supersedes all earlier exact-head verification statements above.
+
+**Exact PR #23 application-code head:** `66f732fe826fdc368fbf9388543209ffd311dfd4`
+
+| Event | Workflow | Run | Result |
+|---|---|---:|---|
+| push | Python tests | 49908463980 | PASS |
+| push | Parallel Audit Team | 49908464160 | PASS |
+| pull_request | Python tests | 49908474258 | PASS |
+| pull_request | Parallel Audit Team | 49908474218 | PASS |
+
+Job-level verification on the exact head:
+- Python Tests: Groq credential/model-access preflight (no inference), full automated test suite, deployment manifest/Compose validation, production Docker image build, installed-package import smoke test, and Streamlit startup smoke test all succeeded.
+- Parallel Audit Team: Security/dependency audit, Python compilation/code-quality audit, runtime queue/worker and full regression tests, Compose/deployment security validation, production image build, and machine-readable audit evidence generation all succeeded.
+- The new malformed source-record regression test first reproduced the crash (RED) and then passed after the validator fix in commit `66f732f`.
+
+PR #23 remains OPEN, DRAFT, and UNMERGED. Issues #5–#7 remain OPEN because code/CI does not supply the required real story/editorial/rights/voice acceptance evidence. Real Maya GPU inference and listening approval in both languages remain unverified; the current standard Docker image does not bundle the Maya/PyTorch CUDA runtime or connect to a remote GPU TTS service. The live AI E2E was not run on this head because zero-cost/quota status for model inference cannot be guaranteed.
+
+Production deployment, OAuth consent and channel identity verification, private YouTube upload/processing verification, real Analytics/monetization evidence, encrypted off-site backup/restore, monitoring/alert delivery, recovery/rollback/soak tests, final artifact owner approval, and separate public-release approval remain NOT VERIFIED. No merge, deployment, OAuth consent, YouTube upload, or publication occurred.
+
+**Status on exact application-code head `66f732f`: push and pull-request automated CI = PASS (4 workflows; 14 successful jobs). Production/owner acceptance and 100% launch completion = NOT COMPLETE.**
