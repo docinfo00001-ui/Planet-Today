@@ -118,8 +118,10 @@ def _production_script_is_eligible(row) -> bool:
 
 
 def enqueue_approved_production_tasks(connection, store: RuntimeTaskStore, *,
-                                      now: float, draft_id: str | None = None) -> list[dict]:
-    """Queue approved bilingual previews, optionally limiting work to one selected draft."""
+                                      now: float, draft_id: str | None = None,
+                                      retry: bool = False,
+                                      previous_task_id: str | None = None) -> list[dict]:
+    """Queue approved bilingual previews; retries require a terminal blocked attempt."""
     if draft_id is not None and not draft_id.strip():
         raise ValueError("draft_id must not be blank")
     query = """SELECT draft_id,script_json,status FROM ai_script_drafts
@@ -134,11 +136,28 @@ def enqueue_approved_production_tasks(connection, store: RuntimeTaskStore, *,
     for row in rows:
         if not _production_script_is_eligible(row):
             continue
-        draft_id = row["draft_id"]
+        selected_draft_id = row["draft_id"]
+        idempotency_key = f"production:{selected_draft_id}"
+        if retry:
+            if not previous_task_id:
+                raise ValueError("previous_task_id is required for a production retry")
+            previous = store.get(previous_task_id)
+            if previous is None or previous["status"] not in {"COMPLETED", "FAILED"}:
+                raise ValueError("Only a terminal production task can be retried")
+            previous_result = previous.get("result") or {}
+            retryable = previous["status"] == "FAILED" or (
+                isinstance(previous_result, dict)
+                and previous_result.get("status") in {
+                    "BLOCKED", "BLOCKED_AUDIO", "BLOCKED_MEDIA", "BLOCKED_QC"
+                }
+            )
+            if not retryable:
+                raise ValueError("The previous production task did not finish in a retryable blocked state")
+            idempotency_key = f"production:{selected_draft_id}:retry:{int(now)}"
         results.append(store.enqueue(
-            f"production:{draft_id}",
+            idempotency_key,
             "produce_approved_script",
-            {"draft_id": draft_id},
+            {"draft_id": selected_draft_id},
             now=now,
             max_attempts=2,
         ))
