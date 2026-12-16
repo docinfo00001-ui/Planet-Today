@@ -464,8 +464,39 @@ with production_tab:
                 st.session_state["last_production_draft_id"] = chosen["draft_id"]
                 st.rerun()
     if st.session_state.get("last_production_workflow"):
-        outcome = st.session_state["last_production_workflow"]
-        st.write(f"**Workflow status:** {outcome.get('status')}")
+        outcome = dict(st.session_state["last_production_workflow"])
+        task_records = [
+            runtime_store.get(task_id)
+            for task_id in outcome.get("task_ids", [])
+        ]
+        task_records = [record for record in task_records if record]
+        if task_records:
+            outcome["queue_status"] = (
+                task_records[0]["status"] if len(task_records) == 1
+                else "MIXED" if len({record["status"] for record in task_records}) > 1
+                else task_records[0]["status"]
+            )
+            outcome["task_statuses"] = [
+                {"task_id": record["task_id"], "status": record["status"],
+                 "attempts": record["attempts"], "last_error": record["last_error"]}
+                for record in task_records
+            ]
+            completed_results = [
+                record.get("result") for record in task_records
+                if record["status"] == "COMPLETED" and isinstance(record.get("result"), dict)
+            ]
+            if completed_results:
+                outcome.update(completed_results[-1])
+                outcome["queue_status"] = "COMPLETED"
+            elif any(record["status"] in {"PENDING", "RUNNING", "RETRY"} for record in task_records):
+                outcome["status"] = "QUEUED"
+            elif any(record["status"] == "FAILED" for record in task_records):
+                outcome["status"] = "QUEUE_FAILED"
+        st.session_state["last_production_workflow"] = outcome
+        st.write(f"**Queue status:** {outcome.get('queue_status', outcome.get('status'))}")
+        st.write(f"**Production outcome:** {outcome.get('status')}")
+        if st.button("Refresh production status", key="refresh_production_status"):
+            st.rerun()
         st.json(outcome)
         artifacts = collect_review_artifacts(outcome)
         if artifacts:
