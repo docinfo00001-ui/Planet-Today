@@ -63,3 +63,25 @@ These results establish automated repository verification on the exact head abov
 PR #23 remains OPEN, DRAFT and UNMERGED. No production deployment, OAuth consent, YouTube upload, or publication was performed. Future external service, model, infrastructure, policy, or content changes can also require maintenance; no responsible audit can guarantee that software will never need a future change.
 
 **Status:** Automated CI acceptance on exact head `b2025075` = PASS. Production readiness / 100% completion = **NOT COMPLETE — external, human and operational acceptance gates remain open**.
+
+
+## Superseding exact-head verification — 2026-12-16 (latest)
+
+This section supersedes the earlier exact-head verification above.
+
+**Exact PR #23 head:** `a8d9f625f9075e0ff5df95468d2707a0d699d4e8`
+
+| Check | Run | Result |
+|---|---:|---|
+| Python Tests — pull request | 49901597672 | PASS |
+| Parallel Audit Team — pull request | 49901597771 | PASS |
+| Python Tests — push | 49901587414 | PASS |
+| Parallel Audit Team — push | 49901587460 | PASS |
+
+Job-level inspection confirms the PR Python Tests run completed successfully: `groq-auth-check` and `test` both succeeded. All five Parallel Audit Team jobs succeeded: Deployment auditor, Code quality auditor, Reliability auditor, Security and dependency auditor, and Audit evidence summary. The push-triggered Python Tests and Parallel Audit Team runs also completed successfully on the same exact head.
+
+These checks establish automated repository acceptance on this exact commit. They do not establish live Maya GPU inference, human editorial/voice/rights/subtitle/media approval, Google OAuth/channel verification, private YouTube upload, production hosting, off-site backup/restore, live monitoring/rollback drills, or public-release approval.
+
+PR #23 remains OPEN, DRAFT and UNMERGED. No merge, production deployment, OAuth consent, YouTube upload, or publication was performed by this verification.
+
+**Current status:** Exact-head automated CI = PASS. Production readiness / 100% completion = **NOT COMPLETE** until the external, human and operational gates are evidenced and approved.
