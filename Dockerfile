@@ -5,6 +5,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg libcairo
 COPY requirements.txt .
 RUN python -m pip install --upgrade pip && pip install -r requirements.txt
 COPY . .
+RUN python -m pip install .
 RUN useradd --create-home --uid 10001 planet     && mkdir -p /data /backups /app/outputs     && chown -R planet:planet /app /data /backups
 USER planet
 ENV PLANET_TODAY_DB_PATH=/data/planet_today.sqlite3 HOME=/tmp
