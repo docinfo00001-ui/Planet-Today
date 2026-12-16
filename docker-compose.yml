@@ -52,6 +52,7 @@ services:
       PLANET_TODAY_LLM_BASE_URL: ${PLANET_TODAY_LLM_BASE_URL:-https://api.groq.com/openai/v1}
       PLANET_TODAY_LLM_MODEL: ${PLANET_TODAY_LLM_MODEL:-openai/gpt-oss-20b}
       HOME: /tmp
+      PLANET_TODAY_WORKER_HEARTBEAT: /tmp/runtime-worker-heartbeat.json
     volumes:
       - newsroom_data:/data
     depends_on:
@@ -65,11 +66,7 @@ services:
     tmpfs:
       - /tmp
     healthcheck:
-      test:
-        - CMD
-        - python
-        - -c
-        - "import pathlib,sys; paths=pathlib.Path('/proc').glob('[0-9]*/cmdline'); ok=any(b'scripts.runtime_worker' in p.read_bytes().split(bytes([0])) and b'-m' in p.read_bytes().split(bytes([0])) for p in paths); sys.exit(0 if ok else 1)"
+      test: ["CMD", "python", "scripts/runtime_worker_healthcheck.py"]
       interval: 30s
       timeout: 10s
       retries: 3
