@@ -180,3 +180,27 @@ PR #23 remains OPEN, DRAFT, and UNMERGED. Issues #5–#7 remain OPEN because cod
 Production deployment, OAuth consent and channel identity verification, private YouTube upload/processing verification, real Analytics/monetization evidence, encrypted off-site backup/restore, monitoring/alert delivery, recovery/rollback/soak tests, final artifact owner approval, and separate public-release approval remain NOT VERIFIED. No merge, deployment, OAuth consent, YouTube upload, or publication occurred.
 
 **Status on exact application-code head `66f732f`: push and pull-request automated CI = PASS (4 workflows; 14 successful jobs). Production/owner acceptance and 100% launch completion = NOT COMPLETE.**
+
+
+## Superseding exact-head verification — 2026-12-16 (d616ff0)
+
+This section supersedes all earlier exact-head CI statements above.
+
+**Exact PR #23 head tested:** `d616ff08946a910cc7b10ecd985db1dc9b97b60b`
+
+| Event | Workflow | Run | Result |
+|---|---|---:|---|
+| push | Python tests | 49910159836 | PASS |
+| pull_request | Python tests | 49910174179 | PASS |
+| push | Parallel Audit Team | 49910159834 | PASS |
+| pull_request | Parallel Audit Team | 49910173954 | PASS |
+
+Job-level inspection confirms both Python test runs passed, including the full automated test suite, deployment manifest/Compose validation, production Docker image build, production-image package import smoke test, and Streamlit startup/health smoke test. Groq credential/model-access preflight passed without running inference. Both Parallel Audit Team runs passed Reliability, Security/Dependency, Deployment, Code Quality, and machine-readable Audit Evidence Summary.
+
+The test-first Day 8 hardening reproduced two malformed-input crashes in the preceding test commit and then added validation for a non-string reviewer and non-object language mapping. The Day 9 visual manifest now records original generated SVG origin, an empty third-party asset list, `OWNER_REVIEW_REQUIRED`, and `publication_eligible: false`. CI verifies these code paths; it does not constitute legal rights clearance or owner review.
+
+PR #23 remains OPEN, DRAFT, and UNMERGED. Issues #5 (bilingual script acceptance), #6 (visual asset acceptance), and #7 (real bilingual voice acceptance) remain OPEN. Real Maya GPU inference and human listening approval remain unverified; the current standard Docker image does not bundle the Maya/PyTorch CUDA runtime or connect to a remote GPU TTS service. Human source/fact/editorial and bilingual parity review, visual rights review, subtitle/audio alignment and final MP4 playback review, YouTube OAuth/channel verification, private upload/processing, Analytics/monetization review, persistent production hosting, DNS/TLS, encrypted off-site backup/restore, monitoring/alerts, recovery/rollback/soak tests, exact-artifact owner approval, and separate public-release approval remain NOT VERIFIED.
+
+No merge, production deployment, OAuth consent, YouTube upload, or publication occurred.
+
+**Status on exact head `d616ff0`: push and pull-request automated CI = PASS (4 workflows; 16 successful jobs). Production/owner acceptance and 100% launch completion = NOT COMPLETE.**
