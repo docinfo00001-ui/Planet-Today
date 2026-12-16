@@ -132,3 +132,26 @@ No fresh Live Newsroom AI E2E run is claimed for `2e802d60`. The live workflow r
 PR #23 remains OPEN, DRAFT and UNMERGED. Issues #5–#7 (Day 8 scripts, Day 9 visual assets, Day 10 voice) remain OPEN because their acceptance records still require real output/human review evidence, especially real Maya bilingual audio and listening review. Production deployment, OAuth consent/channel verification, private upload, real Analytics/monetization evidence, off-site backup/restore, monitoring/alert delivery, rollback/soak tests, exact-package owner approval and separate public-release approval remain NOT VERIFIED.
 
 **Status:** Automated CI on exact report head `2e802d60` = PASS. Production readiness / 100% completion = **NOT COMPLETE**. No merge, deployment, OAuth consent, YouTube upload, or publication occurred.
+
+## Superseding exact-head verification — 2026-12-16 (c74dffe)
+
+This is the latest verification record and supersedes every earlier exact-head CI statement in this report.
+
+**Exact PR #23 head:** `c74dffe693149e49346b4144d8eafd5efe353007`
+
+| Check | Run | Result |
+|---|---:|---|
+| Python Tests — push | 49904419270 | PASS |
+| Parallel Audit Team — push | 49904419341 | PASS |
+
+Job-level evidence on this exact head:
+- Python Tests: `groq-auth-check` and `test` both completed successfully.
+- Parallel Audit Team: Deployment auditor, Code quality auditor, Security and dependency auditor, Reliability auditor, and Audit evidence summary all completed successfully.
+
+These results confirm the repository's push-triggered automated test and audit workflows on the exact current head. They do not establish a fresh Live Newsroom AI E2E run or a fresh CodeQL run on this commit; neither is claimed here.
+
+PR #23 is still OPEN, DRAFT, and UNMERGED. Issues #5 (bilingual script acceptance), #6 (visual asset acceptance), and #7 (real bilingual voice acceptance) remain OPEN. In particular, real Maya GPU inference and human listening approval are not evidenced. The standard Docker image does not include the Maya/PyTorch CUDA runtime, and the Compose deployment does not provide GPU pass-through or a connected remote TTS endpoint. The current in-process Maya adapter therefore cannot use a separate, unrelated GPU host.
+
+Other outstanding owner/production gates remain: human source/fact/editorial and bilingual parity review; visual rights review; real audio and subtitle synchronization review; final MP4 playback review; Google OAuth and intended channel verification; private YouTube upload/processing verification; live Analytics/monetization review; persistent host, DNS/TLS, encrypted off-site backup and restore, monitoring/alerts, recovery/rollback and soak/load tests; exact-artifact owner approval; and separate public-release approval.
+
+**Latest verified result:** automated push CI on `c74dffe` = PASS (2 workflows, 7 successful jobs). **P1 production/owner acceptance = NOT COMPLETE.** No PR merge, production deployment, OAuth consent, YouTube upload, or publication occurred.
