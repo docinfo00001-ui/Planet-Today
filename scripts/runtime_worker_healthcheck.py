@@ -20,6 +20,8 @@ def check_worker_health(
 ) -> bool:
     now = time.time() if now is None else now
     try:
+        if not Path(database_path).is_file():
+            return False
         heartbeat = json.loads(Path(heartbeat_path).read_text(encoding="utf-8"))
         heartbeat_at = float(heartbeat["heartbeat_at"])
         consecutive_errors = int(heartbeat["consecutive_errors"])
