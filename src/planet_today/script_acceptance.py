@@ -10,9 +10,11 @@ from datetime import datetime
 REQUIRED_LANGUAGES = {"en", "bn"}
 
 
-def _source_signature(sources: list) -> list[tuple]:
+def _source_signature(sources: list) -> list[tuple[str, str, str]]:
+    # Normalize malformed values so provenance comparison never crashes before
+    # the validator can return a structured source-record error.
     return sorted(
-        (source.get("source_id"), source.get("publisher"), source.get("url"))
+        tuple(str(source.get(field, "")) for field in ("source_id", "publisher", "url"))
         for source in sources if isinstance(source, dict)
     )
 
@@ -55,9 +57,15 @@ def validate_bilingual_script_package(package: dict) -> list[str]:
             errors.append(f"{language}: at least one source is required")
         else:
             for source in sources:
-                if (not isinstance(source, dict) or not source.get("source_id")
-                        or not source.get("publisher")
-                        or not str(source.get("url", "")).startswith("https://")):
+                if not isinstance(source, dict):
+                    errors.append(f"{language}: source record is incomplete")
+                    break
+                source_id, publisher, url = (
+                    source.get("source_id"), source.get("publisher"), source.get("url")
+                )
+                if (not isinstance(source_id, str) or not source_id.strip()
+                        or not isinstance(publisher, str) or not publisher.strip()
+                        or not isinstance(url, str) or not url.startswith("https://")):
                     errors.append(f"{language}: source record is incomplete")
                     break
         if version.get("human_review_required") is not True:
