@@ -213,3 +213,20 @@ This section supersedes earlier statements in this document that identify older 
 ## Remaining acceptance status
 
 The original 18-stage roadmap remains unchanged. Repository implementation and automated verification have advanced, but the project is not launch-ready until the outstanding real-world and owner-controlled acceptance evidence listed above is collected. Keep PR #23 unmerged and all publishing gates closed until explicit owner authorization.
+
+
+## Superseding exact-head audit — 2026-12-16 (commit a14eaddf)
+
+This entry supersedes earlier statements in this document that name an older PR #23 head or CI run as current.
+
+- Exact PR #23 head checked: `a14eaddf414ed21baa52fa7a998d5cd27ff3effb` on `integration/production-readiness-all-stages`.
+- Python Tests pull_request run `49631413061` (#454): SUCCESS. The test job, Groq credential/model-access preflight (no inference), FFmpeg installation, full pytest suite, Compose validation, Docker image build, and Streamlit startup/health smoke test all succeeded.
+- Parallel Audit Team pull_request run `49631413014` (#196): SUCCESS. Reliability (focused queue/worker tests and full suite), Security/Dependency, Deployment (Compose/security validation and image build), Code Quality, and Audit Evidence Summary all succeeded.
+- PR #23 is OPEN, DRAFT, UNMERGED; base is `main`; head is `a14eaddf`. No deployment, OAuth consent, YouTube upload, or publication was performed.
+- This is repository-level CI evidence only. The live Maya GPU inference, human bilingual voice/media/rights review, real host provisioning, off-site backup and restore, monitoring/alert delivery, rollback drills, Google OAuth/channel identity, Analytics evidence, and owner launch approval remain unverified/external.
+- The stage audit still identifies incomplete orchestration: additional newsroom task handlers, centralized scheduling/monitoring, and live restart/retry validation remain. Do not mark Stage 4 or Gate 1 complete on the basis of CI alone.
+- A stale-evidence defect was found in this handover: previous superseding sections named earlier commits as latest. This entry is the current exact-head record; future commits must append a new exact-SHA verification only after their own workflows complete.
+
+## Current disposition
+
+Repository CI: PASS on exact head `a14eaddf`. Production deployment: NOT DEPLOYED. Launch readiness: BLOCKED pending the evidence above and the owner-only actions in the handover checklist. Publishing remains disabled without explicit owner approval.
