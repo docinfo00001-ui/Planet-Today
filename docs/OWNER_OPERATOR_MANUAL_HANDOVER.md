@@ -91,3 +91,13 @@ This checklist contains only actions that require the owner's Google/YouTube ide
 - Regression evidence: the restart test was first observed failing on test-only commit `068025128c367f64069d0cc7b001dceb6f138ca3` (188 passed, 1 failed), then passed after fix commit `7e9ba791a7bd071d5192f3185e7e349e0bf617a1`.
 - Verified CI: Python Tests run `49584849624` (189 passed; Docker build and Streamlit startup smoke passed) and Parallel Audit Team run `49584849620` (all five audit jobs passed).
 - No manual owner action is required for this code correction. Full live-host restart/recovery drills remain part of the infrastructure acceptance checklist above.
+
+
+## Superseding exact-head verification — 2026-12-16
+
+- Current PR #23 head: `a14eaddf414ed21baa52fa7a998d5cd27ff3effb`.
+- Python Tests run `49631413061` (#454): SUCCESS, including full automated tests, Groq credential/model-access preflight without inference, Docker/Compose validation and build, and Streamlit startup/health smoke test.
+- Parallel Audit Team run `49631413014` (#196): SUCCESS across Reliability, Security/Dependency, Deployment, Code Quality and Audit Evidence Summary.
+- PR #23 remains OPEN/DRAFT/UNMERGED. No production deployment, OAuth consent, YouTube upload or publication has occurred.
+- These checks do not prove live Maya inference, human bilingual audio/media/rights acceptance, real-host operations, off-site restore/alerts/rollback, OAuth/channel identity, Analytics or launch approval.
+- The final production audit records additional newsroom task handlers, centralized scheduling/monitoring and live restart/retry validation as outstanding engineering/operational acceptance. Do not treat Gate 1 as closed yet.
