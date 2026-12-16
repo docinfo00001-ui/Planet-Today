@@ -297,3 +297,13 @@ Repository CI: PASS on exact head `a14eaddf`. Production deployment: NOT DEPLOYE
 - Fixed registration to validate first, persist agent and audit event in one guarded transaction, roll back on storage failure, and update the in-memory registry only after commit.
 - Test commit `7db13905`; implementation commit `f0a14387`. Exact current head at this note: `f0a14387ad5382a302221fb1764b121b1ff3ea11`. Awaiting a new hosted-runner execution; prior runs on this branch family failed with runner_id 0 and no executed steps.
 - Gate 1 remains OPEN. No merge, deployment, OAuth consent, YouTube upload, or publication has occurred.
+
+
+## Follow-up Gate 1 finding — supervisor transition rollback (2026-12-16)
+
+- Added a regression test that simulates an audit-event insert failure during a task status transition.
+- Fixed `Supervisor.transition_task` so any persistence or audit failure rolls back the SQLite transaction and restores the in-memory task status to its prior value.
+- Regression test commit: `3b043ecf67af3b9ef0ea3db61e1e5073dd1ff0dd`.
+- Fix commit / current branch head at this update: `b8afb83c8ecf99d574546ce73328b406e37af09f`.
+- Verification status: CI-UNVERIFIED. On this exact head, GitHub Actions jobs again failed before execution: runner IDs were `0`, runner names empty, and step arrays empty. No code/test conclusion can be drawn from those runs.
+- Owner-side infrastructure check required: inspect repository Settings → Actions → General for Actions/hosted-runner availability and any organization policy restrictions. No setting change or runner configuration change has been made by this audit.
