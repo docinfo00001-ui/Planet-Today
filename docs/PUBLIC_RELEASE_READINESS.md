@@ -19,6 +19,7 @@ This document distinguishes repository checks from account-level checks. A clean
 - Added public-facing `SECURITY.md`, `CONTRIBUTING.md`, and `CODE_OF_CONDUCT.md`; added Dependabot configuration for pip and GitHub Actions.
 - Extended `.gitignore` for local environment variants, credentials, database files, backups, logs, and generated media.
 - Pinned the GitHub Actions used by the main test/audit workflows to commit SHAs obtained from the corresponding official action tag refs.
+- Restricted the Groq API-key authentication job to trusted `push` and manual `workflow_dispatch` events, with an empty job-level `GITHUB_TOKEN` permission set; it no longer runs on pull requests.
 
 ## Remaining blockers before public visibility
 
