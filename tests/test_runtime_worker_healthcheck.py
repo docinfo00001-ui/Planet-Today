@@ -1,6 +1,4 @@
 import json
-import time
-
 from scripts.runtime_worker_healthcheck import check_worker_health
 
 
@@ -62,3 +60,19 @@ def test_worker_health_fails_when_queue_has_terminal_failures(tmp_path):
     }), encoding="utf-8")
 
     assert check_worker_health(str(database), str(heartbeat), now=110.0) is False
+
+def test_worker_heartbeat_writer_atomically_publishes_loop_state(tmp_path):
+    from scripts.runtime_worker import write_worker_heartbeat
+
+    heartbeat = tmp_path / "nested" / "worker.json"
+    write_worker_heartbeat(
+        heartbeat, now=123.5, consecutive_errors=1, last_status="WORKER_LOOP_ERROR"
+    )
+
+    payload = json.loads(heartbeat.read_text(encoding="utf-8"))
+    assert payload == {
+        "heartbeat_at": 123.5,
+        "consecutive_errors": 1,
+        "last_status": "WORKER_LOOP_ERROR",
+    }
+    assert not heartbeat.with_name("worker.json.tmp").exists()
