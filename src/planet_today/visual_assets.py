@@ -47,6 +47,8 @@ def create_story_title_card(*, headline: str, language: str, story_id: str,
     return {"path": str(path), "format": "svg", "language": language,
             "story_id": story_id, "source_ids": list(source_ids),
             "attribution": attribution, "approved": True, "dimensions": [1280, 720],
+            "asset_origin": "original_generated_svg", "third_party_assets": [],
+            "rights_review_status": "OWNER_REVIEW_REQUIRED", "publication_eligible": False,
             "asset_sha256": _asset_sha256(path)}
 
 
@@ -101,5 +103,7 @@ def create_story_fact_card(*, headline: str, fact_text: str, fact_id: str,
         "language": language, "story_id": story_id, "fact_id": fact_id,
         "source_ids": list(source_ids), "attribution": attribution,
         "approved": True, "dimensions": [1280, 720],
+        "asset_origin": "original_generated_svg", "third_party_assets": [],
+        "rights_review_status": "OWNER_REVIEW_REQUIRED", "publication_eligible": False,
         "asset_sha256": _asset_sha256(path),
     }
