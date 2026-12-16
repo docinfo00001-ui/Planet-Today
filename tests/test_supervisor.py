@@ -76,3 +76,36 @@ def test_supervisor_rehydrates_registered_agents_after_database_reopen(tmp_path)
     assert stored["assigned_agent_id"] == "research"
     assert stored["status"] == "REQUESTED"
     reopened_connection.close()
+
+
+def test_supervisor_rejects_assignment_to_disabled_agent():
+    connection = connect_database()
+    supervisor = Supervisor(connection)
+    supervisor.register_agent(
+        AgentDefinition("disabled", "Disabled Agent", "Research", enabled=False)
+    )
+
+    with pytest.raises(ValueError, match="disabled agent"):
+        supervisor.create_task(
+            Task("task-disabled", "Must not be assigned"),
+            assigned_agent_id="disabled",
+        )
+
+    assert connection.execute(
+        "SELECT COUNT(*) FROM tasks WHERE task_id = ?", ("task-disabled",)
+    ).fetchone()[0] == 0
+    connection.close()
+
+
+def test_supervisor_requires_new_tasks_to_start_in_requested_state():
+    connection = connect_database()
+    supervisor = Supervisor(connection)
+    task = Task("task-pretransitioned", "Must start at requested", status="READY")
+
+    with pytest.raises(ValueError, match="must start in REQUESTED"):
+        supervisor.create_task(task)
+
+    assert connection.execute(
+        "SELECT COUNT(*) FROM tasks WHERE task_id = ?", (task.task_id,)
+    ).fetchone()[0] == 0
+    connection.close()
