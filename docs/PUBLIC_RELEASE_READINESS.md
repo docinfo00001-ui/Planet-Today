@@ -1,85 +1,54 @@
 # Public Release Readiness — Planet Today
 
-**Status: BLOCKED — private repository; do not change visibility until every owner gate below is closed.**
-**Audit baseline:** PR #23 head `fc54e028fc50a737f94e5cc27f79ef0d51518432`, 2026-12-16.
+**Status: BLOCKED — keep the repository private.** This document records evidence and owner decisions; it is not authorization to merge or publish.
+**Audit date:** 2026-12-16.
 **Hardening branch:** `public-readiness/hardening`.
-
-This document distinguishes repository checks from account-level checks. A clean filename scan or a passing test suite is not proof that Git history contains no credentials.
+**Review PR:** [#24](https://github.com/docinfo00001-ui/Planet-Today/pull/24).
 
 ## Evidence collected
 
-- Repository is currently private; default branch is `main`.
-- At the audit snapshot, the GitHub account exposed 24 branches and 18 open pull requests. The temporary hardening branch was created after that snapshot. The 18 open PRs remain the same. Making the repository public exposes the code, commit history, branches, tags, issues, pull requests, and public workflow information to everyone.
-- Recursive Git tree checks were completed for all 24 listed branches. No tracked file path matching common local secret, token, database, key, log, backup, or media filename patterns was found; `.env.example` was the only expected environment-file match. This is a filename-only check, not a content or historical secret scan.
-- GitHub code search on the current default branch returned no matches for common token/private-key patterns queried (GitHub tokens, `sk-`, Google API keys, private-key headers, bearer strings, password/API-key assignments, and common personal email domains). Code search is not a substitute for scanning every branch and commit.
-- PR #23 contains 84 changed files and 373 commits. Its complete diff was pattern-checked for common credential formats. No API-key/private-key pattern was detected. One credential-bearing URL match was an intentional negative test fixture using the reserved `example.org` domain. Email-pattern matches were false positives from Python `pytest.mark.parametrize` syntax.
-- Commit metadata review of the 400-commit history reachable from PR #23 found a non-GitHub-noreply personal email address used consistently in author/committer records. That address is not repeated here. This is a privacy exposure that will become publicly visible. Future commits should use the account's GitHub noreply address, and the historical author/committer metadata must be rewritten across every affected branch/tag before public visibility.
-- The PR includes tests and deployment workflows, but its latest CI evidence is not green/current-head verified. The repository's own audit record says recent jobs failed before any step executed and logs were unavailable.
-- The current project README accurately states that the release candidate is not deployed, YouTube OAuth/channel verification is not live-verified, and no video has been published.
-- Added public-facing `SECURITY.md`, `CONTRIBUTING.md`, and `CODE_OF_CONDUCT.md`; added Dependabot configuration for pip and GitHub Actions.
-- Extended `.gitignore` for local environment variants, credentials, database files, backups, logs, and generated media.
-- Pinned the GitHub Actions used by the main test/audit workflows to commit SHAs obtained from the corresponding official action tag refs.
-- Restricted the Groq API-key authentication job to trusted `push` and manual `workflow_dispatch` events, with an empty job-level `GITHUB_TOKEN` permission set; it no longer runs on pull requests.
+- Repository visibility is `private`; default branch is `main`.
+- The current branch listing contains 25 branches, including the preserved baseline branch `backup/original-release-candidate-2026-12-16`. The earlier audit snapshot contained 18 open PRs; PR exposure must be rechecked immediately before any visibility change.
+- Recursive filename/path checks on the 24 branches in the original audit snapshot found no tracked paths matching common local secret, token, database, key, log, backup, or media filename patterns; `.env.example` was the expected exception. This was filename-only evidence, not a full history scan.
+- GitHub code search on the default branch returned no matches for the queried common token/private-key patterns. PR #23's 84-file diff was pattern-checked; no API/private-key format was detected. A credential-bearing URL match was an intentional negative test fixture using reserved `example.org`.
+- **Full-history secret scanning remains incomplete.** The available GitHub connector can inspect repository files, search excerpts, commits, and PR diffs, but does not provide a complete local clone/object-history export for running a dedicated scanner across every commit, branch, and tag. No claim is made that historical secrets are absent. Before public release, run a dedicated scanner (for example, Gitleaks) against a complete mirror of all refs and review every finding.
+- Historical commit metadata contains a personal email address. **Owner decision recorded 2026-12-16:** owner accepts leaving the historical email in existing commit metadata; do not rewrite old commit history. This is an explicit privacy-risk acceptance, not permission to publish. Future commits should use the account's generated GitHub noreply address.
+- Added `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, Dependabot configuration, and additional secret/local-artifact exclusions in `.gitignore`.
+- Reviewed all five workflow files on the hardening branch. Workflows declare read-only `contents: read` permissions; the secret-backed Groq authentication job is restricted to trusted `push` and manual `workflow_dispatch` events and has `permissions: {}`. Live API jobs are not triggered by pull-request events. The checkout/setup-python actions used in workflows have been pinned to reviewed commit SHAs where those actions are used.
+- Suppressed raw upstream Groq HTTP error response bodies in the live smoke workflow to reduce accidental log disclosure.
+- PR #24's current-head CI attempts failed. The Python test job and all four parallel-audit jobs concluded failure; Groq auth was skipped for the pull-request event. GitHub's job-step endpoint returned no step details, so the failure stage/root cause is not established and no tests can be counted as run or passed.
+- The project documentation states that deployment and YouTube OAuth/channel verification are not live-verified and no video has been published.
 
-## Remaining blockers before public visibility
+## Remaining release gates
 
-### 1. Full-history secret audit — OWNER GATE
+### 1. Full-history secret scan — BLOCKED
 
-Run a dedicated secret scanner against the complete Git object history for every branch and tag, not just the current tree. Review all findings. If any real credential was ever committed:
-1. Revoke/rotate it with the issuing provider immediately.
-2. Remove it from current files and artifacts.
-3. Coordinate history rewriting and force-push for every affected branch/tag.
-4. Re-scan the rewritten repository before changing visibility.
+Run Gitleaks (or an equivalent dedicated scanner) on a complete mirror containing every branch and tag. If any real credential is found, revoke/rotate it immediately, remove it from active files and artifacts, coordinate history remediation where necessary, then rescan all refs. A deleted secret or `.gitignore` entry is not remediation for a secret already committed.
 
-Do not treat an ignored file or a later deletion as remediation for a credential already committed.
+### 2. Historical email exposure — OWNER ACCEPTED
 
-### 2. Commit metadata privacy — OWNER GATE
+The owner has chosen to retain the historical commit metadata and accepts that the personal email may be visible if the repository becomes public. No history rewrite is planned. This decision does not authorize publication. Configure future commits to use GitHub's generated noreply address; do not guess the address.
 
-The reachable commit history contains a personal email address in Git author/committer metadata rather than a GitHub noreply address. This metadata is visible in commit records and would become public. Before publication:
-1. Set GitHub's **Keep my email addresses private** option and use the account's generated noreply address for all future commits.
-2. Rewrite author and committer metadata for every affected commit across all retained branches and tags.
-3. Force-update the affected refs only after making and verifying a complete backup; coordinate the rewrite because it changes commit SHAs and invalidates existing PR references.
-4. Re-scan the rewritten history and confirm that no personal email remains.
+### 3. Branch and PR exposure review — INCOMPLETE
 
-Do not expose the repository until this privacy issue is resolved. A profile privacy setting alone does not erase email addresses already stored in Git commit objects.
+Review all currently retained branches and open PRs, identify the canonical release line, and confirm unique work is preserved before closing or deleting anything. Do not delete branches or close PRs automatically.
 
-### 3. Branch and pull-request exposure — OWNER GATE
+### 4. License selection — OWNER DECISION REQUIRED
 
-Review the 24 branches and 18 open PRs. Identify the one canonical release branch and decide which old branches/PRs should be retained, merged, or closed. Do not delete branches until their unique work is confirmed preserved. Public visibility will expose every retained branch and PR, including stale or incomplete work.
+No `LICENSE` file exists and GitHub reports no repository license. Visibility does not grant reuse rights. The owner must select and approve a license before the project can be represented as open source. Do not add a license without that decision.
 
-### 4. License decision — OWNER GATE
+### 5. CI verification — BLOCKED
 
-No `LICENSE` file is present in the audited release-candidate tree. Repository visibility alone does not grant others permission to copy, modify, or redistribute the code. The owner must choose and approve a license before describing this repository as open source. Do not add a license without owner approval.
+Restore CI and obtain successful test, dependency-audit, deployment-config, and code-quality jobs on the exact final release commit. The observed PR #24 runs failed before step evidence was available. The account usage screenshot previously showed Actions at 100% usage blocked; this is a possible explanation, not a confirmed root cause. Verify Actions billing/usage or obtain actionable job logs before retrying.
 
-### 5. GitHub security settings — OWNER GATE AFTER PUBLICATION
+### 6. GitHub security settings — VERIFY BEFORE RELEASE
 
-After visibility is changed, open **Settings → Advanced Security** and verify:
-- Dependency graph enabled.
-- Dependabot alerts enabled.
-- Dependabot security updates enabled.
-- Secret scanning enabled.
-- Push protection enabled where available.
-- CodeQL code scanning enabled (default setup is recommended for this Python repository).
+Verify dependency graph, Dependabot alerts/security updates, secret scanning, push protection, and CodeQL availability/settings. The repository security features vary by plan and visibility. Consult GitHub's [repository security quickstart](https://docs.github.com/en/code-security/getting-started/quickstart-for-securing-your-repository) and [security and analysis settings guide](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-security-and-analysis-settings-for-your-repository).
 
-GitHub documents that code scanning and secret protection availability differs between public and private repositories. See the official [repository security quickstart](https://docs.github.com/en/code-security/getting-started/quickstart-for-securing-your-repository) and [security settings guide](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-security-and-analysis-settings-for-your-repository).
+### 7. Final presentation and operations review
 
-### 6. CI and workflow review
-
-- Restore a successful CI run on the exact final release commit.
-- Review all workflows and their triggers before enabling them on a public repository.
-- Keep `GITHUB_TOKEN` permissions least-privilege and do not expose write permissions to untrusted pull-request code.
-- Keep all live API smoke tests restricted to trusted pushes/manual dispatch; do not make secrets available to fork pull requests.
-- Confirm no workflow logs or artifacts contain private editorial content, user data, credentials, or generated licensed media.
-
-### 7. Public project presentation
-
-- Confirm project name, tagline, brand/handle/domain/trademark availability before implying they are registered or official.
-- Review all documentation for private operational details and stale status claims.
-- Add the final approved license and a clear release/version policy.
-- Keep deployment, YouTube OAuth, monetization, and production readiness claims accurate and evidence-backed.
+Confirm the project name/brand availability, review all retained docs and artifacts for private operational data, and keep deployment, OAuth, monetization, and production-readiness claims evidence-backed. Confirm workflows/logs/artifacts do not expose private editorial content, personal data, credentials, or unlicensed media.
 
 ## Current decision
 
-**NOT READY FOR PUBLIC VISIBILITY.** The hardening changes in this branch are preparatory only. They do not complete the full-history secret scan, close or archive old branches/PRs, choose a license, establish current-head CI success, or enable account-level GitHub security settings.
-
-Public visibility must remain a separate owner-approved action after these gates are complete.
+**NOT READY FOR PUBLIC VISIBILITY.** The hardening branch improves workflow safety and repository hygiene, but full-history secret scanning, CI verification, branch/PR review, license selection, and account-level security verification remain outstanding. Historical email exposure is accepted by the owner as documented above. Repository visibility must remain private until the remaining release gates are resolved and the owner separately approves publication.
