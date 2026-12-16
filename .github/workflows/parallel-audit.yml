@@ -91,6 +91,10 @@ jobs:
     permissions:
       contents: read
     steps:
+      - name: Set up Python for report generation
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
       - name: Build run report
         env:
           TESTED_COMMIT_SHA: ${{ github.sha }}
@@ -139,6 +143,19 @@ jobs:
               for lane, result in lanes.items():
                   f.write(f"| {lane} | {result} |\n")
               f.write("\nAutomated CI is not production deployment or launch authorization.\n")
+          PY
+      - name: Validate machine-readable audit report
+        run: |
+          python -m json.tool audit-report.json >/dev/null
+          python - <<'PY'
+          import json
+          with open("audit-report.json", encoding="utf-8") as handle:
+              report = json.load(handle)
+          required = {"tested_commit_sha", "source_head_sha", "workflow_run_id", "lanes", "overall", "failed_or_blocked_lanes"}
+          missing = required - report.keys()
+          if missing:
+              raise SystemExit(f"Missing audit evidence fields: {sorted(missing)}")
+          print("PASS: machine-readable audit report is valid and complete.")
           PY
       - name: Upload machine-readable audit report
         uses: actions/upload-artifact@v4
