@@ -289,3 +289,11 @@ Repository CI: PASS on exact head `a14eaddf`. Production deployment: NOT DEPLOYE
 - Latest exact source head at this audit note: `fc3c77df7550835ebe27e38d2c0dec5ce2bc148d`. The latest Python Tests run `49834981255` again ended before any runner was assigned; raw job records show `runner_id: 0`, blank runner name and empty steps. Thus the newly added tests and fixes are still CI-unverified.
 - Docker packaging correction, read-only worker health probe, Supervisor lifecycle guards and queue retry idempotency changes are implemented but not certified by a successful test run on the current branch head.
 - Gate 1 remains OPEN. No merge, deployment, OAuth consent, YouTube upload, or publication has occurred.
+
+
+## Supervisor registry transaction consistency — 2026-12-16
+
+- Added a regression test simulating an SQLite trigger failure during agent registration. The prior implementation mutated the in-memory registry before the database write; a failed write could leave the Supervisor believing an agent existed when no durable row existed.
+- Fixed registration to validate first, persist agent and audit event in one guarded transaction, roll back on storage failure, and update the in-memory registry only after commit.
+- Test commit `7db13905`; implementation commit `f0a14387`. Exact current head at this note: `f0a14387ad5382a302221fb1764b121b1ff3ea11`. Awaiting a new hosted-runner execution; prior runs on this branch family failed with runner_id 0 and no executed steps.
+- Gate 1 remains OPEN. No merge, deployment, OAuth consent, YouTube upload, or publication has occurred.
