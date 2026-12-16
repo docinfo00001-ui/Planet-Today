@@ -366,3 +366,49 @@ def test_production_scheduler_can_target_only_the_selected_draft(tmp_path):
     task = store.get(queued[0]["task_id"])
     assert task["payload"] == {"draft_id": selected_draft_id}
     assert store.health(now=200)["task_counts"]["PENDING"] == 1
+
+
+def test_production_retry_creates_new_attempt_only_after_blocked_completion(tmp_path):
+    import pytest
+    from scripts.runtime_worker import enqueue_approved_production_tasks
+
+    path = tmp_path / "production-retry.sqlite3"
+    db = _database(path)
+    draft_id = _add_approved_production_draft(db)
+    store = RuntimeTaskStore(path)
+
+    first = enqueue_approved_production_tasks(db, store, now=100, draft_id=draft_id)
+    store.claim_next("worker", now=100)
+    store.complete(
+        first[0]["task_id"], "worker", now=101,
+        result={"status": "BLOCKED_AUDIO", "publication_status": "NOT_PUBLISHED"},
+    )
+
+    retry = enqueue_approved_production_tasks(
+        db, store, now=200, draft_id=draft_id,
+        retry=True, previous_task_id=first[0]["task_id"],
+    )
+
+    assert len(retry) == 1
+    assert retry[0]["created"] is True
+    assert retry[0]["task_id"] != first[0]["task_id"]
+    assert store.get(retry[0]["task_id"])["status"] == "PENDING"
+
+
+def test_production_retry_rejects_a_task_that_is_still_running(tmp_path):
+    import pytest
+    from scripts.runtime_worker import enqueue_approved_production_tasks
+
+    path = tmp_path / "production-retry-running.sqlite3"
+    db = _database(path)
+    draft_id = _add_approved_production_draft(db)
+    store = RuntimeTaskStore(path)
+
+    first = enqueue_approved_production_tasks(db, store, now=100, draft_id=draft_id)
+    store.claim_next("worker", now=100)
+
+    with pytest.raises(ValueError, match="terminal production task"):
+        enqueue_approved_production_tasks(
+            db, store, now=200, draft_id=draft_id,
+            retry=True, previous_task_id=first[0]["task_id"],
+        )
