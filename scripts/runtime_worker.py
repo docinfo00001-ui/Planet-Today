@@ -153,7 +153,7 @@ def enqueue_approved_production_tasks(connection, store: RuntimeTaskStore, *,
             )
             if not retryable:
                 raise ValueError("The previous production task did not finish in a retryable blocked state")
-            idempotency_key = f"production:{selected_draft_id}:retry:{int(now)}"
+            idempotency_key = f"production:{selected_draft_id}:retry:{previous_task_id}"
         results.append(store.enqueue(
             idempotency_key,
             "produce_approved_script",
