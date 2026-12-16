@@ -261,3 +261,12 @@ Repository CI: PASS on exact head `a14eaddf`. Production deployment: NOT DEPLOYE
 - The health probe checks heartbeat age, consecutive scheduler-loop errors, queue terminal failures and expired leases. Compose no longer treats a surviving Python process as proof that the worker is healthy.
 - Latest tested code head before this audit note: `ce214310b0415d7d929e501c4b78af5548012100`. Both push and pull_request Python Tests and Parallel Audit Team runs are failed. Earlier exact run inspection shows jobs finishing within seconds with no step records and no job log URLs. No evidence yet identifies a failing source-code step or confirms a GitHub runner/platform cause. New changes remain CI-UNVERIFIED.
 - Gate 1 remains OPEN. No merge, deployment, OAuth consent, YouTube upload, or publication has occurred.
+
+
+## Read-only health probe and Actions runner diagnosis — 2026-12-16
+
+- Added regression tests proving the worker health probe must reject an existing but empty SQLite file without creating the queue schema, and must fail closed for a corrupt database.
+- Reworked `scripts/runtime_worker_healthcheck.py` to open SQLite in explicit read-only mode, run `PRAGMA quick_check`, require the existing `runtime_tasks` table, and inspect terminal failures/expired leases without invoking the mutating queue-store initializer. Code commit: `4489e7d9`; tests commit: `8e966641`.
+- Inspected raw GitHub Actions job payloads for runs `49833695347` and `49833695075`. Every job has `runner_id: 0`, blank `runner_name`, and an empty `steps` array. The workflow job log endpoint returns 404 BlobNotFound. Both workflows start and fail within seconds without any runner executing a step. This is evidence of a runner allocation/execution-start failure, not evidence of failing application tests. The available GitHub connection cannot inspect repository Actions permissions or runner administration endpoints, so the external runner cause cannot be corrected from this session.
+- The source changes and newly added tests remain CI-UNVERIFIED until a GitHub-hosted runner actually executes them. Do not rerun blindly or mark tests green.
+- Gate 1 remains OPEN; no merge, deployment, OAuth consent, YouTube upload, or publication has occurred.
