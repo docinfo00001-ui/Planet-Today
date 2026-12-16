@@ -166,3 +166,26 @@ def test_worker_persists_handler_result_for_the_review_ui(tmp_path):
     assert outcome["status"] == "COMPLETED"
     assert persisted["status"] == "COMPLETED"
     assert persisted["result"] == expected
+
+
+def test_existing_queue_database_is_migrated_with_result_column(tmp_path):
+    import sqlite3
+
+    path = tmp_path / "legacy-queue.sqlite3"
+    db = sqlite3.connect(path)
+    db.execute("""
+        CREATE TABLE runtime_tasks (
+            task_id TEXT PRIMARY KEY, idempotency_key TEXT NOT NULL UNIQUE,
+            task_type TEXT NOT NULL, payload_json TEXT NOT NULL,
+            status TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0,
+            max_attempts INTEGER NOT NULL, available_at REAL NOT NULL,
+            lease_owner TEXT, lease_until REAL, last_error TEXT,
+            created_at REAL NOT NULL, updated_at REAL NOT NULL
+        )
+    """)
+    db.commit()
+    db.close()
+
+    store = RuntimeTaskStore(path)
+    task = store.enqueue("legacy:1", "render", {"draft_id": "old"}, now=1)
+    assert store.get(task["task_id"])["result"] is None
