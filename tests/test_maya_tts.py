@@ -37,6 +37,8 @@ def test_maya_preview_uses_selected_voice_and_normalizes_text(tmp_path):
     assert result["review_status"] == "AWAITING_OWNER_REVIEW"
     assert result["publication_status"] == "NOT_PUBLISHED"
     assert sf.info(result["path"]).samplerate == 24000
+    import hashlib
+    assert result["script_sha256"] == hashlib.sha256(b"Hello newsroom").hexdigest()
 
 
 def test_default_maya_model_is_loaded_once_for_both_languages(tmp_path, monkeypatch):
