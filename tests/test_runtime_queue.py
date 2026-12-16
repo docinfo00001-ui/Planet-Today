@@ -143,3 +143,26 @@ def test_expired_lease_owner_cannot_fail_before_reclaim(tmp_path):
         store.fail(task["task_id"], "worker-a", "late failure", now=12)
 
     assert store.get(task["task_id"])["status"] == "RUNNING"
+
+
+def test_worker_persists_handler_result_for_the_review_ui(tmp_path):
+    from planet_today.runtime_queue import RuntimeWorker
+
+    store = RuntimeTaskStore(tmp_path / "result-persistence.sqlite3")
+    task = store.enqueue("review-result:1", "produce", {"draft_id": "draft-1"}, now=10)
+    expected = {
+        "draft_id": "draft-1",
+        "status": "REVIEW_REQUIRED",
+        "publication_status": "NOT_PUBLISHED",
+        "videos": {"en": {"path": "/outputs/draft-1-en.mp4"}},
+    }
+    worker = RuntimeWorker(
+        store, "review-worker", {"produce": lambda payload: expected}
+    )
+
+    outcome = worker.run_once(now=10)
+    persisted = store.get(task["task_id"])
+
+    assert outcome["status"] == "COMPLETED"
+    assert persisted["status"] == "COMPLETED"
+    assert persisted["result"] == expected
