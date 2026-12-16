@@ -166,14 +166,17 @@ def apply_fact_parity_review(script: dict, review_payload: dict, reviewer: str,
         raise ValueError("fact_ledger must contain at least one canonical fact")
     if not isinstance(en_coverage, list) or not isinstance(bn_coverage, list):
         raise ValueError("English and Bangla fact coverage must both be lists")
-    if not reviewer.strip() or not _valid_timestamp(reviewed_at):
+    if not isinstance(reviewer, str) or not reviewer.strip() or not _valid_timestamp(reviewed_at):
         raise ValueError("reviewer and valid ISO-8601 review timestamp are required")
     updated = dict(script)
     updated["fact_ledger"] = fact_ledger
     updated["parity_review"] = {
         "decision": "APPROVED", "reviewer": reviewer.strip(), "reviewed_at": reviewed_at,
     }
-    updated_languages = dict(script.get("languages", {}))
+    languages = script.get("languages")
+    if not isinstance(languages, dict):
+        raise ValueError("both English and Bangla script versions are required")
+    updated_languages = dict(languages)
     if not isinstance(updated_languages.get("en"), dict) or not isinstance(updated_languages.get("bn"), dict):
         raise ValueError("both English and Bangla script versions are required")
     updated_languages["en"] = dict(updated_languages["en"], fact_coverage=en_coverage)
