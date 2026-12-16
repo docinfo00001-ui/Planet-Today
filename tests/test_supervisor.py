@@ -132,3 +132,25 @@ def test_failed_agent_persistence_does_not_pollute_in_memory_registry():
         "SELECT COUNT(*) FROM agents WHERE agent_id = 'research'"
     ).fetchone()[0] == 0
     connection.close()
+
+
+def test_failed_status_audit_does_not_leave_task_in_memory_ahead_of_database():
+    import sqlite3
+
+    connection = connect_database()
+    supervisor = Supervisor(connection)
+    task = Task("task-audit-failure", "Keep task state consistent")
+    supervisor.create_task(task)
+    connection.execute("""
+        CREATE TRIGGER reject_task_status_audit BEFORE INSERT ON audit_events
+        WHEN NEW.action = 'TASK_STATUS_CHANGED'
+        BEGIN SELECT RAISE(ABORT, 'simulated audit storage failure'); END
+    """)
+    connection.commit()
+
+    with pytest.raises(sqlite3.IntegrityError, match="simulated audit storage failure"):
+        supervisor.transition_task(task, "PLANNED")
+
+    assert task.status == "REQUESTED"
+    assert supervisor.get_task_status(task.task_id) == "REQUESTED"
+    connection.close()
