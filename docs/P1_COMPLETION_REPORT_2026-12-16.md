@@ -108,3 +108,27 @@ The Live Newsroom AI E2E workflow is enabled, but no run for this exact head is 
 PR #23 remains OPEN, DRAFT and UNMERGED. No merge, production deployment, OAuth consent, YouTube upload, or publication was performed. Automated CI success does not satisfy real Maya GPU inference, human bilingual voice/editorial/visual-rights/subtitle/media review, YouTube OAuth/channel/private-upload verification, production hosting, encrypted off-site backup/restore, monitoring/rollback/soak testing, or final owner release approvals.
 
 **Status on exact head `e837890`: automated CI and CodeQL = PASS. Production readiness / 100% launch completion = NOT COMPLETE — external, human and operational gates remain open.**
+
+
+## Superseding exact-head verification — 2026-12-16 (commit 2e802d60)
+
+This section supersedes the earlier exact-head CI statements above.
+
+**Exact PR #23 head checked:** `2e802d60ddcfd6f4c549377c2f98a9f1da6ad088`.
+
+| Check | Run | Result |
+|---|---:|---|
+| Python Tests — push | 49903143847 | PASS |
+| Parallel Audit Team — push | 49903143932 | PASS |
+| Python Tests — pull request | 49903153776 | PASS |
+| Parallel Audit Team — pull request | 49903153754 | PASS |
+
+Both Python Tests runs completed the full automated test suite, media-tool installation, deployment manifest/Compose validation, Docker image build, production-image package import smoke test, and Streamlit startup/health smoke test. Groq credential/model-access preflight passed without inference. Both Parallel Audit Team runs passed Reliability (runtime queue/worker regression and full suite), Security/Dependency audit, Deployment (Compose/security invariants and production image build), Code Quality (Python compilation), and machine-readable audit evidence generation.
+
+The commit changes only the completion report relative to the previously verified application-code head `e837890b05c1ab7d1a7851b4ce64565625c70ec0`; therefore these runs also revalidate the unchanged application code at the new report head. The separate CodeQL PASS recorded above is on `e837890`, not newly rerun on `2e802d60`.
+
+No fresh Live Newsroom AI E2E run is claimed for `2e802d60`. The live workflow requires a qualifying source-file change or manual dispatch; a manual dispatch was not attempted because zero-cost/quota status for live inference is not guaranteed.
+
+PR #23 remains OPEN, DRAFT and UNMERGED. Issues #5–#7 (Day 8 scripts, Day 9 visual assets, Day 10 voice) remain OPEN because their acceptance records still require real output/human review evidence, especially real Maya bilingual audio and listening review. Production deployment, OAuth consent/channel verification, private upload, real Analytics/monetization evidence, off-site backup/restore, monitoring/alert delivery, rollback/soak tests, exact-package owner approval and separate public-release approval remain NOT VERIFIED.
+
+**Status:** Automated CI on exact report head `2e802d60` = PASS. Production readiness / 100% completion = **NOT COMPLETE**. No merge, deployment, OAuth consent, YouTube upload, or publication occurred.
