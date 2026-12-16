@@ -86,3 +86,23 @@ def test_title_card_rejects_headline_that_would_be_silently_truncated(tmp_path):
             output_path=tmp_path / "long-title.svg", approved=True,
         )
 
+
+
+def test_generated_visual_manifest_records_conservative_rights_status(tmp_path):
+    title = create_story_title_card(
+        headline="Reviewed title", language="en", story_id="story-1",
+        source_ids=["source-1"], attribution="Original Planet Today graphic",
+        output_path=tmp_path / "title.svg", approved=True,
+    )
+    fact = create_story_fact_card(
+        headline="Reviewed title", fact_text="A supported fact.",
+        fact_id="fact-1", language="en", story_id="story-1",
+        source_ids=["source-1"], attribution="Original Planet Today graphic",
+        output_path=tmp_path / "fact.svg", approved=True,
+    )
+
+    for asset in (title, fact):
+        assert asset["asset_origin"] == "original_generated_svg"
+        assert asset["third_party_assets"] == []
+        assert asset["rights_review_status"] == "OWNER_REVIEW_REQUIRED"
+        assert asset["publication_eligible"] is False
