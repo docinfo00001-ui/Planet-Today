@@ -1,13 +1,12 @@
-"""Runtime worker health probe: heartbeat freshness plus durable queue health."""
+"""Read-only runtime worker health probe."""
 from __future__ import annotations
 
 import json
 import os
+import sqlite3
 import sys
 import time
 from pathlib import Path
-
-from planet_today.runtime_queue import RuntimeTaskStore
 
 
 def check_worker_health(
@@ -20,7 +19,8 @@ def check_worker_health(
 ) -> bool:
     now = time.time() if now is None else now
     try:
-        if not Path(database_path).is_file():
+        database = Path(database_path)
+        if not database.is_file():
             return False
         heartbeat = json.loads(Path(heartbeat_path).read_text(encoding="utf-8"))
         heartbeat_at = float(heartbeat["heartbeat_at"])
@@ -29,9 +29,31 @@ def check_worker_health(
             return False
         if consecutive_errors > max_consecutive_errors:
             return False
-        queue_health = RuntimeTaskStore(database_path).health(now=now)
-        return queue_health["status"] == "HEALTHY"
-    except (OSError, ValueError, TypeError, KeyError, json.JSONDecodeError, RuntimeError):
+
+        # A health probe must never create/migrate queue tables or mutate the
+        # live database merely by checking it. Open SQLite explicitly read-only.
+        database_uri = database.resolve().as_uri() + "?mode=ro"
+        with sqlite3.connect(database_uri, uri=True, timeout=5) as connection:
+            integrity = connection.execute("PRAGMA quick_check").fetchone()
+            if integrity is None or integrity[0] != "ok":
+                return False
+            table = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='runtime_tasks'"
+            ).fetchone()
+            if table is None:
+                return False
+            counts = dict(connection.execute(
+                "SELECT status, COUNT(*) FROM runtime_tasks GROUP BY status"
+            ).fetchall())
+            failed_count = counts.get("FAILED", 0)
+            expired_lease_count = connection.execute(
+                """SELECT COUNT(*) FROM runtime_tasks
+                   WHERE status='RUNNING' AND lease_until <= ?""",
+                (now,),
+            ).fetchone()[0]
+            return failed_count == 0 and expired_lease_count == 0
+    except (OSError, ValueError, TypeError, KeyError, json.JSONDecodeError,
+            sqlite3.Error):
         return False
 
 
