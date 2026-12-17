@@ -89,3 +89,65 @@ def test_extension_manifest_rejects_invalid_semver_and_unknown_kind():
             version="latest",
             contract_version=CONTRACT_VERSION,
         )
+
+
+
+def test_channel_extension_fails_closed_without_exact_owner_approval():
+    from planet_today.extension_contracts import PublicationApproval
+
+    class FakeChannel:
+        manifest = ExtensionManifest(
+            extension_id="sample.channel",
+            name="Sample Channel",
+            kind=ExtensionKind.CHANNEL_INTEGRATION,
+            version="1.0.0",
+            capabilities=frozenset({"channel.publish"}),
+        )
+
+        def publish(self, package, owner_approval, config):
+            return {"status": "FAKE_CHANNEL_ACCEPTED", "package_sha256": package["package_sha256"]}
+
+    registry = ExtensionRegistry(approved_capabilities={"channel.publish"})
+    registry.register(FakeChannel())
+    package = {"package_sha256": "abc123", "channel_id": "channel-1"}
+
+    with pytest.raises(PermissionError, match="Explicit owner approval"):
+        registry.publish_channel("sample.channel", package, None)
+
+    mismatch = PublicationApproval(
+        package_sha256="different",
+        channel_id="channel-1",
+        reviewer="owner",
+        approved_at="2026-12-17T00:00:00Z",
+        approved=True,
+    )
+    with pytest.raises(PermissionError, match="exact package fingerprint"):
+        registry.publish_channel("sample.channel", package, mismatch)
+
+    approved = PublicationApproval(
+        package_sha256="abc123",
+        channel_id="channel-1",
+        reviewer="owner",
+        approved_at="2026-12-17T00:00:00Z",
+        approved=True,
+    )
+    result = registry.publish_channel("sample.channel", package, approved)
+    assert result["status"] == "FAKE_CHANNEL_ACCEPTED"
+
+
+def test_channel_extension_cannot_register_without_host_capability_allowlist():
+    class FakeChannel:
+        manifest = ExtensionManifest(
+            extension_id="sample.channel",
+            name="Sample Channel",
+            kind=ExtensionKind.CHANNEL_INTEGRATION,
+            version="1.0.0",
+            capabilities=frozenset({"channel.publish"}),
+        )
+
+        def publish(self, package, owner_approval, config):
+            return {"status": "SHOULD_NOT_RUN"}
+
+    registry = ExtensionRegistry(approved_capabilities={"story.read"})
+    with pytest.raises(PermissionError, match="not approved"):
+        registry.register(FakeChannel())
