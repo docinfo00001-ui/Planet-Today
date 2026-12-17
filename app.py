@@ -160,16 +160,72 @@ with newsroom_tab:
                     st.rerun()
             else:
                 st.success("Selected by editor. Ready for AI draft generation.")
-                if st.button("Generate AI analysis + Bangla & English scripts", type="primary", disabled=not bool(api_key)):
-                    try:
-                        analysis = analyze_research_brief({"stories": brief["stories"]}, run_model)
-                        script = generate_bilingual_script(brief, analysis, run_model)
-                        draft_id = save_ai_script_draft(db, brief_id, "planet-today-ai-writer", analysis, script)
-                        st.session_state["last_draft_id"] = draft_id
-                        st.success(f"Draft created: {draft_id}")
-                        st.rerun()
-                    except Exception as exc:
-                        st.error(f"Draft generation failed: {type(exc).__name__}: {exc}")
+                if st.button(
+                    "Generate AI analysis + Bangla & English scripts",
+                    type="primary",
+                    disabled=not bool(api_key),
+                    key=f"generate_bilingual_draft_{brief_id}",
+                ):
+                    stage = "Starting generation"
+                    st.session_state["last_generation_attempt"] = {
+                        "brief_id": brief_id,
+                        "status": "RUNNING",
+                        "stage": stage,
+                    }
+                    with st.status("Generating bilingual newsroom draft…", expanded=True) as progress:
+                        try:
+                            stage = "AI research analysis"
+                            st.write("Step 1/3: Running AI research analysis…")
+                            st.session_state["last_generation_attempt"]["stage"] = stage
+                            analysis = analyze_research_brief({"stories": brief["stories"]}, run_model)
+
+                            stage = "English + Bangla script generation"
+                            st.write("Step 2/3: Drafting English and Bangla scripts…")
+                            st.session_state["last_generation_attempt"]["stage"] = stage
+                            script = generate_bilingual_script(brief, analysis, run_model)
+
+                            stage = "Saving review draft"
+                            st.write("Step 3/3: Saving the unpublished draft…")
+                            st.session_state["last_generation_attempt"]["stage"] = stage
+                            draft_id = save_ai_script_draft(
+                                db, brief_id, "planet-today-ai-writer", analysis, script
+                            )
+                            st.session_state["last_draft_id"] = draft_id
+                            st.session_state["last_generation_attempt"] = {
+                                "brief_id": brief_id,
+                                "status": "SUCCESS",
+                                "stage": "Completed",
+                                "draft_id": draft_id,
+                            }
+                            progress.update(
+                                label="Bilingual draft created — ready for human review",
+                                state="complete",
+                                expanded=True,
+                            )
+                            st.success(f"Draft created: {draft_id}. Open 3 · Script review to review it.")
+                        except Exception as exc:
+                            st.session_state["last_generation_attempt"] = {
+                                "brief_id": brief_id,
+                                "status": "FAILED",
+                                "stage": stage,
+                                "error_type": type(exc).__name__,
+                                "error": str(exc),
+                            }
+                            progress.update(
+                                label=f"Generation failed during: {stage}",
+                                state="error",
+                                expanded=True,
+                            )
+                            st.error(
+                                f"Draft generation failed during {stage}: "
+                                f"{type(exc).__name__}: {exc}"
+                            )
+                last_attempt = st.session_state.get("last_generation_attempt")
+                if last_attempt and last_attempt.get("brief_id") == brief_id:
+                    st.caption(
+                        "Latest generation attempt: "
+                        f"{last_attempt.get('status')} · {last_attempt.get('stage')}"
+                    )
         else:
             st.error("This brief was rejected and cannot enter script production.")
 
