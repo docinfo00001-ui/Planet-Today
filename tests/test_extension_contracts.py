@@ -151,3 +151,37 @@ def test_channel_extension_cannot_register_without_host_capability_allowlist():
     registry = ExtensionRegistry(approved_capabilities={"story.read"})
     with pytest.raises(PermissionError, match="not approved"):
         registry.register(FakeChannel())
+
+
+
+def test_registry_reports_runtime_disable_state_and_revalidates_on_enable():
+    extension = SampleResearchStage()
+    registry = ExtensionRegistry(approved_capabilities={"story.read"})
+    registry.register(extension, config={"mode": "safe"})
+    registry.disable("sample.research")
+
+    [entry] = registry.list_extensions()
+    assert entry.enabled is False
+    assert registry.list_extensions(enabled_only=True) == []
+
+    registry.enable("sample.research", config={"mode": "safe"})
+    [enabled_entry] = registry.list_extensions(enabled_only=True)
+    assert enabled_entry.enabled is True
+
+
+def test_registry_rejects_wrong_extension_kind_for_stage_invocation():
+    class FakeLLM:
+        manifest = ExtensionManifest(
+            extension_id="sample.llm",
+            name="Sample LLM",
+            kind=ExtensionKind.LLM_PROVIDER,
+            version="1.0.0",
+        )
+
+        def complete(self, prompt, config):
+            return "ok"
+
+    registry = ExtensionRegistry()
+    registry.register(FakeLLM())
+    with pytest.raises(TypeError, match="not workflow_stage"):
+        registry.run_stage("sample.llm", {"story_id": "story-1"})
