@@ -185,3 +185,21 @@ def test_registry_rejects_wrong_extension_kind_for_stage_invocation():
     registry.register(FakeLLM())
     with pytest.raises(TypeError, match="not workflow_stage"):
         registry.run_stage("sample.llm", {"story_id": "story-1"})
+
+
+
+def test_reenable_rejects_explicitly_empty_required_configuration():
+    extension = SampleResearchStage()
+    extension.manifest = ExtensionManifest(
+        extension_id="sample.research",
+        name="Sample Research Stage",
+        kind=ExtensionKind.WORKFLOW_STAGE,
+        version="1.0.0",
+        capabilities=frozenset({"story.read"}),
+        required_config=("mode",),
+        enabled=False,
+    )
+    registry = ExtensionRegistry(approved_capabilities={"story.read"})
+    registry.register(extension)
+    with pytest.raises(ValueError, match="missing configuration"):
+        registry.enable("sample.research", config={})
