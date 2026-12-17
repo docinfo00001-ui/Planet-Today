@@ -23,3 +23,19 @@ def test_unknown_status_is_rejected():
 
     with pytest.raises(ValueError, match="Unknown task status"):
         task.transition_to("PUBLISHED")
+
+
+@pytest.mark.parametrize("task_id,title", [
+    ("", "Missing identifier"),
+    ("   ", "Whitespace identifier"),
+    ("task-4", ""),
+    ("task-5", "   "),
+])
+def test_task_rejects_empty_identity_fields(task_id, title):
+    with pytest.raises(ValueError, match="task_id and title are required"):
+        Task(task_id, title)
+
+
+def test_task_rejects_unknown_initial_status():
+    with pytest.raises(ValueError, match="Unknown task status"):
+        Task("task-6", "Invalid initial status", status="PUBLISHED")

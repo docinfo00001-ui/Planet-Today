@@ -1,0 +1,120 @@
+services:
+  volume-init:
+    image: planet-today:local
+    build: .
+    user: "0:0"
+    entrypoint: ["/bin/sh","-c"]
+    command: "chown -R 10001:10001 /data /backups"
+    volumes:
+      - newsroom_data:/data
+      - newsroom_backups:/backups
+    restart: "no"
+
+  newsroom:
+    build: .
+    image: planet-today:local
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8501:8501"
+    environment:
+      PLANET_TODAY_DB_PATH: /data/planet_today.sqlite3
+      PLANET_TODAY_OUTPUT_DIR: /data/outputs
+      PLANET_TODAY_ACCESS_PASSWORD: ${PLANET_TODAY_ACCESS_PASSWORD:?Set a private access password in the host environment}
+      PLANET_TODAY_LLM_API_KEY: ${PLANET_TODAY_LLM_API_KEY:-}
+      HOME: /tmp
+    volumes:
+      - newsroom_data:/data
+    healthcheck:
+      test: ["CMD","python","scripts/container_healthcheck.py"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+    depends_on:
+      volume-init:
+        condition: service_completed_successfully
+    networks:
+      - newsroom_net
+
+  runtime-worker:
+    build: .
+    image: planet-today:local
+    restart: unless-stopped
+    command: ["python", "-m", "scripts.runtime_worker", "--database", "/data/planet_today.sqlite3", "--poll-seconds", "5", "--collection-interval-seconds", "900"]
+    environment:
+      PLANET_TODAY_DB_PATH: /data/planet_today.sqlite3
+      PLANET_TODAY_LLM_API_KEY: ${PLANET_TODAY_LLM_API_KEY:-}
+      PLANET_TODAY_LLM_BASE_URL: ${PLANET_TODAY_LLM_BASE_URL:-https://api.groq.com/openai/v1}
+      PLANET_TODAY_LLM_MODEL: ${PLANET_TODAY_LLM_MODEL:-openai/gpt-oss-20b}
+      HOME: /tmp
+      PLANET_TODAY_WORKER_HEARTBEAT: /tmp/runtime-worker-heartbeat.json
+    volumes:
+      - newsroom_data:/data
+    depends_on:
+      volume-init:
+        condition: service_completed_successfully
+      newsroom:
+        condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+    healthcheck:
+      test: ["CMD", "python", "scripts/runtime_worker_healthcheck.py"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    networks:
+      - newsroom_net
+
+  backup:
+    build: .
+    image: planet-today:local
+    restart: unless-stopped
+    entrypoint: ["/bin/sh","-c"]
+    command: >
+      set -e;
+      while true; do
+        python scripts/backup_database.py --database /data/planet_today.sqlite3 --backup-dir /backups --keep 14;
+        sleep 86400;
+      done
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import sys; from scripts.backup_database import verify_recent_backup; sys.exit(0 if verify_recent_backup('/backups', max_age_seconds=108000) else 1)"
+      interval: 30m
+      timeout: 10s
+      retries: 2
+      start_period: 10m
+    volumes:
+      - newsroom_data:/data
+      - newsroom_backups:/backups
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+    depends_on:
+      newsroom:
+        condition: service_healthy
+      volume-init:
+        condition: service_completed_successfully
+    networks:
+      - newsroom_net
+
+volumes:
+  newsroom_data:
+  newsroom_backups:
+
+networks:
+  newsroom_net:
+    driver: bridge

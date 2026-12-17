@@ -10,9 +10,11 @@ from datetime import datetime
 REQUIRED_LANGUAGES = {"en", "bn"}
 
 
-def _source_signature(sources: list) -> list[tuple]:
+def _source_signature(sources: list) -> list[tuple[str, str, str]]:
+    # Normalize malformed values so provenance comparison never crashes before
+    # the validator can return a structured source-record error.
     return sorted(
-        (source.get("source_id"), source.get("publisher"), source.get("url"))
+        tuple(str(source.get(field, "")) for field in ("source_id", "publisher", "url"))
         for source in sources if isinstance(source, dict)
     )
 
@@ -55,9 +57,15 @@ def validate_bilingual_script_package(package: dict) -> list[str]:
             errors.append(f"{language}: at least one source is required")
         else:
             for source in sources:
-                if (not isinstance(source, dict) or not source.get("source_id")
-                        or not source.get("publisher")
-                        or not str(source.get("url", "")).startswith("https://")):
+                if not isinstance(source, dict):
+                    errors.append(f"{language}: source record is incomplete")
+                    break
+                source_id, publisher, url = (
+                    source.get("source_id"), source.get("publisher"), source.get("url")
+                )
+                if (not isinstance(source_id, str) or not source_id.strip()
+                        or not isinstance(publisher, str) or not publisher.strip()
+                        or not isinstance(url, str) or not url.startswith("https://")):
                     errors.append(f"{language}: source record is incomplete")
                     break
         if version.get("human_review_required") is not True:
@@ -123,6 +131,8 @@ def validate_bilingual_script_package(package: dict) -> list[str]:
                 continue
             if not isinstance(item.get("excerpt"), str) or not item["excerpt"].strip():
                 errors.append(f"{language}: {fact_id} requires a supporting script excerpt")
+            elif item["excerpt"].strip() not in str(version.get("narration", "")):
+                errors.append(f"{language}: {fact_id} excerpt is not present in the narration")
             if item.get("alignment_status") != "MATCHED":
                 errors.append(f"{language}: {fact_id} is not marked MATCHED")
             if item.get("entities") != fact.get("entities"):
@@ -156,14 +166,17 @@ def apply_fact_parity_review(script: dict, review_payload: dict, reviewer: str,
         raise ValueError("fact_ledger must contain at least one canonical fact")
     if not isinstance(en_coverage, list) or not isinstance(bn_coverage, list):
         raise ValueError("English and Bangla fact coverage must both be lists")
-    if not reviewer.strip() or not _valid_timestamp(reviewed_at):
+    if not isinstance(reviewer, str) or not reviewer.strip() or not _valid_timestamp(reviewed_at):
         raise ValueError("reviewer and valid ISO-8601 review timestamp are required")
     updated = dict(script)
     updated["fact_ledger"] = fact_ledger
     updated["parity_review"] = {
         "decision": "APPROVED", "reviewer": reviewer.strip(), "reviewed_at": reviewed_at,
     }
-    updated_languages = dict(script.get("languages", {}))
+    languages = script.get("languages")
+    if not isinstance(languages, dict):
+        raise ValueError("both English and Bangla script versions are required")
+    updated_languages = dict(languages)
     if not isinstance(updated_languages.get("en"), dict) or not isinstance(updated_languages.get("bn"), dict):
         raise ValueError("both English and Bangla script versions are required")
     updated_languages["en"] = dict(updated_languages["en"], fact_coverage=en_coverage)

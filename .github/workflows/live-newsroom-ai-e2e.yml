@@ -1,8 +1,9 @@
 name: Live newsroom to AI analyst end-to-end
+# P1 exact-head acceptance rerun; bounded one-call live check.
 
 on:
   push:
-    branches: [main]
+    branches: [main, integration/production-readiness-all-stages]
     paths:
       - ".github/workflows/live-newsroom-ai-e2e.yml"
       - "src/planet_today/llm_provider.py"

@@ -85,3 +85,93 @@ def test_claim_creation_requires_text_and_existing_story():
         create_claim(c, "blank", "story", " ")
     with pytest.raises(Exception):
         create_claim(c, "orphan", "missing-story", "Some claim")
+
+
+def test_two_source_urls_from_same_publisher_are_not_independent():
+    c = setup_case()
+    c.execute("UPDATE sources SET publisher='Publisher 1' WHERE source_id='source-2'")
+    c.commit()
+    attach_and_review(c, "source-1", "SUPPORTS")
+    attach_and_review(c, "source-2", "SUPPORTS")
+
+    result = evaluate_claim(c, "claim-1", "editor-1")
+
+    assert result["supporting_source_count"] == 2
+    assert result["supporting_publisher_count"] == 1
+    assert result["verdict"] == "INSUFFICIENT_EVIDENCE"
+
+
+def test_story_fact_check_status_requires_every_claim_supported():
+    from planet_today.fact_checking import story_fact_check_status
+
+    c = setup_case()
+    status = story_fact_check_status(c, "story")
+    assert status["ready"] is False
+    assert status["claim_count"] == 1
+
+    attach_and_review(c, "source-1", "SUPPORTS")
+    attach_and_review(c, "source-2", "SUPPORTS")
+    evaluate_claim(c, "claim-1", "editor-1")
+    status = story_fact_check_status(c, "story")
+
+    assert status["ready"] is True
+    assert status["claims"][0]["verdict"] == "SUPPORTED"
+
+
+def test_evidence_source_must_belong_to_the_claim_story():
+    c = setup_case()
+    c.execute("INSERT INTO stories (story_id, title) VALUES ('other-story', 'Other story')")
+    c.execute(
+        "INSERT INTO sources (source_id, story_id, url, publisher) VALUES "
+        "('other-source', 'other-story', 'https://other.example/story', 'Other Publisher')"
+    )
+    c.commit()
+
+    with pytest.raises(ValueError, match="must belong to the same story"):
+        add_claim_evidence(c, "claim-1", "other-source", "Unrelated excerpt")
+
+
+def test_withdrawn_claim_is_audited_and_excluded_from_story_readiness():
+    from planet_today.fact_checking import story_fact_check_status, withdraw_claim
+
+    c = setup_case()
+    attach_and_review(c, "source-1", "SUPPORTS")
+    attach_and_review(c, "source-2", "SUPPORTS")
+    evaluate_claim(c, "claim-1", "editor-1")
+    assert story_fact_check_status(c, "story")["ready"] is True
+
+    withdraw_claim(c, "claim-1", "editor-1", "Claim is not material to the final story.")
+    status = story_fact_check_status(c, "story")
+
+    assert status["ready"] is False
+    assert status["claim_count"] == 0
+    assert status["withdrawn_claim_count"] == 1
+    assert c.execute("SELECT verification_status FROM claims WHERE claim_id='claim-1'").fetchone()[0] == "REJECTED"
+    assert c.execute("SELECT COUNT(*) FROM audit_events WHERE action='CLAIM_WITHDRAWN'").fetchone()[0] == 1
+
+
+def test_claim_creation_records_audit_event():
+    c = setup_case()
+    create_claim(c, "claim-2", "story", "Another material claim.")
+
+    event = c.execute(
+        "SELECT actor,action,target_id,details FROM audit_events WHERE action='CLAIM_CREATED' ORDER BY created_at DESC,rowid DESC LIMIT 1"
+    ).fetchone()
+
+    assert event["actor"] == "newsroom-editor"
+    assert event["target_id"] == "claim-2"
+    assert "Another material claim." in event["details"]
+
+
+def test_evidence_attachment_records_audit_event():
+    c = setup_case()
+    evidence_id = add_claim_evidence(c, "claim-1", "source-1", "Exact source excerpt.")
+
+    event = c.execute(
+        "SELECT actor,action,target_id FROM audit_events "
+        "WHERE action='CLAIM_EVIDENCE_ATTACHED' ORDER BY created_at DESC,rowid DESC LIMIT 1"
+    ).fetchone()
+
+    assert evidence_id
+    assert event["actor"] == "newsroom-editor"
+    assert event["target_id"] == evidence_id

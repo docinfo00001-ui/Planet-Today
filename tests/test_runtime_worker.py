@@ -1,0 +1,442 @@
+import sqlite3
+
+from planet_today.database import initialize_database
+from planet_today.runtime_queue import RuntimeTaskStore
+from scripts.runtime_worker import enqueue_reviewed_feed_tasks, enqueue_selected_brief_draft_tasks
+
+
+def _database(path):
+    db = sqlite3.connect(path)
+    db.row_factory = sqlite3.Row
+    initialize_database(db)
+    db.execute(
+        "INSERT INTO feed_registry (feed_id,publisher,feed_url,status,active) VALUES (?,?,?,?,?)",
+        ("approved-1", "Trusted News", "https://example.org/rss", "REVIEWED", 1),
+    )
+    db.execute(
+        "INSERT INTO feed_registry (feed_id,publisher,feed_url,status,active) VALUES (?,?,?,?,?)",
+        ("unreviewed-1", "Unreviewed", "https://example.net/rss", "UNREVIEWED", 1),
+    )
+    db.execute(
+        "INSERT INTO feed_registry (feed_id,publisher,feed_url,status,active) VALUES (?,?,?,?,?)",
+        ("disabled-1", "Disabled", "https://example.com/rss", "REVIEWED", 0),
+    )
+    db.commit()
+    return db
+
+
+def test_scheduler_enqueues_only_active_human_reviewed_feeds(tmp_path):
+    path = tmp_path / "worker.sqlite3"
+    db = _database(path)
+    store = RuntimeTaskStore(path)
+
+    results = enqueue_reviewed_feed_tasks(db, store, now=1800, interval_seconds=900)
+
+    assert len(results) == 1
+    assert results[0]["created"] is True
+    task = store.get(results[0]["task_id"])
+    assert task["task_type"] == "collect_reviewed_feed"
+    assert task["payload"] == {"feed_id": "approved-1"}
+
+
+def test_scheduler_is_idempotent_within_collection_interval(tmp_path):
+    path = tmp_path / "worker.sqlite3"
+    db = _database(path)
+    store = RuntimeTaskStore(path)
+
+    first = enqueue_reviewed_feed_tasks(db, store, now=1801, interval_seconds=900)
+    again = enqueue_reviewed_feed_tasks(db, store, now=1899, interval_seconds=900)
+
+    assert first[0]["task_id"] == again[0]["task_id"]
+    assert first[0]["created"] is True
+    assert again[0]["created"] is False
+
+
+def test_scheduler_creates_new_collection_slot_after_interval(tmp_path):
+    path = tmp_path / "worker.sqlite3"
+    db = _database(path)
+    store = RuntimeTaskStore(path)
+
+    first = enqueue_reviewed_feed_tasks(db, store, now=1800, interval_seconds=900)
+    later = enqueue_reviewed_feed_tasks(db, store, now=2700, interval_seconds=900)
+
+    assert first[0]["task_id"] != later[0]["task_id"]
+
+
+def test_worker_collects_only_a_feed_that_is_still_reviewed_and_active(tmp_path, monkeypatch):
+    import scripts.runtime_worker as runtime_worker
+
+    path = tmp_path / "worker.sqlite3"
+    db = _database(path)
+    store = RuntimeTaskStore(path)
+    task = store.enqueue(
+        "manual:approved-1", "collect_reviewed_feed", {"feed_id": "approved-1"}, now=10
+    )
+    called = []
+    monkeypatch.setattr(
+        runtime_worker,
+        "run_live_research_cycle",
+        lambda connection, feed_id, actor: (
+            called.append((feed_id, actor)) or {
+                "parsed_items": 2, "inserted_sources": 2, "brief_count": 1
+            }
+        ),
+    )
+
+    worker = runtime_worker.build_worker(path, "test-worker")
+    result = worker.run_once(now=10)
+
+    assert result["status"] == "COMPLETED"
+    assert called == [("approved-1", "planet-today-runtime-worker")]
+    assert store.get(task["task_id"])["status"] == "COMPLETED"
+    assert result["result"]["human_review_required"] is True
+    assert result["result"]["publication_status"] == "NOT_PUBLISHED"
+    db.close()
+
+
+def test_worker_skips_feed_if_it_was_restricted_after_enqueue(tmp_path, monkeypatch):
+    import scripts.runtime_worker as runtime_worker
+
+    path = tmp_path / "worker.sqlite3"
+    db = _database(path)
+    store = RuntimeTaskStore(path)
+    task = store.enqueue(
+        "manual:revoked-1", "collect_reviewed_feed", {"feed_id": "approved-1"}, now=10
+    )
+    db.execute("UPDATE feed_registry SET active=0,status='RESTRICTED' WHERE feed_id='approved-1'")
+    db.commit()
+    monkeypatch.setattr(
+        runtime_worker, "run_live_research_cycle",
+        lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("must not fetch restricted feed")),
+    )
+
+    worker = runtime_worker.build_worker(path, "test-worker")
+    result = worker.run_once(now=10)
+
+    assert result["status"] == "COMPLETED"
+    assert result["result"]["status"] == "SKIPPED"
+    assert store.get(task["task_id"])["status"] == "COMPLETED"
+    db.close()
+
+
+def _add_selected_brief(connection, *, fact_checked=True):
+    import json
+    from planet_today.editorial_selection import record_editorial_decision
+    from planet_today.fact_checking import create_claim, evaluate_claim
+    from planet_today.research_subsystem import review_research_brief
+    from planet_today.source_registry import add_claim_evidence, review_claim_evidence
+
+    brief = {"stories": [{
+        "story_id": "story-1", "title": "Verified source report",
+        "summary": "A public institution issued a statement.",
+        "sources": [
+            {"source_id": "script-source-1", "publisher": "Publisher A",
+             "url": "https://publisher-1.example/story"},
+            {"source_id": "script-source-2", "publisher": "Publisher B",
+             "url": "https://publisher-2.example/story"},
+        ],
+    }]}
+    connection.execute("INSERT INTO stories (story_id,title) VALUES ('story-1','Verified source report')")
+    for index, publisher in enumerate(("Publisher A", "Publisher B"), start=1):
+        connection.execute(
+            "INSERT INTO sources (source_id,story_id,url,publisher) VALUES (?,?,?,?)",
+            (f"script-source-{index}", "story-1", f"https://publisher-{index}.example/story", publisher),
+        )
+    connection.execute(
+        "INSERT INTO research_briefs (brief_id,candidate_title,payload_json) VALUES (?,?,?)",
+        ("brief-script-1", "Verified source report", json.dumps(brief)),
+    )
+    connection.commit()
+    review_research_brief(connection, "brief-script-1", "APPROVED", "editor", "Reviewed")
+    if fact_checked:
+        create_claim(connection, "script-claim-1", "story-1", "A public institution issued a statement.")
+        for index in (1, 2):
+            evidence_id = add_claim_evidence(
+                connection, "script-claim-1", f"script-source-{index}",
+                f"Publisher {index} confirms the statement."
+            )
+            review_claim_evidence(connection, evidence_id, "SUPPORTS", "editor")
+        evaluate_claim(connection, "script-claim-1", "editor")
+    return record_editorial_decision(
+        connection, "brief-script-1", "SELECTED", "editor", 5, "Selected for bilingual draft"
+    )
+
+
+def test_script_scheduler_requires_configured_llm_and_selected_approved_brief(tmp_path, monkeypatch):
+    path = tmp_path / "script-worker.sqlite3"
+    db = _database(path)
+    decision_id = _add_selected_brief(db)
+    store = RuntimeTaskStore(path)
+
+    monkeypatch.delenv("PLANET_TODAY_LLM_API_KEY", raising=False)
+    assert enqueue_selected_brief_draft_tasks(db, store, now=1800) == []
+
+    monkeypatch.setenv("PLANET_TODAY_LLM_API_KEY", "test-key")
+    results = enqueue_selected_brief_draft_tasks(db, store, now=1800)
+
+    assert len(results) == 1
+    task = store.get(results[0]["task_id"])
+    assert task["task_type"] == "draft_selected_brief"
+    assert task["payload"] == {"brief_id": "brief-script-1", "decision_id": decision_id}
+
+
+def test_worker_generates_unapproved_bilingual_script_draft_after_selection(tmp_path, monkeypatch):
+    import json
+    import scripts.runtime_worker as runtime_worker
+
+    path = tmp_path / "script-worker.sqlite3"
+    db = _database(path)
+    decision_id = _add_selected_brief(db)
+    store = RuntimeTaskStore(path)
+    store.enqueue(
+        f"ai-draft:brief-script-1:{decision_id}",
+        "draft_selected_brief",
+        {"brief_id": "brief-script-1", "decision_id": decision_id},
+        now=10,
+    )
+    monkeypatch.setenv("PLANET_TODAY_LLM_API_KEY", "test-key")
+
+    def fake_model(prompt):
+        if "research analyst" in prompt.lower():
+            return json.dumps({
+                "summary": "A public institution issued a statement.",
+                "key_points": [{"point": "Statement issued", "source_ids": ["script-source-1", "script-source-2"]}],
+                "disagreements": [], "unknowns": [], "follow_up_questions": [],
+                "confidence": "LOW", "editorial_warning": "Human review required",
+            })
+        return json.dumps({
+            "en": {"headline": "Institution issues statement",
+                   "narration": "A public institution issued a statement.",
+                   "source_ids": ["script-source-1", "script-source-2"]},
+            "bn": {"headline": "প্রতিষ্ঠান বিবৃতি প্রকাশ করেছে",
+                   "narration": "একটি প্রতিষ্ঠান বিবৃতি প্রকাশ করেছে।",
+                   "source_ids": ["script-source-1", "script-source-2"]},
+        })
+
+    monkeypatch.setattr(runtime_worker, "call_configured_model", fake_model)
+    worker = runtime_worker.build_worker(path, "script-worker")
+    result = worker.run_once(now=10)
+
+    draft = db.execute(
+        "SELECT status,script_json FROM ai_script_drafts WHERE brief_id='brief-script-1'"
+    ).fetchone()
+    script = json.loads(draft["script_json"])
+
+    assert result["status"] == "COMPLETED"
+    assert draft["status"] == "DRAFT_REVIEW_REQUIRED"
+    assert set(script["languages"]) == {"en", "bn"}
+    assert script["human_review_required"] is True
+    assert script["publication_status"] == "NOT_PUBLISHED"
+    assert "parity_review" not in script
+
+
+def test_script_scheduler_blocks_briefs_without_supported_fact_checks(tmp_path, monkeypatch):
+    path = tmp_path / "unverified-script.sqlite3"
+    db = _database(path)
+    _add_selected_brief(db, fact_checked=False)
+    store = RuntimeTaskStore(path)
+    monkeypatch.setenv("PLANET_TODAY_LLM_API_KEY", "test-key")
+
+    assert enqueue_selected_brief_draft_tasks(db, store, now=1800) == []
+
+
+def test_worker_rechecks_fact_check_evidence_before_drafting(tmp_path, monkeypatch):
+    import scripts.runtime_worker as runtime_worker
+
+    path = tmp_path / "fact-check-recheck.sqlite3"
+    db = _database(path)
+    decision_id = _add_selected_brief(db, fact_checked=True)
+    store = RuntimeTaskStore(path)
+    store.enqueue(
+        f"ai-draft:brief-script-1:{decision_id}",
+        "draft_selected_brief",
+        {"brief_id": "brief-script-1", "decision_id": decision_id},
+        now=10,
+    )
+    db.execute("UPDATE claim_evidence SET assessment='CONTEXT' WHERE claim_id='script-claim-1'")
+    db.execute("UPDATE claims SET verification_status='UNVERIFIED' WHERE claim_id='script-claim-1'")
+    db.commit()
+    monkeypatch.setenv("PLANET_TODAY_LLM_API_KEY", "test-key")
+    monkeypatch.setattr(
+        runtime_worker, "call_configured_model",
+        lambda prompt: (_ for _ in ()).throw(AssertionError("LLM must not run without supported facts")),
+    )
+
+    result = runtime_worker.build_worker(path, "fact-check-worker").run_once(now=10)
+
+    assert result["status"] == "COMPLETED"
+    assert result["result"]["status"] == "SKIPPED"
+    assert "fact-check evidence" in result["result"]["reason"].lower()
+
+
+def _add_approved_production_draft(connection):
+    import json
+    _add_selected_brief(connection)
+    script = {
+        "languages": {"en": {"headline": "English", "narration": "English narration", "source_ids": ["script-source-1"]},
+                      "bn": {"headline": "বাংলা", "narration": "বাংলা narration", "source_ids": ["script-source-1"]}},
+        "parity_review": {"status": "PASS", "reviewer": "editor"},
+        "human_review_required": True,
+        "publication_status": "NOT_PUBLISHED",
+    }
+    connection.execute(
+        """INSERT INTO ai_script_drafts
+           (draft_id,brief_id,writer,analysis_json,script_json,status)
+           VALUES ('approved-production-1','brief-script-1','editor','{}',?,'APPROVED_FOR_PRODUCTION')""",
+        (json.dumps(script, ensure_ascii=False),),
+    )
+    connection.commit()
+    return "approved-production-1"
+
+
+def test_production_scheduler_enqueues_only_approved_parity_reviewed_scripts(tmp_path):
+    from scripts.runtime_worker import enqueue_approved_production_tasks
+
+    path = tmp_path / "production-worker.sqlite3"
+    db = _database(path)
+    draft_id = _add_approved_production_draft(db)
+    store = RuntimeTaskStore(path)
+
+    first = enqueue_approved_production_tasks(db, store, now=100)
+    again = enqueue_approved_production_tasks(db, store, now=101)
+
+    assert len(first) == 1
+    assert first[0]["created"] is True
+    assert again[0]["created"] is False
+    task = store.get(first[0]["task_id"])
+    assert task["task_type"] == "produce_approved_script"
+    assert task["payload"] == {"draft_id": draft_id}
+
+
+def test_production_worker_rechecks_approval_and_never_publishes(tmp_path, monkeypatch):
+    import scripts.runtime_worker as runtime_worker
+
+    path = tmp_path / "production-worker-recheck.sqlite3"
+    db = _database(path)
+    draft_id = _add_approved_production_draft(db)
+    store = RuntimeTaskStore(path)
+    store.enqueue("production:approved-production-1", "produce_approved_script",
+                  {"draft_id": draft_id}, now=10)
+    called = []
+    monkeypatch.setattr(
+        runtime_worker, "run_approved_newsroom_workflow",
+        lambda connection, selected_draft_id, output_dir: (
+            called.append(selected_draft_id) or {
+                "draft_id": selected_draft_id, "status": "REVIEW_REQUIRED",
+                "publication_status": "NOT_PUBLISHED", "owner_approval_required": True,
+            }
+        ),
+    )
+
+    db.execute("UPDATE ai_script_drafts SET status='REJECTED' WHERE draft_id=?", (draft_id,))
+    db.commit()
+    result = runtime_worker.build_worker(path, "production-worker").run_once(now=10)
+
+    assert result["status"] == "COMPLETED"
+    assert result["result"]["status"] == "SKIPPED"
+    assert called == []
+
+
+
+def test_production_scheduler_can_target_only_the_selected_draft(tmp_path):
+    import json
+    from scripts.runtime_worker import enqueue_approved_production_tasks
+
+    path = tmp_path / "selected-production-worker.sqlite3"
+    db = _database(path)
+    selected_draft_id = _add_approved_production_draft(db)
+    selected_row = db.execute(
+        "SELECT brief_id, writer, analysis_json, script_json FROM ai_script_drafts WHERE draft_id=?",
+        (selected_draft_id,),
+    ).fetchone()
+    db.execute(
+        """INSERT INTO ai_script_drafts
+           (draft_id,brief_id,writer,analysis_json,script_json,status)
+           VALUES ('other-approved-draft',?,?,?,?,'APPROVED_FOR_PRODUCTION')""",
+        tuple(selected_row),
+    )
+    db.commit()
+    store = RuntimeTaskStore(path)
+
+    queued = enqueue_approved_production_tasks(
+        db, store, now=200, draft_id=selected_draft_id
+    )
+
+    assert len(queued) == 1
+    task = store.get(queued[0]["task_id"])
+    assert task["payload"] == {"draft_id": selected_draft_id}
+    assert store.health(now=200)["task_counts"]["PENDING"] == 1
+
+
+def test_production_retry_creates_new_attempt_only_after_blocked_completion(tmp_path):
+    import pytest
+    from scripts.runtime_worker import enqueue_approved_production_tasks
+
+    path = tmp_path / "production-retry.sqlite3"
+    db = _database(path)
+    draft_id = _add_approved_production_draft(db)
+    store = RuntimeTaskStore(path)
+
+    first = enqueue_approved_production_tasks(db, store, now=100, draft_id=draft_id)
+    store.claim_next("worker", now=100)
+    store.complete(
+        first[0]["task_id"], "worker", now=101,
+        result={"status": "BLOCKED_AUDIO", "publication_status": "NOT_PUBLISHED"},
+    )
+
+    retry = enqueue_approved_production_tasks(
+        db, store, now=200, draft_id=draft_id,
+        retry=True, previous_task_id=first[0]["task_id"],
+    )
+
+    assert len(retry) == 1
+    assert retry[0]["created"] is True
+    assert retry[0]["task_id"] != first[0]["task_id"]
+    assert store.get(retry[0]["task_id"])["status"] == "PENDING"
+
+
+def test_production_retry_rejects_a_task_that_is_still_running(tmp_path):
+    import pytest
+    from scripts.runtime_worker import enqueue_approved_production_tasks
+
+    path = tmp_path / "production-retry-running.sqlite3"
+    db = _database(path)
+    draft_id = _add_approved_production_draft(db)
+    store = RuntimeTaskStore(path)
+
+    first = enqueue_approved_production_tasks(db, store, now=100, draft_id=draft_id)
+    store.claim_next("worker", now=100)
+
+    with pytest.raises(ValueError, match="terminal production task"):
+        enqueue_approved_production_tasks(
+            db, store, now=200, draft_id=draft_id,
+            retry=True, previous_task_id=first[0]["task_id"],
+        )
+
+
+def test_multiple_blocked_retries_in_same_second_create_distinct_attempts(tmp_path):
+    from scripts.runtime_worker import enqueue_approved_production_tasks
+
+    path = tmp_path / "production-retry-collision.sqlite3"
+    db = _database(path)
+    draft_id = _add_approved_production_draft(db)
+    store = RuntimeTaskStore(path)
+
+    first = enqueue_approved_production_tasks(db, store, now=100, draft_id=draft_id)
+    store.claim_next("worker", now=100)
+    store.complete(first[0]["task_id"], "worker", now=101,
+                   result={"status": "BLOCKED_AUDIO"})
+    second = enqueue_approved_production_tasks(
+        db, store, now=200, draft_id=draft_id, retry=True,
+        previous_task_id=first[0]["task_id"],
+    )
+    store.claim_next("worker", now=200)
+    store.complete(second[0]["task_id"], "worker", now=201,
+                   result={"status": "BLOCKED_AUDIO"})
+    third = enqueue_approved_production_tasks(
+        db, store, now=200, draft_id=draft_id, retry=True,
+        previous_task_id=second[0]["task_id"],
+    )
+
+    assert third[0]["created"] is True
+    assert third[0]["task_id"] not in {first[0]["task_id"], second[0]["task_id"]}

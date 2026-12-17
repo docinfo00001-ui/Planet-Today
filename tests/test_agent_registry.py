@@ -26,3 +26,16 @@ def test_empty_agent_id_is_rejected():
 
     with pytest.raises(ValueError, match="must not be empty"):
         registry.register(AgentDefinition(" ", "Invalid", "Unknown"))
+
+
+@pytest.mark.parametrize("name,role", [
+    ("", "Research"),
+    ("   ", "Research"),
+    ("Research Agent", ""),
+    ("Research Agent", "   "),
+])
+def test_agent_registration_rejects_empty_name_or_role(name, role):
+    registry = AgentRegistry()
+
+    with pytest.raises(ValueError, match="name and role are required"):
+        registry.register(AgentDefinition("research", name, role))

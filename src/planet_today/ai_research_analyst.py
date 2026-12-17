@@ -14,10 +14,12 @@ def build_analyst_prompt(brief: dict) -> str:
                       for source in story.get("sources", [])})
     evidence = [{"story_id": story.get("story_id"), "title": story.get("title"),
                  "summary": story.get("summary"),
-                 "sources": story.get("sources", [])} for story in brief.get("stories", [])]
+                 "sources": story.get("sources", []),
+                 "fact_check_status": story.get("fact_check_status", {})} for story in brief.get("stories", [])]
     return (
         "You are Planet Today's research analyst. Analyze only the supplied material. "
-        "Do not add outside facts or infer truth from repetition. Separate reported facts, "
+        "Do not add outside facts or infer truth from repetition. Only use claims marked "
+        "SUPPORTED in fact_check_status; never repeat withdrawn_claims. Separate reported facts, "
         "claims, uncertainty, and missing evidence. Every factual observation must cite one "
         "or more exact source_id values from the allowed list. If the material is insufficient, "
         "say so. Never write publication-ready copy. Return JSON with keys: summary, "
