@@ -221,3 +221,34 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Planet Today local runtime data and generated media (never commit)
+data/*
+!data/.gitkeep
+outputs/
+backups/
+*.sqlite
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-*
+*.log
+*.log.*
+*.bak
+*.backup
+*.mp4
+*.mov
+*.wav
+*.mp3
+*.srt
+*.pem
+*.p12
+*.pfx
+*.key
+.env.*
+!.env.example
+token.json
+token-*.json
+client_secret*.json
+service-account*.json
+*oauth*token*.json
