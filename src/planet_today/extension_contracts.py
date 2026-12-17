@@ -7,7 +7,7 @@ from enum import Enum
 from typing import Any, Mapping, Protocol, runtime_checkable
 
 CONTRACT_VERSION = "1.0"
-_SEMVER = re.compile(r"^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-[0-9A-Za-z.-]+)?$")
+_SEMVER = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?$")
 
 
 class ExtensionKind(str, Enum):
