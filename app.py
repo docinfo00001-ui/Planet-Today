@@ -5,8 +5,15 @@ import hmac
 import json
 import os
 from pathlib import Path
+import sys
 
 import streamlit as st
+
+# Streamlit Cloud runs app.py from the repository root. Add the src-layout
+# package directory explicitly so imports work even if editable install is skipped.
+SRC_DIR = Path(__file__).resolve().parent / "src"
+if str(SRC_DIR) not in sys.path:
+    sys.path.insert(0, str(SRC_DIR))
 
 from planet_today.ai_research_analyst import analyze_research_brief
 from planet_today.ai_script_drafts import (
