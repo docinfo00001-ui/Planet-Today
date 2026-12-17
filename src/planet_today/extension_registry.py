@@ -18,6 +18,12 @@ _REQUIRED_METHOD = {
 }
 
 
+@dataclass(frozen=True)
+class RegisteredExtensionInfo:
+    manifest: ExtensionManifest
+    enabled: bool
+
+
 @dataclass
 class _RegisteredExtension:
     instance: Any
@@ -102,11 +108,11 @@ class ExtensionRegistry:
     def is_enabled(self, extension_id: str) -> bool:
         return self._get(extension_id).enabled
 
-    def list_extensions(self, *, enabled_only: bool = False) -> list[ExtensionManifest]:
+    def list_extensions(self, *, enabled_only: bool = False) -> list[RegisteredExtensionInfo]:
         entries = sorted(self._extensions.values(), key=lambda item: item.manifest.extension_id)
         if enabled_only:
             entries = [item for item in entries if item.enabled]
-        return [item.manifest for item in entries]
+        return [RegisteredExtensionInfo(item.manifest, item.enabled) for item in entries]
 
     def run_stage(
         self, extension_id: str, context: Mapping[str, Any]
