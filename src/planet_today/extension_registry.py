@@ -1,0 +1,137 @@
+"""Fail-closed registry for versioned agent, stage and provider extensions."""
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import Any
+
+from .extension_contracts import CONTRACT_VERSION, ExtensionKind, ExtensionManifest
+
+
+_REQUIRED_METHOD = {
+    ExtensionKind.AGENT: "execute",
+    ExtensionKind.WORKFLOW_STAGE: "run",
+    ExtensionKind.LLM_PROVIDER: "complete",
+    ExtensionKind.TTS_PROVIDER: "synthesize",
+    ExtensionKind.MEDIA_PROVIDER: "render",
+    ExtensionKind.CHANNEL_INTEGRATION: "publish",
+}
+
+
+@dataclass
+class _RegisteredExtension:
+    instance: Any
+    manifest: ExtensionManifest
+    config: dict[str, Any]
+    enabled: bool
+
+
+class ExtensionRegistry:
+    """Register extensions only when contracts, config and capabilities are valid.
+
+    Capabilities are allow-listed by the host application. An extension cannot
+    grant itself permissions, replace an existing ID, or bypass disabled state.
+    """
+
+    def __init__(
+        self,
+        *,
+        approved_capabilities: set[str] | frozenset[str] = frozenset(),
+        contract_version: str = CONTRACT_VERSION,
+    ) -> None:
+        self._approved_capabilities = frozenset(approved_capabilities)
+        self._contract_version = contract_version
+        self._extensions: dict[str, _RegisteredExtension] = {}
+
+    def _validate_activation(
+        self, manifest: ExtensionManifest, config: Mapping[str, Any] | None
+    ) -> dict[str, Any]:
+        if manifest.contract_version != self._contract_version:
+            raise ValueError(
+                f"Incompatible extension contract version: {manifest.contract_version}; "
+                f"host supports {self._contract_version}"
+            )
+        unapproved = manifest.capabilities - self._approved_capabilities
+        if unapproved:
+            raise PermissionError(
+                "Extension capabilities are not approved: " + ", ".join(sorted(unapproved))
+            )
+        normalized = dict(config or {})
+        missing = [
+            key for key in manifest.required_config
+            if key not in normalized or normalized[key] is None
+            or (isinstance(normalized[key], str) and not normalized[key].strip())
+        ]
+        if missing:
+            raise ValueError("Extension missing configuration: " + ", ".join(missing))
+        return normalized
+
+    def register(
+        self, extension: Any, *, config: Mapping[str, Any] | None = None
+    ) -> None:
+        manifest = getattr(extension, "manifest", None)
+        if not isinstance(manifest, ExtensionManifest):
+            raise TypeError("Extension must expose a valid ExtensionManifest")
+        if manifest.extension_id in self._extensions:
+            raise ValueError(f"Extension already registered: {manifest.extension_id}")
+        method_name = _REQUIRED_METHOD[manifest.kind]
+        if not callable(getattr(extension, method_name, None)):
+            raise TypeError(
+                f"{manifest.kind.value} extension must implement {method_name}()"
+            )
+        normalized = (
+            self._validate_activation(manifest, config)
+            if manifest.enabled else dict(config or {})
+        )
+        self._extensions[manifest.extension_id] = _RegisteredExtension(
+            instance=extension,
+            manifest=manifest,
+            config=normalized,
+            enabled=manifest.enabled,
+        )
+
+    def enable(self, extension_id: str, *, config: Mapping[str, Any] | None = None) -> None:
+        entry = self._get(extension_id)
+        normalized = self._validate_activation(entry.manifest, config or entry.config)
+        entry.config = normalized
+        entry.enabled = True
+
+    def disable(self, extension_id: str) -> None:
+        self._get(extension_id).enabled = False
+
+    def is_enabled(self, extension_id: str) -> bool:
+        return self._get(extension_id).enabled
+
+    def list_extensions(self, *, enabled_only: bool = False) -> list[ExtensionManifest]:
+        entries = sorted(self._extensions.values(), key=lambda item: item.manifest.extension_id)
+        if enabled_only:
+            entries = [item for item in entries if item.enabled]
+        return [item.manifest for item in entries]
+
+    def run_stage(
+        self, extension_id: str, context: Mapping[str, Any]
+    ) -> Mapping[str, Any]:
+        entry = self._get_enabled(extension_id, ExtensionKind.WORKFLOW_STAGE)
+        result = entry.instance.run(dict(context), dict(entry.config))
+        if not isinstance(result, Mapping):
+            raise TypeError("Workflow stage extensions must return a mapping")
+        return dict(result)
+
+    def _get(self, extension_id: str) -> _RegisteredExtension:
+        try:
+            return self._extensions[extension_id]
+        except KeyError as exc:
+            raise KeyError(f"Unknown extension: {extension_id}") from exc
+
+    def _get_enabled(
+        self, extension_id: str, expected_kind: ExtensionKind
+    ) -> _RegisteredExtension:
+        entry = self._get(extension_id)
+        if not entry.enabled:
+            raise RuntimeError(f"Extension is disabled: {extension_id}")
+        if entry.manifest.kind is not expected_kind:
+            raise TypeError(
+                f"Extension {extension_id} is {entry.manifest.kind.value}, "
+                f"not {expected_kind.value}"
+            )
+        return entry
