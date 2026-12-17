@@ -2,7 +2,7 @@ import pytest
 
 from planet_today.runtime_queue import RuntimeTaskStore
 from planet_today.runtime_task_registry import RuntimeTaskHandlerRegistry
-from scripts.runtime_worker import build_worker
+from scripts.runtime_worker import build_worker_with_extensions
 
 
 def test_registry_rejects_blank_task_types_and_non_callable_handlers():
@@ -37,7 +37,7 @@ def test_worker_executes_an_injected_extension_handler_without_worker_edits(tmp_
         },
     )
 
-    worker = build_worker(database_path, "extension-worker", handler_registry=registry)
+    worker = build_worker_with_extensions(database_path, "extension-worker", registry)
     result = worker.run_once(now=10)
 
     assert result["status"] == "COMPLETED"
