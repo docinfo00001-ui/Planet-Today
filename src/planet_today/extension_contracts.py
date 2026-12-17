@@ -91,6 +91,6 @@ class ChannelIntegration(Protocol):
     manifest: ExtensionManifest
 
     def publish(
-        self, package: Mapping[str, Any], owner_approval: Any,
+        self, package: Mapping[str, Any], owner_approval: PublicationApproval,
         config: Mapping[str, Any],
     ) -> Mapping[str, Any]: ...
