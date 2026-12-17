@@ -1,7 +1,7 @@
 import pytest
 
 from planet_today.runtime_queue import RuntimeTaskStore
-from planet_today.runtime_task_registry import RuntimeTaskHandlerRegistry
+from planet_today.runtime_task_registry import (\n    RuntimeTaskHandlerRegistry,\n    build_worker_with_extensions,\n)
 from scripts.runtime_worker import build_worker_with_extensions
 
 
