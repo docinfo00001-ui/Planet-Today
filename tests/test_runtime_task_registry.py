@@ -1,8 +1,10 @@
 import pytest
 
 from planet_today.runtime_queue import RuntimeTaskStore
-from planet_today.runtime_task_registry import (\n    RuntimeTaskHandlerRegistry,\n    build_worker_with_extensions,\n)
-from scripts.runtime_worker import build_worker_with_extensions
+from planet_today.runtime_task_registry import (
+    RuntimeTaskHandlerRegistry,
+    build_worker_with_extensions,
+)
 
 
 def test_registry_rejects_blank_task_types_and_non_callable_handlers():
@@ -51,4 +53,4 @@ def test_extensions_cannot_override_safety_critical_builtin_handlers(tmp_path):
     registry.register("collect_reviewed_feed", lambda payload: {"bypassed_review": True})
 
     with pytest.raises(ValueError, match="already registered"):
-        build_worker(database_path, "extension-worker", handler_registry=registry)
+        build_worker_with_extensions(database_path, "extension-worker", registry)
