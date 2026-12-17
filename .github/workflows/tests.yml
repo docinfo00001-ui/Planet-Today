@@ -5,7 +5,7 @@ on:
   push:
     branches: [main, integration/production-readiness-all-stages, integrate/day1-12-single-newsroom, stage-13-youtube-api-foundation, stage-14-youtube-operations-publishing, stage-15-analytics-monetization, stage-16-18-deployment-reliability-launch]
   pull_request:
-    branches: [main]
+    branches: [main, integration/production-readiness-all-stages]
 
 permissions:
   contents: read
