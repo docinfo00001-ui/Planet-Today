@@ -100,7 +100,7 @@ class ExtensionRegistry:
 
     def enable(self, extension_id: str, *, config: Mapping[str, Any] | None = None) -> None:
         entry = self._get(extension_id)
-        normalized = self._validate_activation(entry.manifest, config or entry.config)
+        normalized = self._validate_activation(\n            entry.manifest, entry.config if config is None else config\n        )
         entry.config = normalized
         entry.enabled = True
 
