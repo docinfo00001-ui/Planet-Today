@@ -5,7 +5,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from .extension_contracts import CONTRACT_VERSION, ExtensionKind, ExtensionManifest
+from .extension_contracts import (\n    CONTRACT_VERSION, ExtensionKind, ExtensionManifest, PublicationApproval,\n)
 
 
 _REQUIRED_METHOD = {
@@ -115,6 +115,67 @@ class ExtensionRegistry:
         result = entry.instance.run(dict(context), dict(entry.config))
         if not isinstance(result, Mapping):
             raise TypeError("Workflow stage extensions must return a mapping")
+        return dict(result)
+
+    def run_agent(self, extension_id: str, task: Mapping[str, Any]) -> Mapping[str, Any]:
+        entry = self._get_enabled(extension_id, ExtensionKind.AGENT)
+        result = entry.instance.execute(dict(task), dict(entry.config))
+        if not isinstance(result, Mapping):
+            raise TypeError("Agent extensions must return a mapping")
+        return dict(result)
+
+    def complete_llm(self, extension_id: str, prompt: str) -> str:
+        entry = self._get_enabled(extension_id, ExtensionKind.LLM_PROVIDER)
+        result = entry.instance.complete(prompt, dict(entry.config))
+        if not isinstance(result, str):
+            raise TypeError("LLM providers must return text")
+        return result
+
+    def synthesize_tts(
+        self, extension_id: str, text: str, language: str, voice: str, output_path: str
+    ) -> Mapping[str, Any]:
+        if language not in {"en", "bn"}:
+            raise ValueError("TTS language must be en or bn")
+        entry = self._get_enabled(extension_id, ExtensionKind.TTS_PROVIDER)
+        result = entry.instance.synthesize(
+            text, language, voice, output_path, dict(entry.config)
+        )
+        if not isinstance(result, Mapping):
+            raise TypeError("TTS providers must return a mapping")
+        return dict(result)
+
+    def render_media(
+        self, extension_id: str, package: Mapping[str, Any], output_path: str
+    ) -> Mapping[str, Any]:
+        entry = self._get_enabled(extension_id, ExtensionKind.MEDIA_PROVIDER)
+        result = entry.instance.render(dict(package), output_path, dict(entry.config))
+        if not isinstance(result, Mapping):
+            raise TypeError("Media providers must return a mapping")
+        return dict(result)
+
+    def publish_channel(
+        self, extension_id: str, package: Mapping[str, Any],
+        owner_approval: PublicationApproval,
+    ) -> Mapping[str, Any]:
+        entry = self._get_enabled(extension_id, ExtensionKind.CHANNEL_INTEGRATION)
+        if "channel.publish" not in entry.manifest.capabilities:
+            raise PermissionError("Channel publishing capability is not declared")
+        if not isinstance(owner_approval, PublicationApproval) or not owner_approval.approved:
+            raise PermissionError("Explicit owner approval is required for channel publishing")
+        if (
+            not owner_approval.reviewer.strip()
+            or not owner_approval.approved_at.strip()
+            or not owner_approval.package_sha256
+            or not owner_approval.channel_id
+        ):
+            raise PermissionError("Owner approval must identify reviewer, time, package and channel")
+        if owner_approval.package_sha256 != package.get("package_sha256"):
+            raise PermissionError("Owner approval does not match the exact package fingerprint")
+        if owner_approval.channel_id != package.get("channel_id"):
+            raise PermissionError("Owner approval does not match the target channel")
+        result = entry.instance.publish(dict(package), owner_approval, dict(entry.config))
+        if not isinstance(result, Mapping):
+            raise TypeError("Channel integrations must return a mapping")
         return dict(result)
 
     def _get(self, extension_id: str) -> _RegisteredExtension:
