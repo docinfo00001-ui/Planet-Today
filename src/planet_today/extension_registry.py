@@ -5,7 +5,9 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from .extension_contracts import (\n    CONTRACT_VERSION, ExtensionKind, ExtensionManifest, PublicationApproval,\n)
+from .extension_contracts import (
+    CONTRACT_VERSION, ExtensionKind, ExtensionManifest, PublicationApproval,
+)
 
 
 _REQUIRED_METHOD = {
