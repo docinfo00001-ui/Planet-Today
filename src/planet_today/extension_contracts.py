@@ -45,6 +45,16 @@ class ExtensionManifest:
             raise ValueError("required configuration names must not be blank")
 
 
+
+@dataclass(frozen=True)
+class PublicationApproval:
+    package_sha256: str
+    channel_id: str
+    reviewer: str
+    approved_at: str
+    approved: bool
+
+
 @runtime_checkable
 class AgentExtension(Protocol):
     manifest: ExtensionManifest
