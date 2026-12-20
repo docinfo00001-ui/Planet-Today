@@ -4,6 +4,7 @@ services:
     build: .
     user: "0:0"
     entrypoint: ["/bin/sh", "/app/scripts/init_volumes.sh"]
+    command: []
     volumes:
       - newsroom_data:/data
       - newsroom_backups:/backups
