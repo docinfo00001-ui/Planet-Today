@@ -196,7 +196,7 @@ class RuntimeWorker:
         self.lease_seconds=lease_seconds
         self.retry_delay_seconds=retry_delay_seconds
         self.heartbeat_interval_seconds = (
-            max(5.0, lease_seconds / 3)
+            max(0.1, lease_seconds / 3)
             if heartbeat_interval_seconds is None
             else max(0.01, float(heartbeat_interval_seconds))
         )
