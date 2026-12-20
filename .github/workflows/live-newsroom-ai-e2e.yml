@@ -1,6 +1,6 @@
 name: Live newsroom to AI analyst end-to-end
-# P1 exact-head acceptance rerun; bounded one-call live check.
-# A deliberate workflow-file update on integration triggers this one-call live probe.
+# P1 exact-head acceptance rerun; bounded two-call live analyst + bilingual script check.
+# A deliberate workflow-file update on integration triggers this bounded live probe.
 
 on:
   push:
@@ -9,6 +9,7 @@ on:
       - ".github/workflows/live-newsroom-ai-e2e.yml"
       - "src/planet_today/llm_provider.py"
       - "src/planet_today/ai_research_analyst.py"
+      - "src/planet_today/ai_script_drafts.py"
       - "src/planet_today/live_feed_connector.py"
       - "src/planet_today/research_subsystem.py"
   workflow_dispatch:
@@ -31,7 +32,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install -e .
-      - name: Run one live feed-to-AI-analyst acceptance flow
+      - name: Run live feed-to-AI-analyst and bilingual-script acceptance flow
         env:
           PLANET_TODAY_LLM_API_KEY: ${{ secrets.PLANET_TODAY_LLM_API_KEY }}
         run: |
@@ -41,6 +42,7 @@ jobs:
           import os
           import sqlite3
           from planet_today.ai_research_analyst import analyze_research_brief
+          from planet_today.ai_script_drafts import generate_bilingual_script
           from planet_today.database import initialize_database
           from planet_today.llm_provider import call_configured_model
           from planet_today.research_subsystem import run_live_research_cycle
@@ -88,6 +90,22 @@ jobs:
                   assert item["source_ids"]
                   assert set(item["source_ids"]).issubset(allowed)
 
+          # One additional bounded live completion verifies actual English + Bangla draft generation.
+          bilingual_script = generate_bilingual_script(analyst_input, analysis, call_configured_model)
+          assert set(bilingual_script["languages"]) == {"en", "bn"}
+          en_sources = bilingual_script["languages"]["en"]["source_ids"]
+          bn_sources = bilingual_script["languages"]["bn"]["source_ids"]
+          assert en_sources and bn_sources
+          assert set(en_sources).issubset(allowed)
+          assert set(bn_sources).issubset(allowed)
+          assert en_sources == bn_sources
+          for language in ("en", "bn"):
+              version = bilingual_script["languages"][language]
+              assert version["headline"].strip()
+              assert version["narration"].strip()
+          assert bilingual_script["human_review_required"] is True
+          assert bilingual_script["publication_status"] == "NOT_PUBLISHED"
+
           print(json.dumps({
               "status": "PASS",
               "feed_fetch": "PASS",
@@ -96,6 +114,11 @@ jobs:
               "research_briefs": feed_result["brief_count"],
               "analyst_validation": "PASS",
               "source_citations": "PASS",
+              "bilingual_script_generation": "PASS",
+              "bilingual_languages": ["en", "bn"],
+              "bilingual_source_parity": "PASS",
+              "script_human_review_required": bilingual_script["human_review_required"],
+              "script_publication_status": bilingual_script["publication_status"],
               "analysis_status": analysis["analysis_status"],
               "model_truth_verified": analysis["model_truth_verified"],
               "database": "ephemeral in-memory",
