@@ -86,3 +86,16 @@ After voice selection, generate a real approved story pair and listen to the com
 - Automated verification: covered by unit/integration tests and the deployment validator; exact-head CI result must be checked before merging.
 - Not yet verified: Docker CUDA image build on the target stack, actual GPU runtime availability, first model download/load, real bilingual inference, human accent/pronunciation/listening acceptance, forced subtitle alignment, and final video listening/QC.
 - Owner-only: provision/authorize the real GPU host and approve the final English/Bangla voice choices after listening. No paid compute or service is authorized.
+
+
+## Android-friendly owner review through the newsroom UI
+
+The private newsroom now includes a **5 · Voice lab** tab. After the NVIDIA runtime-worker is online:
+
+1. Open the private Planet Today newsroom and unlock it with the configured access password.
+2. Open **5 · Voice lab** and press **Generate 12 voice audition samples**. This queues one idempotent task for the GPU worker; the Streamlit CPU container does not load the model.
+3. Refresh the task status until the worker reports 12 samples ready.
+4. Listen to every English and Bangla WAV directly in the browser and download the ZIP if needed.
+5. Tell MAC the chosen English and Bangla voice IDs after listening. The production defaults are not changed automatically by the audition task.
+
+The task stores only review metadata and file paths in the queue result. Audio files and the ZIP are kept on the shared persistent /data volume, and the UI only serves files under the voice-audition output directory. The task is review-only and always reports NOT_PUBLISHED.
