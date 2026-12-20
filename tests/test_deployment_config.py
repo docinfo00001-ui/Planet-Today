@@ -32,7 +32,7 @@ def _config():
                     "PLANET_TODAY_TTS_VOICE_EN": "Siddhant",
                     "PLANET_TODAY_TTS_VOICE_BN": "Jahnavi",
                     "PLANET_TODAY_REQUIRE_VOICE_RUNTIME": "1",
-                    "PLANET_TODAY_WORKER_HEARTBEAT": "/data/runtime-worker-heartbeat.json",
+                    "PLANET_TODAY_WORKER_HEARTBEAT": "/data/runtime-worker-gpu-heartbeat.json",
                 },
                 "deploy": {
                     "resources": {
