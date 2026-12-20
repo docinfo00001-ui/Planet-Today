@@ -1,6 +1,6 @@
 # Planet Today — Bilingual Voice Operations
 
-Status: engineering implementation in progress; live GPU inference and human voice acceptance are still pending.
+Status: dual CPU/GPU voice engineering is implemented in the PR branch; exact-head CI, real model inference, subtitle synchronization and human voice acceptance remain pending. For the current Auto/GPU-only/CPU-only runtime contract and default CPU worker, see [VOICE_CPU_GPU_RUNTIME.md](VOICE_CPU_GPU_RUNTIME.md). This document retains the Maya-specific GPU setup and owner audition procedure.
 
 ## Approved project voice standard
 
@@ -22,10 +22,12 @@ The upstream engine is distributed as the Python package maya3 and class Maya3TT
 ## Runtime architecture
 
 - The Streamlit newsroom remains in the lightweight CPU image.
-- The durable runtime-worker now builds from Dockerfile.voice, a dedicated CUDA 12.8 image with the pinned Maya engine.
+- The default Compose runtime includes a CPU voice worker using local Bangladeshi Bangla VITS and Parler-TTS Tiny for English. It does not require an NVIDIA GPU; model weights are downloaded on first use and cached persistently. See [VOICE_CPU_GPU_RUNTIME.md](VOICE_CPU_GPU_RUNTIME.md) for its resource floor and behavior.
+- The optional Maya/CUDA runtime-worker builds from Dockerfile.voice, a dedicated CUDA 12.8 image with the pinned Maya engine. Enable it with the `gpu` Compose profile on a compatible NVIDIA host.
+- Auto routes to the optional GPU worker only while its heartbeat is healthy; otherwise it routes to the CPU worker. GPU-only and CPU-only modes remain explicit choices. The CPU path is a separate provider, not a silent eSpeak or hosted-service fallback.
 - Compose reserves one NVIDIA GPU for this worker and mounts a persistent voice_model_cache volume at /model-cache; first inference downloads the model and supporting weights into that cache. The model weights are not baked into the image.
 - Required runtime: Linux, Python 3.10–3.12, CUDA 12.8-compatible NVIDIA driver and at least 10 GiB GPU memory to accommodate the measured 9.2 GiB single-seat loading peak plus approximately 0.5 GiB CUDA context; 12 GiB or more is recommended for deployment headroom. The worker uses max_seats=1.
-- If the host has no compatible NVIDIA GPU or Docker GPU support, the worker cannot run this production voice path. Do not silently fall back to eSpeak, a paid hosted API, or an unreviewed provider.
+- If the host has no compatible NVIDIA GPU or Docker GPU support, the optional Maya/CUDA worker cannot run; the default CPU worker remains available subject to its documented RAM, disk and dependency requirements. Do not silently fall back to eSpeak, a paid hosted API, or an unreviewed provider.
 - Environment overrides: PLANET_TODAY_TTS_VOICE_EN and PLANET_TODAY_TTS_VOICE_BN. Defaults are Siddhant and Jahnavi; both are in the upstream Bengali+English trained roster.
 
 ## Commands on the provisioned GPU host
@@ -84,9 +86,9 @@ After voice selection, generate a real approved story pair and listen to the com
 
 ## Status boundaries
 
-- Implemented in code: validated bilingual voice catalog, environment-configurable profiles, local Maya adapter, technical waveform checks, persistent GPU-worker deployment configuration, preflight, and 12-clip audition generator.
+- Implemented in code: Auto/GPU-only/CPU-only routing, default CPU worker with Bangladeshi Bangla VITS and Parler-TTS Tiny, optional pinned Maya/CUDA worker, validated bilingual voice catalog, technical waveform checks, persistent model cache, runtime preflight and owner audition tooling.
 - Automated verification: covered by unit/integration tests and the deployment validator; exact-head CI result must be checked before merging.
-- Not yet verified: Docker CUDA image build on the target stack, actual GPU runtime availability, first model download/load, real bilingual inference, human accent/pronunciation/listening acceptance, forced subtitle alignment, and final video listening/QC.
+- Not yet verified: exact-head CPU/CUDA container build and smoke tests, actual target-host CPU/GPU resource readiness, first model download/load, real bilingual inference on either provider, human accent/pronunciation/listening acceptance, forced subtitle alignment, and final video listening/QC.
 - Owner-only: provision/authorize the real GPU host and approve the final English/Bangla voice choices after listening. No paid compute or service is authorized.
 
 
