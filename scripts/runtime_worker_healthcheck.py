@@ -152,7 +152,7 @@ if __name__ == "__main__":
         "PLANET_TODAY_WORKER_HEARTBEAT", "/tmp/runtime-worker-heartbeat.json"
     )
     if not check_worker_health(database, heartbeat, require_voice_runtime=True):
-        print("UNHEALTHY: worker heartbeat, queue, or CUDA voice runtime is not ready",
+        print("UNHEALTHY: worker heartbeat, queue, or selected CPU/GPU voice runtime is not ready",
               file=sys.stderr)
         raise SystemExit(1)
-    print("HEALTHY: worker heartbeat, queue, and CUDA voice runtime are healthy")
+    print("HEALTHY: worker heartbeat, queue, and selected voice runtime are healthy")
