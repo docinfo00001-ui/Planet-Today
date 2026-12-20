@@ -17,11 +17,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt requirements-voice.txt ./
-RUN python -m pip install --upgrade pip \
-    && python -m pip install -r requirements-voice.txt
+RUN python -m pip install --no-cache-dir --upgrade pip \
+    && python -m pip install --no-cache-dir -r requirements-voice.txt
 
 COPY . .
-RUN python -m pip install --no-deps . \
+RUN python -m pip install --no-cache-dir --no-deps . \
     && useradd --create-home --uid 10001 planet \
     && mkdir -p /data /backups /model-cache /app/outputs \
     && chown -R planet:planet /app /data /backups /model-cache
