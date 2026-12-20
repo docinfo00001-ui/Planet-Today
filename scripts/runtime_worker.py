@@ -42,7 +42,8 @@ from planet_today.newsroom_workflow import run_approved_newsroom_workflow
 def enqueue_voice_audition_task(store: RuntimeTaskStore, *, now: float,
                                request_id: str | None = None) -> dict:
     """Queue one explicit owner-requested voice audition pack, idempotently."""
-    request_id = request_id or uuid.uuid4().hex
+    if request_id is None:
+        request_id = uuid.uuid4().hex
     try:
         normalized = uuid.UUID(request_id).hex
     except (ValueError, AttributeError, TypeError) as exc:
