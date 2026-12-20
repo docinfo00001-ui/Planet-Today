@@ -38,16 +38,17 @@ from planet_today.fact_checking import story_fact_check_status
 from planet_today.llm_provider import call_configured_model
 from planet_today.research_subsystem import run_live_research_cycle
 from planet_today.runtime_queue import RuntimeTaskStore, RuntimeWorker
-from scripts.runtime_worker_healthcheck import check_voice_runtime
+from scripts.runtime_worker_healthcheck import check_voice_runtime, read_voice_worker_status
 from planet_today.newsroom_workflow import run_approved_newsroom_workflow
 
 
 def ensure_voice_runtime_ready() -> bool | None:
-    """Report whether the production CUDA TTS runtime is ready; never claim work if not."""
+    """Report whether the selected local CPU/GPU TTS runtime is ready."""
     required = os.environ.get("PLANET_TODAY_REQUIRE_VOICE_RUNTIME", "").strip().lower()
     if required not in {"1", "true", "yes"}:
         return None
-    return check_voice_runtime()
+    mode = os.environ.get("PLANET_TODAY_WORKER_MODE", "auto").strip().lower()
+    return check_voice_runtime(mode=mode)
 
 
 def enqueue_voice_audition_task(store: RuntimeTaskStore, *, now: float,
@@ -167,10 +168,21 @@ def _production_script_is_eligible(row) -> bool:
 def enqueue_approved_production_tasks(connection, store: RuntimeTaskStore, *,
                                       now: float, draft_id: str | None = None,
                                       retry: bool = False,
-                                      previous_task_id: str | None = None) -> list[dict]:
-    """Queue approved bilingual previews; retries require a terminal blocked attempt."""
+                                      previous_task_id: str | None = None,
+                                      voice_mode: str = "auto") -> list[dict]:
+    """Queue approved previews to the matching CPU/GPU worker; auto prefers a ready GPU."""
     if draft_id is not None and not draft_id.strip():
         raise ValueError("draft_id must not be blank")
+    if voice_mode not in {"auto", "gpu", "cpu"}:
+        raise ValueError("voice_mode must be auto, gpu or cpu")
+    if voice_mode == "auto":
+        gpu_heartbeat = os.environ.get(
+            "PLANET_TODAY_GPU_WORKER_HEARTBEAT",
+            "/data/runtime-worker-gpu-heartbeat.json",
+        )
+        selected_mode = "gpu" if read_voice_worker_status(gpu_heartbeat)["ready"] else "cpu"
+    else:
+        selected_mode = voice_mode
     query = """SELECT draft_id,script_json,status FROM ai_script_drafts
                WHERE status='APPROVED_FOR_PRODUCTION'"""
     parameters = ()
@@ -184,7 +196,8 @@ def enqueue_approved_production_tasks(connection, store: RuntimeTaskStore, *,
         if not _production_script_is_eligible(row):
             continue
         selected_draft_id = row["draft_id"]
-        idempotency_key = f"production:{selected_draft_id}"
+        task_type = f"produce_approved_script_{selected_mode}"
+        idempotency_key = f"production:{selected_draft_id}:{selected_mode}"
         if retry:
             if not previous_task_id:
                 raise ValueError("previous_task_id is required for a production retry")
@@ -200,14 +213,18 @@ def enqueue_approved_production_tasks(connection, store: RuntimeTaskStore, *,
             )
             if not retryable:
                 raise ValueError("The previous production task did not finish in a retryable blocked state")
-            idempotency_key = f"production:{selected_draft_id}:retry:{previous_task_id}"
-        results.append(store.enqueue(
+            idempotency_key = (
+                f"production:{selected_draft_id}:{selected_mode}:retry:{previous_task_id}"
+            )
+        queued = store.enqueue(
             idempotency_key,
-            "produce_approved_script",
-            {"draft_id": selected_draft_id},
+            task_type,
+            {"draft_id": selected_draft_id, "voice_mode": selected_mode},
             now=now,
             max_attempts=2,
-        ))
+        )
+        queued["voice_mode"] = selected_mode
+        results.append(queued)
     return results
 
 
@@ -301,8 +318,11 @@ def build_worker(database_path: str | Path, worker_id: str | None = None, *,
 
     def produce_approved_script(payload: dict) -> dict:
         draft_id = str(payload.get("draft_id", "")).strip()
+        voice_mode = str(payload.get("voice_mode", "auto")).strip().lower()
         if not draft_id:
             raise ValueError("draft_id is required")
+        if voice_mode not in {"auto", "gpu", "cpu"}:
+            raise ValueError("voice_mode must be auto, gpu or cpu")
         connection = connect_database(database_path)
         try:
             initialize_database(connection)
@@ -317,7 +337,9 @@ def build_worker(database_path: str | Path, worker_id: str | None = None, *,
                     "publication_status": "NOT_PUBLISHED",
                 }
             output_dir = Path(os.environ.get("PLANET_TODAY_OUTPUT_DIR", "outputs/production"))
-            result = run_approved_newsroom_workflow(connection, draft_id, output_dir)
+            result = run_approved_newsroom_workflow(
+                connection, draft_id, output_dir, voice_mode=voice_mode
+            )
             result["publication_status"] = "NOT_PUBLISHED"
             result["owner_approval_required"] = True
             return result
@@ -352,17 +374,33 @@ def build_worker(database_path: str | Path, worker_id: str | None = None, *,
             "owner_voice_selection_required": True,
         }
 
+    worker_mode = os.environ.get("PLANET_TODAY_WORKER_MODE", "all").strip().lower()
+    if worker_mode not in {"all", "cpu", "gpu"}:
+        raise ValueError("PLANET_TODAY_WORKER_MODE must be all, cpu or gpu")
+    allowed_task_types = None
+    if worker_mode == "cpu":
+        allowed_task_types = {
+            "collect_reviewed_feed", "draft_selected_brief",
+            "produce_approved_script_cpu",
+        }
+    elif worker_mode == "gpu":
+        allowed_task_types = {
+            "produce_approved_script_gpu", "generate_voice_auditions",
+        }
     worker = RuntimeWorker(
         store,
-        worker_id or f"planet-today-{socket.gethostname()}",
+        worker_id or f"planet-today-{worker_mode}-{socket.gethostname()}",
         {
             "collect_reviewed_feed": collect_reviewed_feed,
             "draft_selected_brief": draft_selected_brief,
             "produce_approved_script": produce_approved_script,
+            "produce_approved_script_cpu": produce_approved_script,
+            "produce_approved_script_gpu": produce_approved_script,
             "generate_voice_auditions": generate_voice_auditions,
         },
         lease_seconds=600,
         retry_delay_seconds=60,
+        allowed_task_types=allowed_task_types,
     )
     if extension_registry is not None:
         from planet_today.runtime_task_registry import (
@@ -408,7 +446,9 @@ def run_forever(database_path: str | Path, *, poll_seconds: int = 5,
         if voice_runtime_required:
             # Reuse the worker's existing CUDA context; do not spawn a second
             # CUDA context from the periodic Docker healthcheck process.
-            voice_runtime_ready = check_voice_runtime()
+            voice_runtime_ready = check_voice_runtime(
+                mode=os.environ.get("PLANET_TODAY_WORKER_MODE", "auto")
+            )
             last_voice_runtime_check = time.monotonic()
         write_worker_heartbeat(
             heartbeat_path, now=time.time(),
@@ -424,7 +464,9 @@ def run_forever(database_path: str | Path, *, poll_seconds: int = 5,
         last_status = "STARTING"
         while True:
             if voice_runtime_required and time.monotonic() - last_voice_runtime_check >= 15:
-                voice_runtime_ready = check_voice_runtime()
+                voice_runtime_ready = check_voice_runtime(
+                    mode=os.environ.get("PLANET_TODAY_WORKER_MODE", "auto")
+                )
                 last_voice_runtime_check = time.monotonic()
             if voice_runtime_required and voice_runtime_ready is not True:
                 last_status = "VOICE_RUNTIME_NOT_READY"
@@ -438,12 +480,13 @@ def run_forever(database_path: str | Path, *, poll_seconds: int = 5,
             now = time.time()
             last_status = "IDLE"
             try:
-                enqueue_reviewed_feed_tasks(
-                    connection, store, now=now,
-                    interval_seconds=collection_interval_seconds,
-                )
-                enqueue_selected_brief_draft_tasks(connection, store, now=now)
-                enqueue_approved_production_tasks(connection, store, now=now)
+                if worker_mode != "gpu":
+                    enqueue_reviewed_feed_tasks(
+                        connection, store, now=now,
+                        interval_seconds=collection_interval_seconds,
+                    )
+                    enqueue_selected_brief_draft_tasks(connection, store, now=now)
+                    enqueue_approved_production_tasks(connection, store, now=now)
                 outcome = worker.run_once(now=now)
                 last_status = outcome["status"]
                 consecutive_errors = 0
