@@ -65,7 +65,7 @@ services:
       HF_HUB_DISABLE_TELEMETRY: "1"
       NVIDIA_VISIBLE_DEVICES: all
       NVIDIA_DRIVER_CAPABILITIES: compute,utility
-      PLANET_TODAY_WORKER_HEARTBEAT: /tmp/runtime-worker-heartbeat.json
+      PLANET_TODAY_WORKER_HEARTBEAT: /data/runtime-worker-heartbeat.json
     volumes:
       - newsroom_data:/data
       - voice_model_cache:/model-cache
