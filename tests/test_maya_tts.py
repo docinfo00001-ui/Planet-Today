@@ -50,24 +50,45 @@ def test_maya_preview_uses_selected_voice_and_normalizes_text(tmp_path):
     assert result["script_sha256"] == hashlib.sha256(b"Hello newsroom").hexdigest()
 
 
-def test_default_maya_model_is_loaded_once_for_both_languages(tmp_path, monkeypatch):
+def test_default_maya_model_is_loaded_once_with_pinned_checkpoint_and_named_voices(tmp_path, monkeypatch):
     import sys
     from types import SimpleNamespace
     import planet_today.maya_tts as maya_tts
 
     loads = []
+    voice_catalogs = []
+    resolutions = []
 
     class FakeEngine:
         def generate(self, text, *, lang, voice, normalize):
+            assert voice in {"Siddhant", "Jahnavi"}
             return tone()
+
+        def load_named_voices(self, path):
+            voice_catalogs.append(path)
 
     class FakeMaya3TTS:
         @classmethod
-        def from_pretrained(cls, model, *, max_seats):
-            loads.append((model, max_seats))
+        def from_pretrained(cls, ckpt, *, backbone_dir, mimi_dir, ecapa_dir, voices, max_seats):
+            loads.append((ckpt, backbone_dir, mimi_dir, ecapa_dir, voices, max_seats))
             return FakeEngine()
 
-    monkeypatch.setitem(sys.modules, "maya3", SimpleNamespace(Maya3TTS=FakeMaya3TTS))
+    class FakeHub:
+        @staticmethod
+        def resolve(model_id, *, revision):
+            resolutions.append((model_id, revision))
+            return {
+                "ckpt": "/cache/model.safetensors",
+                "backbone_dir": "/cache/backbone",
+                "mimi_dir": "/cache/mimi",
+                "ecapa_dir": "/cache/ecapa",
+                "voices_json": "/cache/voices/voices.json",
+            }
+
+    monkeypatch.setitem(
+        sys.modules, "maya3",
+        SimpleNamespace(Maya3TTS=FakeMaya3TTS, hub=FakeHub),
+    )
     monkeypatch.setattr(maya_tts, "_DEFAULT_ENGINE", None)
 
     for language, voice in (("en", "Siddhant"), ("bn", "Jahnavi")):
@@ -77,7 +98,12 @@ def test_default_maya_model_is_loaded_once_for_both_languages(tmp_path, monkeypa
             script_editorially_approved=True,
         )
 
-    assert loads == [("maya-research/maya2-native", 1)]
+    assert resolutions == [(maya_tts.MAYA_MODEL_ID, maya_tts.MAYA_MODEL_REVISION)]
+    assert loads == [(
+        "/cache/model.safetensors", "/cache/backbone", "/cache/mimi", "/cache/ecapa",
+        False, 1,
+    )]
+    assert voice_catalogs == ["/cache/voices/voices.json"]
 
 
 @pytest.mark.parametrize(
