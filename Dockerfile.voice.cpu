@@ -1,0 +1,36 @@
+# CPU-only fallback worker. Model weights are downloaded lazily and cached in /model-cache.
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    HOME=/home/planet \
+    HF_HOME=/model-cache \
+    HF_HUB_CACHE=/model-cache/hub \
+    TRANSFORMERS_CACHE=/model-cache/transformers \
+    HF_HUB_DISABLE_TELEMETRY=1
+
+WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      ca-certificates ffmpeg fonts-noto-core git libcairo2 libsndfile1 \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY requirements.txt requirements-voice-cpu.txt ./
+RUN python -m pip install --upgrade pip \
+    && python -m pip install -r requirements.txt -r requirements-voice-cpu.txt
+
+COPY . .
+RUN python -m pip install --no-deps . \
+    && useradd --create-home --uid 10001 planet \
+    && mkdir -p /data /backups /model-cache /app/outputs \
+    && chown -R planet:planet /app /data /backups /model-cache
+
+USER planet
+ENV PLANET_TODAY_DB_PATH=/data/planet_today.sqlite3 \
+    PLANET_TODAY_OUTPUT_DIR=/data/outputs \
+    HOME=/home/planet
+
+HEALTHCHECK --interval=30s --timeout=20s --start-period=180s --retries=3 \
+  CMD ["python", "scripts/runtime_worker_healthcheck.py"]
+
+CMD ["python", "-m", "scripts.runtime_worker", "--database", "/data/planet_today.sqlite3", "--poll-seconds", "5", "--collection-interval-seconds", "900"]
