@@ -27,7 +27,7 @@ def test_voice_map_canonicalizes_case_and_whitespace():
 @pytest.mark.parametrize("language,voice", [("en", "Ishwari"), ("bn", "Abhay")])
 def test_voice_map_rejects_voice_not_trained_for_target_language(language, voice):
     with pytest.raises(ValueError, match="not trained"):
-        resolve_voice_map({language: voice})
+        resolve_voice_map({"en": voice, "bn": "Jahnavi"} if language == "en" else {"en": "Siddhant", "bn": voice})
 
 
 def test_voice_map_rejects_unknown_voice():
