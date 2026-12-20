@@ -24,7 +24,7 @@ The upstream engine is distributed as the Python package maya3 and class Maya3TT
 - The Streamlit newsroom remains in the lightweight CPU image.
 - The durable runtime-worker now builds from Dockerfile.voice, a dedicated CUDA 12.8 image with the pinned Maya engine.
 - Compose reserves one NVIDIA GPU for this worker and mounts a persistent voice_model_cache volume at /model-cache; first inference downloads the model and supporting weights into that cache. The model weights are not baked into the image.
-- Required runtime: Linux, Python 3.10–3.12, CUDA 12.8-compatible NVIDIA driver and at least 8 GiB GPU memory. Upstream reports a single-seat peak around 9.2 GiB plus CUDA context; 12 GiB or more is recommended for headroom. The worker uses max_seats=1.
+- Required runtime: Linux, Python 3.10–3.12, CUDA 12.8-compatible NVIDIA driver and at least 10 GiB GPU memory to accommodate the measured 9.2 GiB single-seat loading peak plus approximately 0.5 GiB CUDA context; 12 GiB or more is recommended for deployment headroom. The worker uses max_seats=1.
 - If the host has no compatible NVIDIA GPU or Docker GPU support, the worker cannot run this production voice path. Do not silently fall back to eSpeak, a paid hosted API, or an unreviewed provider.
 - Environment overrides: PLANET_TODAY_TTS_VOICE_EN and PLANET_TODAY_TTS_VOICE_BN. Defaults are Siddhant and Jahnavi; both are in the upstream Bengali+English trained roster.
 
