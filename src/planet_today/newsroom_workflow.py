@@ -53,6 +53,7 @@ def _write_review_manifest(root: Path, result: dict) -> dict:
     manifest = {
         "draft_id": result["draft_id"],
         "status": result["status"],
+        "voice_mode": result.get("voice_mode", "unknown"),
         "artifacts": artifacts,
         "publication_status": "NOT_PUBLISHED",
         "owner_approval_required": True,
