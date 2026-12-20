@@ -16,6 +16,8 @@ def check_worker_health(
     now: float | None = None,
     max_age_seconds: int = 45,
     max_consecutive_errors: int = 2,
+    require_voice_runtime: bool = False,
+    voice_runtime_inspector=None,
 ) -> bool:
     now = time.time() if now is None else now
     try:
@@ -51,9 +53,37 @@ def check_worker_health(
                    WHERE status='RUNNING' AND lease_until <= ?""",
                 (now,),
             ).fetchone()[0]
-            return failed_count == 0 and expired_lease_count == 0
+            queue_healthy = failed_count == 0 and expired_lease_count == 0
+        if not queue_healthy:
+            return False
+        if require_voice_runtime and not check_voice_runtime(voice_runtime_inspector):
+            return False
+        return True
     except (OSError, ValueError, TypeError, KeyError, json.JSONDecodeError,
             sqlite3.Error):
+        return False
+
+
+def check_voice_runtime(runtime_inspector=None) -> bool:
+    """Require the pinned Maya runtime, WAV/FFmpeg dependencies and usable CUDA GPU."""
+    try:
+        if runtime_inspector is None:
+            from scripts.verify_maya_runtime import inspect_runtime
+            runtime_inspector = inspect_runtime
+        runtime = runtime_inspector()
+        cuda_version = str(runtime.get("cuda_runtime_version") or "")
+        gpu_memory = runtime.get("gpu_memory_gib")
+        return bool(
+            runtime.get("maya_module_available")
+            and runtime.get("torch_available")
+            and runtime.get("soundfile_available")
+            and runtime.get("ffmpeg_available")
+            and runtime.get("cuda_available")
+            and cuda_version.startswith("12.8")
+            and isinstance(gpu_memory, (int, float))
+            and gpu_memory >= 10.0
+        )
+    except Exception:
         return False
 
 
@@ -62,8 +92,8 @@ if __name__ == "__main__":
     heartbeat = os.environ.get(
         "PLANET_TODAY_WORKER_HEARTBEAT", "/tmp/runtime-worker-heartbeat.json"
     )
-    if not check_worker_health(database, heartbeat):
-        print("UNHEALTHY: worker heartbeat is stale or runtime queue is degraded",
+    if not check_worker_health(database, heartbeat, require_voice_runtime=True):
+        print("UNHEALTHY: worker heartbeat, queue, or CUDA voice runtime is not ready",
               file=sys.stderr)
         raise SystemExit(1)
-    print("HEALTHY: worker heartbeat is fresh and runtime queue is healthy")
+    print("HEALTHY: worker heartbeat, queue, and CUDA voice runtime are healthy")
