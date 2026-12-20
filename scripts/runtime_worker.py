@@ -47,12 +47,7 @@ def ensure_voice_runtime_ready() -> bool | None:
     required = os.environ.get("PLANET_TODAY_REQUIRE_VOICE_RUNTIME", "").strip().lower()
     if required not in {"1", "true", "yes"}:
         return None
-    if not check_voice_runtime():
-        raise RuntimeError(
-            "Production runtime-worker requires a verified Maya CUDA voice runtime "
-            "(CUDA 12.8 and at least 10 GiB GPU memory)."
-        )
-    return True
+    return check_voice_runtime()
 
 
 def enqueue_voice_audition_task(store: RuntimeTaskStore, *, now: float,
