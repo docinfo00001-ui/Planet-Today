@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import importlib
 import json
+import shutil
 import sys
 from pathlib import Path
 from typing import Callable
@@ -40,6 +41,16 @@ def inspect_runtime() -> dict:
         if blocker is None:
             blocker = f"PyTorch runtime unavailable: {type(exc).__name__}: {exc}"
 
+    try:
+        importlib.import_module("soundfile")
+        soundfile_available = True
+    except Exception as exc:
+        soundfile_available = False
+        if blocker is None:
+            blocker = f"soundfile runtime unavailable: {type(exc).__name__}: {exc}"
+    ffmpeg_path = shutil.which("ffmpeg")
+    ffmpeg_available = bool(ffmpeg_path)
+
     gpu_name = None
     gpu_memory_gib = None
     cuda_runtime_version = getattr(torch, "version", None) and getattr(torch.version, "cuda", None)
@@ -56,6 +67,9 @@ def inspect_runtime() -> dict:
     return {
         "maya_module_available": maya_available,
         "torch_available": torch_available,
+        "soundfile_available": soundfile_available,
+        "ffmpeg_available": ffmpeg_available,
+        "ffmpeg_path": ffmpeg_path,
         "cuda_available": cuda_available,
         "cuda_runtime_version": cuda_runtime_version,
         "gpu_name": gpu_name,
@@ -82,7 +96,7 @@ def main(argv: list[str] | None = None, *, engine_factory: Callable | None = Non
     args = parser.parse_args(argv)
 
     runtime = inspect_runtime()
-    dependencies_ready = bool(runtime["maya_module_available"] and runtime["torch_available"])
+    dependencies_ready = bool(\n        runtime["maya_module_available"] and runtime["torch_available"]\n        and runtime.get("soundfile_available", False)\n    )
     gpu_memory = runtime.get("gpu_memory_gib")
     gpu_memory_ready = isinstance(gpu_memory, (int, float)) and gpu_memory >= MIN_GPU_MEMORY_GIB
     inference_ready = bool(dependencies_ready and runtime["cuda_available"] and gpu_memory_ready)
@@ -97,6 +111,7 @@ def main(argv: list[str] | None = None, *, engine_factory: Callable | None = Non
         "gpu_memory_minimum_gib": MIN_GPU_MEMORY_GIB,
         "gpu_memory_recommended_gib": RECOMMENDED_GPU_MEMORY_GIB,
         "ready": inference_ready,
+        "full_media_pipeline_ready": bool(inference_ready and runtime.get("ffmpeg_available", False)),
         "model_loaded": False,
         "voice_map": {},
         "warnings": warnings,
@@ -152,7 +167,7 @@ def main(argv: list[str] | None = None, *, engine_factory: Callable | None = Non
             )
             report["samples"][language] = result
         report["ready"] = set(report["samples"]) == {"en", "bn"}
-        report["review_status"] = "AWAITING_OWNER_LISTENING_REVIEW"
+        report["full_media_pipeline_ready"] = bool(runtime.get("ffmpeg_available", False))\n        report["review_status"] = "AWAITING_OWNER_LISTENING_REVIEW"
         report["publication_status"] = "NOT_PUBLISHED"
     except Exception as exc:
         report["ready"] = False
