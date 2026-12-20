@@ -3,9 +3,9 @@ name: Python tests
 on:
   workflow_dispatch:
   push:
-    branches: [main, integration/production-readiness-all-stages, integrate/day1-12-single-newsroom, stage-13-youtube-api-foundation, stage-14-youtube-operations-publishing, stage-15-analytics-monetization, stage-16-18-deployment-reliability-launch]
+    branches: [main, integration/production-readiness-all-stages, integrate/day1-12-single-newsroom, stage-13-youtube-api-foundation, stage-14-youtube-operations-publishing, stage-15-analytics-monetization, stage-16-18-deployment-reliability-launch, public-readiness/hardening]
   pull_request:
-    branches: [main]
+    branches: [main, integration/production-readiness-all-stages]
 
 permissions:
   contents: read
@@ -15,9 +15,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.11"
       - name: Install dependencies
@@ -63,6 +63,9 @@ jobs:
           exit 1
 
   groq-auth-check:
+    # Never expose repository secrets to pull-request code, including same-repository PRs.
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    permissions: {}
     runs-on: ubuntu-latest
     steps:
       - name: Verify Groq API key and model access without inference
