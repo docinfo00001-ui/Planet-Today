@@ -14,6 +14,8 @@ from planet_today.voice_profiles import canonical_voice_for_language
 
 _DEFAULT_ENGINE = None
 _DEFAULT_ENGINE_LOCK = Lock()
+MAYA_MODEL_ID = "maya-research/maya2-native"
+MAYA_MODEL_REVISION = "76aedafc325fb72413569a0e15121d58ea2ac312"
 SAMPLE_RATE_HZ = 24000
 MIN_AUDIO_DURATION_SECONDS = 0.25
 MIN_AUDIBLE_PEAK = 1e-5
@@ -27,14 +29,25 @@ def _load_default_engine():
     with _DEFAULT_ENGINE_LOCK:
         if _DEFAULT_ENGINE is None:
             try:
-                from maya3 import Maya3TTS
+                from maya3 import Maya3TTS, hub
             except ImportError as exc:
                 raise RuntimeError(
                     "Maya 2 Native runtime is not installed; use the free NVIDIA CUDA voice-worker image"
                 ) from exc
-            _DEFAULT_ENGINE = Maya3TTS.from_pretrained(
-                "maya-research/maya2-native", max_seats=1
+            # Pin the reviewed checkpoint independently from the pinned inference-engine source.
+            paths = hub.resolve(MAYA_MODEL_ID, revision=MAYA_MODEL_REVISION)
+            if not paths.get("voices_json"):
+                raise RuntimeError("Pinned Maya checkpoint is missing its named voice catalog")
+            engine = Maya3TTS.from_pretrained(
+                paths["ckpt"],
+                backbone_dir=paths["backbone_dir"],
+                mimi_dir=paths["mimi_dir"],
+                ecapa_dir=paths["ecapa_dir"],
+                voices=False,
+                max_seats=1,
             )
+            engine.load_named_voices(paths["voices_json"])
+            _DEFAULT_ENGINE = engine
     return _DEFAULT_ENGINE
 
 
