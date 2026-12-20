@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
+import zipfile
 import json
 import sys
 from datetime import datetime, timezone
@@ -78,7 +78,15 @@ def generate_audition_set(output_dir: str | Path, *, engine=None) -> dict:
     manifest_path.write_text(
         json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8"
     )
+    archive_path = root / "planet-today-voice-auditions.zip"
+    with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        for language_outputs in outputs.values():
+            for item in language_outputs.values():
+                audio_path = Path(item["path"])
+                archive.write(audio_path, arcname=audio_path.name)
+        archive.write(manifest_path, arcname=manifest_path.name)
     manifest["manifest_path"] = str(manifest_path)
+    manifest["archive_path"] = str(archive_path)
     return manifest
 
 
@@ -105,6 +113,7 @@ def main(argv: list[str] | None = None, *, engine_factory: Callable | None = Non
         "ready": True,
         "candidate_count": manifest["candidate_count"],
         "manifest_path": manifest["manifest_path"],
+        "archive_path": manifest["archive_path"],
         "review_status": manifest["review_status"],
         "publication_status": manifest["publication_status"],
     }, ensure_ascii=False, indent=2))
