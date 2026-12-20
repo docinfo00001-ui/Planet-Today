@@ -60,3 +60,37 @@ def build_worker_with_extensions(
     worker = build_worker(database_path, worker_id)
     registry.extend(worker.handlers)
     return worker
+
+
+def runtime_task_registry_from_extensions(extension_registry) -> RuntimeTaskHandlerRegistry:
+    """Adapt enabled P1 agent and workflow-stage extensions to worker task handlers.
+
+    ExtensionRegistry remains the authority for contract, capability, enabled-state
+    and typed invocation checks. Channel publishing is deliberately not adapted:
+    it requires a separate trusted owner-approval verifier and exact package approval.
+    """
+    from .extension_contracts import ExtensionKind
+    from .extension_registry import ExtensionRegistry
+
+    if not isinstance(extension_registry, ExtensionRegistry):
+        raise TypeError("extension_registry must be an ExtensionRegistry")
+
+    registry = RuntimeTaskHandlerRegistry()
+    for info in extension_registry.list_extensions(enabled_only=True):
+        extension_id = info.manifest.extension_id
+        kind = info.manifest.kind
+        if kind is ExtensionKind.AGENT:
+            registry.register(
+                f"extension.agent.{extension_id}",
+                lambda payload, extension_id=extension_id: extension_registry.run_agent(
+                    extension_id, payload
+                ),
+            )
+        elif kind is ExtensionKind.WORKFLOW_STAGE:
+            registry.register(
+                f"extension.stage.{extension_id}",
+                lambda payload, extension_id=extension_id: extension_registry.run_stage(
+                    extension_id, payload
+                ),
+            )
+    return registry
