@@ -181,7 +181,7 @@ class RuntimeTaskStore:
         with self._db() as db:
             db.execute("BEGIN IMMEDIATE")
             existing = db.execute(
-                """SELECT task_id,status FROM runtime_tasks
+                """SELECT task_id,status,task_type,payload_json FROM runtime_tasks
                    WHERE substr(idempotency_key,1,?)=?
                    ORDER BY created_at,task_id LIMIT 1""",
                 (len(scope_prefix), scope_prefix),
@@ -192,6 +192,8 @@ class RuntimeTaskStore:
                     "task_id": existing["task_id"],
                     "created": False,
                     "status": existing["status"],
+                    "task_type": existing["task_type"],
+                    "payload": json.loads(existing["payload_json"]),
                 }
             task_id = str(uuid.uuid4())
             db.execute(
