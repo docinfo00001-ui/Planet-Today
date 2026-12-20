@@ -77,8 +77,7 @@ def test_worker_refuses_to_claim_tasks_when_required_voice_runtime_is_unavailabl
     monkeypatch.setenv("PLANET_TODAY_REQUIRE_VOICE_RUNTIME", "1")
     monkeypatch.setattr(runtime_worker, "check_voice_runtime", lambda: False)
 
-    with pytest.raises(RuntimeError, match="Production runtime-worker requires"): 
-        runtime_worker.ensure_voice_runtime_ready()
+    assert runtime_worker.ensure_voice_runtime_ready() is False
 
 
 def test_worker_voice_runtime_requirement_is_opt_in_outside_production_compose(monkeypatch):
