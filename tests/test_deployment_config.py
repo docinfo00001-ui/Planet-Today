@@ -47,6 +47,23 @@ def _config():
                 "security_opt": ["no-new-privileges:true"],
                 "healthcheck": {"test": ["CMD", "python", "-c", "check-worker-process"]},
             },
+            "runtime-worker-cpu": {
+                "image": "planet-today:voice-cpu",
+                "build": {"context": ".", "dockerfile": "Dockerfile.voice.cpu"},
+                "command": ["python", "-m", "scripts.runtime_worker"],
+                "volumes": ["newsroom_data:/data", "voice_model_cache:/model-cache"],
+                "environment": {
+                    "HOME": "/tmp",
+                    "HF_HOME": "/model-cache",
+                    "HF_HUB_CACHE": "/model-cache/hub",
+                    "PLANET_TODAY_REQUIRE_VOICE_RUNTIME": "1",
+                    "PLANET_TODAY_WORKER_MODE": "cpu",
+                    "PLANET_TODAY_WORKER_HEARTBEAT": "/data/runtime-worker-heartbeat.json",
+                },
+                "read_only": True,
+                "security_opt": ["no-new-privileges:true"],
+                "healthcheck": {"test": ["CMD", "python", "-c", "check-worker-process"]},
+            },
             "backup": {
                 "volumes": ["newsroom_backups:/backups"],
                 "read_only": True,
@@ -72,6 +89,7 @@ def test_deployment_config_rejects_publicly_bound_streamlit_port():
 def test_deployment_config_rejects_missing_worker_or_backup():
     config = _config()
     del config["services"]["runtime-worker"]
+    del config["services"]["runtime-worker-cpu"]
     del config["services"]["backup"]
 
     issues = validate_compose_config(config)
