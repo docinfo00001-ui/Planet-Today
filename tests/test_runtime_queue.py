@@ -204,8 +204,8 @@ def test_runtime_worker_heartbeat_callback_runs_during_long_task(tmp_path):
 
     worker = RuntimeWorker(
         store,
+        "heartbeat-worker",
         {"slow": slow_handler},
-        worker_id="heartbeat-worker",
         lease_seconds=2,
         heartbeat_interval_seconds=0.01,
         heartbeat_callback=lambda: callbacks.append(time.time()),
