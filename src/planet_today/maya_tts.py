@@ -77,6 +77,7 @@ def generate_maya_preview(*, text: str, language: str, voice: str,
     measured = waveform.astype(np.float64, copy=False)
     peak = float(np.max(np.abs(measured)))
     rms = float(np.sqrt(np.mean(np.square(measured))))
+    clipped_ratio = float(np.mean(np.abs(measured) >= 0.9999))
     duration = float(waveform.size / SAMPLE_RATE_HZ)
     if duration < MIN_AUDIO_DURATION_SECONDS:
         raise RuntimeError("Maya 2 Native audio is too short to be a valid narration preview")
@@ -84,6 +85,8 @@ def generate_maya_preview(*, text: str, language: str, voice: str,
         raise RuntimeError("Maya 2 Native returned silent or near-silent audio")
     if peak > 1.0:
         raise RuntimeError("Maya 2 Native audio samples are outside the normalized [-1, 1] range")
+    if clipped_ratio > 0.01:
+        raise RuntimeError("Maya 2 Native audio contains excessive clipped samples")
 
     try:
         import soundfile as sf
@@ -108,6 +111,7 @@ def generate_maya_preview(*, text: str, language: str, voice: str,
         "path": str(target), "format": "wav", "sample_rate": SAMPLE_RATE_HZ,
         "channels": 1, "duration_seconds": round(duration, 3),
         "rms_amplitude": round(rms, 6), "peak_amplitude": round(peak, 6),
+        "clipped_sample_ratio": round(clipped_ratio, 6),
         "audio_sha256": audio_sha256,
         "language": language, "voice": voice, "provider": "Maya 2 Native",
         "script_sha256": hashlib.sha256(text.encode("utf-8")).hexdigest(),
