@@ -1,0 +1,41 @@
+# Dedicated CUDA image for the durable newsroom runtime worker and Maya 2 Native TTS.
+# Requires a host NVIDIA driver compatible with CUDA 12.8 and an NVIDIA GPU with >=8 GiB VRAM.
+FROM nvidia/cuda:12.8.1-cudnn-runtime-ubuntu24.04
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PATH=/opt/venv/bin:$PATH
+
+WORKDIR /app
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      ca-certificates curl ffmpeg fonts-noto-core libcairo2 libsndfile1 \
+      python3 python3-pip python3-venv \
+    && python3 -m venv /opt/venv \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY requirements.txt requirements-voice.txt ./
+RUN python -m pip install --upgrade pip \
+    && python -m pip install -r requirements-voice.txt
+
+COPY . .
+RUN python -m pip install --no-deps . \
+    && useradd --create-home --uid 10001 planet \
+    && mkdir -p /data /backups /model-cache /app/outputs \
+    && chown -R planet:planet /app /data /backups /model-cache
+
+USER planet
+ENV PLANET_TODAY_DB_PATH=/data/planet_today.sqlite3 \
+    PLANET_TODAY_OUTPUT_DIR=/data/outputs \
+    HOME=/home/planet \
+    HF_HOME=/model-cache \
+    HUGGINGFACE_HUB_CACHE=/model-cache/hub \
+    TRANSFORMERS_CACHE=/model-cache/transformers \
+    HF_HUB_DISABLE_TELEMETRY=1
+
+HEALTHCHECK --interval=30s --timeout=10s --start-period=120s --retries=3 \
+  CMD ["python", "scripts/runtime_worker_healthcheck.py"]
+
+CMD ["python", "-m", "scripts.runtime_worker", "--database", "/data/planet_today.sqlite3", "--poll-seconds", "5", "--collection-interval-seconds", "900"]
