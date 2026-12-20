@@ -36,7 +36,21 @@ from planet_today.fact_checking import story_fact_check_status
 from planet_today.llm_provider import call_configured_model
 from planet_today.research_subsystem import run_live_research_cycle
 from planet_today.runtime_queue import RuntimeTaskStore, RuntimeWorker
+from scripts.runtime_worker_healthcheck import check_voice_runtime
 from planet_today.newsroom_workflow import run_approved_newsroom_workflow
+
+
+def ensure_voice_runtime_ready() -> bool:
+    """Fail closed before queue work when production Compose requires CUDA TTS."""
+    required = os.environ.get("PLANET_TODAY_REQUIRE_VOICE_RUNTIME", "").strip().lower()
+    if required not in {"1", "true", "yes"}:
+        return True
+    if not check_voice_runtime():
+        raise RuntimeError(
+            "Production runtime-worker requires Maya 2 Native, CUDA 12.8, "
+            "soundfile/FFmpeg and at least 10 GiB GPU VRAM."
+        )
+    return True
 
 
 def enqueue_voice_audition_task(store: RuntimeTaskStore, *, now: float,
@@ -387,6 +401,7 @@ def run_forever(database_path: str | Path, *, poll_seconds: int = 5,
     ))
     consecutive_errors = 0
     try:
+        ensure_voice_runtime_ready()
         while True:
             now = time.time()
             last_status = "IDLE"
