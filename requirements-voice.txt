@@ -7,7 +7,7 @@ maya3[server] @ git+https://github.com/MayaResearch/maya2-native.git@c6b376868e2
 # Free local CPU fallback providers; models download lazily into HF_HOME.
 coqui-tts[bn]>=0.29,<0.30
 parler-tts==0.2.3
-transformers>=4.46,<5
+transformers==4.46.1
 huggingface_hub>=0.26,<1
 bangla==0.0.2
 bnnumerizer>=0.0.2
