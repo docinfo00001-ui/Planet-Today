@@ -17,7 +17,6 @@ def check_worker_health(
     max_age_seconds: int = 45,
     max_consecutive_errors: int = 2,
     require_voice_runtime: bool = False,
-    voice_runtime_inspector=None,
 ) -> bool:
     now = time.time() if now is None else now
     try:
@@ -56,11 +55,8 @@ def check_worker_health(
             queue_healthy = failed_count == 0 and expired_lease_count == 0
         if not queue_healthy:
             return False
-        if require_voice_runtime:
-            if heartbeat.get("voice_runtime_ready") is not True:
-                return False
-            if not check_voice_runtime(voice_runtime_inspector):
-                return False
+        if require_voice_runtime and heartbeat.get("voice_runtime_ready") is not True:
+            return False
         return True
     except (OSError, ValueError, TypeError, KeyError, json.JSONDecodeError,
             sqlite3.Error):
