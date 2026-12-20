@@ -169,6 +169,41 @@ class RuntimeTaskStore:
             result["result"] = json.loads(raw_result) if raw_result else None
             return result
 
+    def enqueue_once(self, scope_prefix: str, idempotency_key: str, task_type: str,
+                     payload: dict[str, Any], *, now: float,
+                     max_attempts: int = 3) -> dict:
+        """Atomically allow only one task for a logical scope, even if routing changes."""
+        if not scope_prefix.strip() or not idempotency_key.strip() or not task_type.strip():
+            raise ValueError("scope_prefix, idempotency_key and task_type are required")
+        if max_attempts < 1:
+            raise ValueError("max_attempts must be at least 1")
+        payload_json = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+        with self._db() as db:
+            db.execute("BEGIN IMMEDIATE")
+            existing = db.execute(
+                """SELECT task_id,status FROM runtime_tasks
+                   WHERE substr(idempotency_key,1,?)=?
+                   ORDER BY created_at,task_id LIMIT 1""",
+                (len(scope_prefix), scope_prefix),
+            ).fetchone()
+            if existing:
+                db.commit()
+                return {
+                    "task_id": existing["task_id"],
+                    "created": False,
+                    "status": existing["status"],
+                }
+            task_id = str(uuid.uuid4())
+            db.execute(
+                """INSERT INTO runtime_tasks
+                   (task_id,idempotency_key,task_type,payload_json,status,attempts,max_attempts,
+                    available_at,created_at,updated_at)
+                   VALUES (?,?,?,?, 'PENDING',0,?,?,?,?)""",
+                (task_id,idempotency_key,task_type,payload_json,max_attempts,now,now,now),
+            )
+            db.commit()
+            return {"task_id": task_id, "created": True, "status": "PENDING"}
+
     def health(self, *, now: float | None = None) -> dict:
         """Report degraded queue states instead of hiding failed/expired work."""
         now = time.time() if now is None else now
