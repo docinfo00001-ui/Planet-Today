@@ -8,6 +8,7 @@ from pathlib import Path
 from planet_today.maya_tts import generate_maya_preview
 from planet_today.script_acceptance import validate_bilingual_script_package
 from planet_today.visual_assets import create_story_fact_card, create_story_title_card
+from planet_today.voice_profiles import resolve_voice_map
 
 
 def _opening_and_closing(narration: str) -> tuple[str, str]:
@@ -97,7 +98,7 @@ def prepare_production_preview(connection, draft_id: str, output_dir: str | Path
     root.mkdir(parents=True, exist_ok=True)
     story_id = str(brief.get("cluster_id") or row["brief_id"])
     visuals, audio, audio_errors = {}, {}, {}
-    voice_map = voice_map or {"en": "Siddhant", "bn": "Jahnavi"}
+    voice_map = resolve_voice_map(voice_map)
     for lang in ("en", "bn"):
         version = versions[lang]
         title_card = create_story_title_card(
@@ -153,6 +154,7 @@ def prepare_production_preview(connection, draft_id: str, output_dir: str | Path
         "script_sha256": script_sha256,
         "status": "PREVIEW_READY" if len(audio) == 2 else "BLOCKED_AUDIO",
         "assets": {"visuals": visuals, "audio": audio},
+        "voice_map": voice_map,
         "language_versions": versions,
         "audio_errors": audio_errors,
         "validation_errors": [],
