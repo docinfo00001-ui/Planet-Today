@@ -18,6 +18,7 @@ def _config():
                 "read_only": True,
                 "security_opt": ["no-new-privileges:true"],
                 "volumes": ["newsroom_data:/data"],
+                "environment": {"PLANET_TODAY_WORKER_HEARTBEAT": "/data/runtime-worker-heartbeat.json"},
             },
             "runtime-worker": {
                 "image": "planet-today:voice",
@@ -31,6 +32,7 @@ def _config():
                     "PLANET_TODAY_TTS_VOICE_EN": "Siddhant",
                     "PLANET_TODAY_TTS_VOICE_BN": "Jahnavi",
                     "PLANET_TODAY_REQUIRE_VOICE_RUNTIME": "1",
+                    "PLANET_TODAY_WORKER_HEARTBEAT": "/data/runtime-worker-heartbeat.json",
                 },
                 "deploy": {
                     "resources": {
