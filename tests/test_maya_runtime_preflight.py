@@ -7,6 +7,9 @@ def ready_runtime(memory=12.0):
     return {
         "maya_module_available": True,
         "torch_available": True,
+        "soundfile_available": True,
+        "ffmpeg_available": True,
+        "ffmpeg_path": "/usr/bin/ffmpeg",
         "cuda_available": True,
         "gpu_memory_gib": memory,
         "gpu_name": "Test NVIDIA GPU",
