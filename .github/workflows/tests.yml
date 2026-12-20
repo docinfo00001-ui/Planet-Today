@@ -63,6 +63,8 @@ jobs:
           exit 1
 
   groq-auth-check:
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    permissions: {}
     runs-on: ubuntu-latest
     steps:
       - name: Verify Groq API key and model access without inference
