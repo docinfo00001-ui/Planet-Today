@@ -178,7 +178,8 @@ def enqueue_approved_production_tasks(connection, store: RuntimeTaskStore, *,
     return results
 
 
-def build_worker(database_path: str | Path, worker_id: str | None = None) -> RuntimeWorker:
+def build_worker(database_path: str | Path, worker_id: str | None = None, *,
+                 extension_registry=None) -> RuntimeWorker:
     """Create the runtime worker and its safe, review-preserving handlers."""
     database_path = str(database_path)
     store = RuntimeTaskStore(database_path)
@@ -290,7 +291,7 @@ def build_worker(database_path: str | Path, worker_id: str | None = None) -> Run
         finally:
             connection.close()
 
-    return RuntimeWorker(
+    worker = RuntimeWorker(
         store,
         worker_id or f"planet-today-{socket.gethostname()}",
         {
@@ -301,10 +302,25 @@ def build_worker(database_path: str | Path, worker_id: str | None = None) -> Run
         lease_seconds=600,
         retry_delay_seconds=60,
     )
+    if extension_registry is not None:
+        from planet_today.runtime_task_registry import (
+            RuntimeTaskHandlerRegistry,
+            runtime_task_registry_from_extensions,
+        )
+        if isinstance(extension_registry, RuntimeTaskHandlerRegistry):
+            runtime_registry = extension_registry
+        else:
+            # Bridge the P1 contract/capability registry to real worker task types.
+            runtime_registry = runtime_task_registry_from_extensions(extension_registry)
+        # Built-ins are already installed; collisions fail closed and cannot
+        # replace editorial, research, parity or production safety gates.
+        runtime_registry.extend(worker.handlers)
+    return worker
 
 
 def run_forever(database_path: str | Path, *, poll_seconds: int = 5,
-                collection_interval_seconds: int = 900) -> None:
+                collection_interval_seconds: int = 900,
+                extension_registry=None) -> None:
     if poll_seconds < 1:
         raise ValueError("poll_seconds must be positive")
     if collection_interval_seconds < 60:
@@ -314,7 +330,7 @@ def run_forever(database_path: str | Path, *, poll_seconds: int = 5,
     connection = connect_database(database_path)
     initialize_database(connection)
     store = RuntimeTaskStore(database_path)
-    worker = build_worker(database_path)
+    worker = build_worker(database_path, extension_registry=extension_registry)
     heartbeat_path = Path(os.environ.get(
         "PLANET_TODAY_WORKER_HEARTBEAT", "/tmp/runtime-worker-heartbeat.json"
     ))
