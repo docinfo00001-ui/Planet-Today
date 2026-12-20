@@ -139,7 +139,7 @@ def main(argv: list[str] | None = None, *, engine_factory: Callable | None = Non
 
     if not inference_ready:
         report["blocker"] = report.get("blocker") or (
-            "Maya 2 Native inference requires an NVIDIA CUDA GPU with at least 8 GiB VRAM."
+            "Maya 2 Native inference requires CUDA 12.8 and an NVIDIA GPU with at least 10 GiB VRAM."
         )
         print(json.dumps(report, ensure_ascii=False, indent=2))
         return 2
