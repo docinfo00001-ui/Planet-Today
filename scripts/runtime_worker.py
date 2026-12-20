@@ -11,6 +11,7 @@ import json
 import os
 import socket
 import time
+import uuid
 from pathlib import Path
 
 
@@ -35,6 +36,25 @@ from planet_today.llm_provider import call_configured_model
 from planet_today.research_subsystem import run_live_research_cycle
 from planet_today.runtime_queue import RuntimeTaskStore, RuntimeWorker
 from planet_today.newsroom_workflow import run_approved_newsroom_workflow
+
+
+def enqueue_voice_audition_task(store: RuntimeTaskStore, *, now: float,
+                               request_id: str | None = None) -> dict:
+    """Queue one explicit owner-requested voice audition pack, idempotently."""
+    request_id = request_id or uuid.uuid4().hex
+    try:
+        normalized = uuid.UUID(request_id).hex
+    except (ValueError, AttributeError, TypeError) as exc:
+        raise ValueError("request_id must be 32 lowercase hexadecimal characters") from exc
+    if normalized != request_id:
+        raise ValueError("request_id must be 32 lowercase hexadecimal characters")
+    return store.enqueue(
+        f"voice-auditions:{request_id}",
+        "generate_voice_auditions",
+        {"request_id": request_id},
+        now=now,
+        max_attempts=1,
+    )
 
 
 def enqueue_reviewed_feed_tasks(connection, store: RuntimeTaskStore, *, now: float,
@@ -291,6 +311,34 @@ def build_worker(database_path: str | Path, worker_id: str | None = None, *,
         finally:
             connection.close()
 
+    def generate_voice_auditions(payload: dict) -> dict:
+        request_id = str(payload.get("request_id", "")).strip()
+        try:
+            normalized = uuid.UUID(request_id).hex
+        except (ValueError, AttributeError, TypeError) as exc:
+            raise ValueError("request_id must be 32 lowercase hexadecimal characters") from exc
+        if normalized != request_id:
+            raise ValueError("request_id must be 32 lowercase hexadecimal characters")
+        output_root = Path(os.environ.get(
+            "PLANET_TODAY_OUTPUT_DIR", "outputs/production"
+        ))
+        output_dir = output_root / "voice-auditions" / request_id
+        from scripts.generate_maya_voice_auditions import generate_audition_set
+
+        manifest = generate_audition_set(output_dir)
+        return {
+            "status": "VOICE_AUDITION_READY",
+            "request_id": request_id,
+            "candidate_count": manifest["candidate_count"],
+            "archive_path": manifest["archive_path"],
+            "manifest_path": manifest["manifest_path"],
+            "outputs": manifest["outputs"],
+            "review_status": manifest["review_status"],
+            "accent_status": manifest["accent_status"],
+            "publication_status": "NOT_PUBLISHED",
+            "owner_voice_selection_required": True,
+        }
+
     worker = RuntimeWorker(
         store,
         worker_id or f"planet-today-{socket.gethostname()}",
@@ -298,6 +346,7 @@ def build_worker(database_path: str | Path, worker_id: str | None = None, *,
             "collect_reviewed_feed": collect_reviewed_feed,
             "draft_selected_brief": draft_selected_brief,
             "produce_approved_script": produce_approved_script,
+            "generate_voice_auditions": generate_voice_auditions,
         },
         lease_seconds=600,
         retry_delay_seconds=60,
