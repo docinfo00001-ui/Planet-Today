@@ -320,3 +320,20 @@ Repository CI: PASS on exact head `a14eaddf`. Production deployment: NOT DEPLOYE
 - Required owner-side manual diagnostic: open the [Python Tests run](https://github.com/docinfo00001-ui/Planet-Today/actions/runs/49836336685) or [Parallel Audit Team run](https://github.com/docinfo00001-ui/Planet-Today/actions/runs/49836336672) while signed into GitHub, open one failed job, and read the top-level annotation/reason. Also inspect personal Settings → Billing and plans → Usage and payment status, plus repository Settings → Actions → General for hosted-runner availability/policies. Share only the exact non-secret error text; never share passwords, tokens, or secret values. This is the minimum manual gate needed because the current GitHub connector does not expose the check-run annotations or account billing settings, and the cloud browser was unauthenticated.
 - README project-status paragraph corrected in commit `01f2ecaecb48a06f52ab7b3cb92d59590ffb4a61` so historical green CI on `fb43e44` is not incorrectly presented as current-head verification.
 - All code changes after the last verified green commit remain CI-UNVERIFIED. Gate 1 remains OPEN. PR #23 remains open/draft/unmerged. No merge, deployment, OAuth consent, YouTube upload, or publication has occurred.
+
+
+## Superseding Day 10 voice-engineering update — 2026-12-20
+
+The original Day 10 row above described the TTS adapter as code-only and required a separate GPU runtime to be connected. The current voice-engineering branch adds that missing repository-side integration:
+
+- Dedicated Dockerfile.voice builds the runtime-worker with the pinned Maya 2 Native CUDA inference engine; the Streamlit newsroom remains CPU-only.
+- Compose reserves an NVIDIA GPU for runtime-worker and persists the Hugging Face model cache across restarts.
+- The existing approval-triggered bilingual production preview now resolves validated English/Bangla voice profiles from configuration and calls the in-process Maya engine inside that GPU worker.
+- Technical audio validation now rejects invalid, silent, too-short or out-of-range WAV output, writes atomically and records script/audio hashes plus duration/RMS/peak measurements.
+- Runtime preflight checks model dependencies, CUDA and VRAM without downloading/loading weights unless inference is explicitly requested.
+- A 12-clip bilingual voice audition tool compares six candidate voices in each language and emits a manifest plus ZIP bundle for owner listening review.
+- The engine is pinned to an upstream commit; its model weights are downloaded only on first explicit inference and stored in a persistent cache. No paid hosted TTS or eSpeak fallback is introduced.
+
+**Updated Day 10 status:** repository-side voice integration and automated technical gates are implemented on the voice feature branch; exact-head CI, CUDA image build on the target host, real GPU inference, accent/naturalness/script-fidelity listening review, and final owner voice selection remain NOT VERIFIED. The upstream roster confirms Bengali and English training for the shortlisted voices, but does not guarantee standard Bangladeshi pronunciation or Modern RP/BBC-style English.
+
+See docs/VOICE_OPERATIONS.md and docs/VOICE_MODEL_RESEARCH.md for the full implementation and owner acceptance procedure. This is a feature-branch engineering update only; it does not merge the release candidate, deploy production, upload audio/video, or authorize publication.
