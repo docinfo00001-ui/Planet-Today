@@ -21,6 +21,16 @@ VOICE_TRAINED_LANGUAGES = {
     "Vasant": frozenset({"bn", "en"}),
     "Siddhant": frozenset({"bn", "en"}),
     "Satvik": frozenset({"bn", "en"}),
+    "Abhay": frozenset({"en", "hi"}),
+    "Nivedita": frozenset({"en", "hi"}),
+    "Ishwari": frozenset({"hi"}),
+    "Ritvik": frozenset({"hi"}),
+    "Vrinda": frozenset({"hi"}),
+    "Sreekar": frozenset({"en", "hi", "te"}),
+    "Kayal": frozenset({"en", "ta"}),
+    "Shaunak": frozenset({"en", "hi"}),
+    "Akshat": frozenset({"en", "hi"}),
+    "Tanushree": frozenset({"en", "hi"}),
 }
 
 DEFAULT_VOICE_MAP = {"en": "Siddhant", "bn": "Jahnavi"}
