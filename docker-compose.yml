@@ -57,6 +57,7 @@ services:
       PLANET_TODAY_LLM_MODEL: ${PLANET_TODAY_LLM_MODEL:-openai/gpt-oss-20b}
       PLANET_TODAY_TTS_VOICE_EN: ${PLANET_TODAY_TTS_VOICE_EN:-Siddhant}
       PLANET_TODAY_TTS_VOICE_BN: ${PLANET_TODAY_TTS_VOICE_BN:-Jahnavi}
+      PLANET_TODAY_REQUIRE_VOICE_RUNTIME: "1"
       HOME: /tmp
       HF_HOME: /model-cache
       HF_HUB_CACHE: /model-cache/hub
