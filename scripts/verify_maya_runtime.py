@@ -16,7 +16,7 @@ if str(PROJECT_SRC) not in sys.path:
 from planet_today.maya_tts import _load_default_engine, generate_maya_preview
 from planet_today.voice_profiles import resolve_voice_map
 
-MIN_GPU_MEMORY_GIB = 8.0
+MIN_GPU_MEMORY_GIB = 10.0
 RECOMMENDED_GPU_MEMORY_GIB = 12.0
 
 
