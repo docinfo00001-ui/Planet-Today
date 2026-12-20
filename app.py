@@ -542,6 +542,10 @@ with voice_tab:
             "GPU voice worker is not ready or its heartbeat is stale. The audition button "
             "stays disabled until the pinned Maya/CUDA runtime is healthy."
         )
+        st.markdown(
+            "[Use the temporary Free-only Colab audition notebook](https://colab.research.google.com/github/docinfo00001-ui/Planet-Today/blob/feat/p2-voice-pipeline-completion/notebooks/Planet_Today_Free_Voice_Audition_Colab.ipynb) "
+            "if a free GPU with at least 10 GiB VRAM is available; do not upgrade to paid compute."
+        )
     previous_voice_task_id = st.session_state.get("last_voice_audition_task_id")
     previous_voice_task = runtime_store.get(previous_voice_task_id) if previous_voice_task_id else None
     voice_task_active = bool(
