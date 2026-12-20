@@ -173,14 +173,16 @@ def test_worker_health_can_require_voice_runtime(tmp_path):
     assert check_worker_health(
         str(database), str(heartbeat), now=110.0,
         require_voice_runtime=True,
-        voice_runtime_inspector=lambda: _ready_voice_runtime(),
     ) is True
-    runtime = _ready_voice_runtime()
-    runtime["cuda_available"] = False
+    heartbeat.write_text(json.dumps({
+        "heartbeat_at": 100.0,
+        "consecutive_errors": 0,
+        "last_status": "IDLE",
+        "voice_runtime_ready": False,
+    }), encoding="utf-8")
     assert check_worker_health(
         str(database), str(heartbeat), now=110.0,
         require_voice_runtime=True,
-        voice_runtime_inspector=lambda: runtime,
     ) is False
 
 
