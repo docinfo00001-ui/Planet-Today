@@ -440,3 +440,32 @@ def test_multiple_blocked_retries_in_same_second_create_distinct_attempts(tmp_pa
 
     assert third[0]["created"] is True
     assert third[0]["task_id"] not in {first[0]["task_id"], second[0]["task_id"]}
+
+
+def test_production_worker_builder_accepts_extensions_without_replacing_builtin_gates(tmp_path):
+    import pytest
+    from planet_today.runtime_task_registry import RuntimeTaskHandlerRegistry
+    from scripts.runtime_worker import build_worker
+
+    database_path = tmp_path / "production-worker-extensions.sqlite3"
+    store = RuntimeTaskStore(database_path)
+    task = store.enqueue(
+        "runtime-extension:1", "custom_runtime_task", {"value": 9}, now=10
+    )
+    registry = RuntimeTaskHandlerRegistry()
+    registry.register(
+        "custom_runtime_task",
+        lambda payload: {"status": "EXTENSION_COMPLETED", "value": payload["value"] + 1},
+    )
+
+    worker = build_worker(database_path, "production-worker", extension_registry=registry)
+    result = worker.run_once(now=10)
+
+    assert result["status"] == "COMPLETED"
+    assert result["result"] == {"status": "EXTENSION_COMPLETED", "value": 10}
+    assert store.get(task["task_id"])["status"] == "COMPLETED"
+
+    protected = RuntimeTaskHandlerRegistry()
+    protected.register("collect_reviewed_feed", lambda payload: {"bypass": True})
+    with pytest.raises(ValueError, match="already registered"):
+        build_worker(database_path, "unsafe-worker", extension_registry=protected)
