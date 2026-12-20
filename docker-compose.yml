@@ -8,6 +8,7 @@ services:
     volumes:
       - newsroom_data:/data
       - newsroom_backups:/backups
+      - voice_model_cache:/model-cache
     restart: "no"
 
   newsroom:
@@ -42,24 +43,43 @@ services:
       - newsroom_net
 
   runtime-worker:
-    build: .
-    image: planet-today:local
+    build:
+      context: .
+      dockerfile: Dockerfile.voice
+    image: planet-today:voice
     restart: unless-stopped
     command: ["python", "-m", "scripts.runtime_worker", "--database", "/data/planet_today.sqlite3", "--poll-seconds", "5", "--collection-interval-seconds", "900"]
     environment:
       PLANET_TODAY_DB_PATH: /data/planet_today.sqlite3
+      PLANET_TODAY_OUTPUT_DIR: /data/outputs
       PLANET_TODAY_LLM_API_KEY: ${PLANET_TODAY_LLM_API_KEY:-}
       PLANET_TODAY_LLM_BASE_URL: ${PLANET_TODAY_LLM_BASE_URL:-https://api.groq.com/openai/v1}
       PLANET_TODAY_LLM_MODEL: ${PLANET_TODAY_LLM_MODEL:-openai/gpt-oss-20b}
-      HOME: /tmp
+      PLANET_TODAY_TTS_VOICE_EN: ${PLANET_TODAY_TTS_VOICE_EN:-Siddhant}
+      PLANET_TODAY_TTS_VOICE_BN: ${PLANET_TODAY_TTS_VOICE_BN:-Jahnavi}
+      HOME: /home/planet
+      HF_HOME: /model-cache
+      HUGGINGFACE_HUB_CACHE: /model-cache/hub
+      TRANSFORMERS_CACHE: /model-cache/transformers
+      HF_HUB_DISABLE_TELEMETRY: "1"
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
       PLANET_TODAY_WORKER_HEARTBEAT: /tmp/runtime-worker-heartbeat.json
     volumes:
       - newsroom_data:/data
+      - voice_model_cache:/model-cache
     depends_on:
       volume-init:
         condition: service_completed_successfully
       newsroom:
         condition: service_healthy
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
     security_opt:
       - no-new-privileges:true
     read_only: true
@@ -70,7 +90,7 @@ services:
       interval: 30s
       timeout: 10s
       retries: 3
-      start_period: 30s
+      start_period: 120s
     networks:
       - newsroom_net
 
@@ -114,6 +134,7 @@ services:
 volumes:
   newsroom_data:
   newsroom_backups:
+  voice_model_cache:
 
 networks:
   newsroom_net:
