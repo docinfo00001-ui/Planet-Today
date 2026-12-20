@@ -25,7 +25,9 @@ def _config():
                 "command": ["python", "-m", "scripts.runtime_worker"],
                 "volumes": ["newsroom_data:/data", "voice_model_cache:/model-cache"],
                 "environment": {
+                    "HOME": "/tmp",
                     "HF_HOME": "/model-cache",
+                    "HF_HUB_CACHE": "/model-cache/hub",
                     "PLANET_TODAY_TTS_VOICE_EN": "Siddhant",
                     "PLANET_TODAY_TTS_VOICE_BN": "Jahnavi",
                 },
