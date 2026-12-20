@@ -32,7 +32,7 @@ def test_voice_map_rejects_voice_not_trained_for_target_language(language, voice
 
 def test_voice_map_rejects_unknown_voice():
     with pytest.raises(ValueError, match="Unknown Maya"):
-        resolve_voice_map({"en": "UnlistedVoice"})
+        resolve_voice_map({"en": "UnlistedVoice", "bn": "Jahnavi"})
 
 
 def test_voice_map_requires_both_languages_and_no_unknown_keys():
