@@ -469,3 +469,65 @@ def test_production_worker_builder_accepts_extensions_without_replacing_builtin_
     protected.register("collect_reviewed_feed", lambda payload: {"bypass": True})
     with pytest.raises(ValueError, match="already registered"):
         build_worker(database_path, "unsafe-worker", extension_registry=protected)
+
+
+def test_production_worker_adapts_p1_agent_extension_into_a_runtime_task(tmp_path):
+    from planet_today.extension_contracts import ExtensionKind, ExtensionManifest
+    from planet_today.extension_registry import ExtensionRegistry
+    from scripts.runtime_worker import build_worker
+
+    class EchoAgent:
+        manifest = ExtensionManifest(
+            extension_id="echo-agent", name="Echo agent",
+            kind=ExtensionKind.AGENT, version="1.0.0",
+        )
+
+        def execute(self, task, config):
+            return {"status": "AGENT_COMPLETED", "value": task["value"] * 3}
+
+    extensions = ExtensionRegistry()
+    extensions.register(EchoAgent())
+    store = RuntimeTaskStore(tmp_path / "p1-agent-extension.sqlite3")
+    task = store.enqueue(
+        "agent:echo:1", "extension.agent.echo-agent", {"value": 4}, now=10
+    )
+
+    result = build_worker(
+        tmp_path / "p1-agent-extension.sqlite3", "p1-agent-worker",
+        extension_registry=extensions,
+    ).run_once(now=10)
+
+    assert result["status"] == "COMPLETED"
+    assert result["result"] == {"status": "AGENT_COMPLETED", "value": 12}
+    assert store.get(task["task_id"])["status"] == "COMPLETED"
+
+
+def test_production_worker_adapts_p1_workflow_stage_extension_into_a_runtime_task(tmp_path):
+    from planet_today.extension_contracts import ExtensionKind, ExtensionManifest
+    from planet_today.extension_registry import ExtensionRegistry
+    from scripts.runtime_worker import build_worker
+
+    class Stage:
+        manifest = ExtensionManifest(
+            extension_id="visual-stage", name="Visual stage",
+            kind=ExtensionKind.WORKFLOW_STAGE, version="1.0.0",
+        )
+
+        def run(self, context, config):
+            return {"status": "STAGE_COMPLETED", "asset_count": context["asset_count"]}
+
+    extensions = ExtensionRegistry()
+    extensions.register(Stage())
+    store = RuntimeTaskStore(tmp_path / "p1-stage-extension.sqlite3")
+    task = store.enqueue(
+        "stage:visual:1", "extension.stage.visual-stage", {"asset_count": 3}, now=10
+    )
+
+    result = build_worker(
+        tmp_path / "p1-stage-extension.sqlite3", "p1-stage-worker",
+        extension_registry=extensions,
+    ).run_once(now=10)
+
+    assert result["status"] == "COMPLETED"
+    assert result["result"] == {"status": "STAGE_COMPLETED", "asset_count": 3}
+    assert store.get(task["task_id"])["status"] == "COMPLETED"
