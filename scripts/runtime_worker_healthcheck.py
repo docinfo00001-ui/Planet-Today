@@ -56,8 +56,11 @@ def check_worker_health(
             queue_healthy = failed_count == 0 and expired_lease_count == 0
         if not queue_healthy:
             return False
-        if require_voice_runtime and not check_voice_runtime(voice_runtime_inspector):
-            return False
+        if require_voice_runtime:
+            if heartbeat.get("voice_runtime_ready") is not True:
+                return False
+            if not check_voice_runtime(voice_runtime_inspector):
+                return False
         return True
     except (OSError, ValueError, TypeError, KeyError, json.JSONDecodeError,
             sqlite3.Error):
@@ -85,6 +88,30 @@ def check_voice_runtime(runtime_inspector=None) -> bool:
         )
     except Exception:
         return False
+
+
+def read_voice_worker_status(heartbeat_path: str | Path, *, now: float | None = None,
+                             max_age_seconds: int = 45,
+                             max_consecutive_errors: int = 2) -> dict:
+    """Read the shared heartbeat for UI display without touching the task database."""
+    now = time.time() if now is None else now
+    try:
+        heartbeat = json.loads(Path(heartbeat_path).read_text(encoding="utf-8"))
+        heartbeat_at = float(heartbeat["heartbeat_at"])
+        age = now - heartbeat_at
+        errors = int(heartbeat.get("consecutive_errors", 0))
+        ready = bool(
+            0 <= age <= max_age_seconds
+            and errors <= max_consecutive_errors
+            and heartbeat.get("voice_runtime_ready") is True
+        )
+        return {
+            "ready": ready,
+            "age_seconds": round(age, 1) if age >= 0 else None,
+            "last_status": heartbeat.get("last_status", "UNKNOWN"),
+        }
+    except (OSError, ValueError, TypeError, KeyError, json.JSONDecodeError):
+        return {"ready": False, "age_seconds": None, "last_status": "UNKNOWN"}
 
 
 if __name__ == "__main__":
