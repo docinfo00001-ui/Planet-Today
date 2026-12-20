@@ -142,7 +142,7 @@ def _ready_voice_runtime():
 def test_voice_runtime_health_requires_maya_cuda_wav_ffmpeg_and_vram():
     from scripts.runtime_worker_healthcheck import check_voice_runtime
 
-    assert check_voice_runtime(lambda: _ready_voice_runtime()) is True
+    assert check_voice_runtime(lambda: _ready_voice_runtime(), mode="gpu") is True
 
     for key, value in (
         ("maya_module_available", False),
@@ -154,7 +154,7 @@ def test_voice_runtime_health_requires_maya_cuda_wav_ffmpeg_and_vram():
     ):
         runtime = _ready_voice_runtime()
         runtime[key] = value
-        assert check_voice_runtime(lambda runtime=runtime: runtime) is False
+        assert check_voice_runtime(lambda runtime=runtime: runtime, mode="gpu") is False
 
 
 def test_worker_health_can_require_voice_runtime(tmp_path):
