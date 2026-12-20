@@ -128,6 +128,8 @@ def validate_compose_config(config: dict) -> list[str]:
             issues.append("runtime-worker English voice must be configured")
         if not str(environment.get("PLANET_TODAY_TTS_VOICE_BN", "")).strip():
             issues.append("runtime-worker Bangla voice must be configured")
+        if str(environment.get("PLANET_TODAY_REQUIRE_VOICE_RUNTIME", "")).lower() not in {"1", "true", "yes"}:
+            issues.append("runtime-worker must fail closed when CUDA voice runtime is unavailable")
 
     if isinstance(volume_init, dict):
         if "/model-cache" not in _mount_targets(volume_init):
