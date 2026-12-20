@@ -5,7 +5,7 @@ import json
 import re
 from pathlib import Path
 
-from planet_today.maya_tts import generate_maya_preview
+from planet_today.voice_provider import generate_voice_preview, resolve_voice_execution_mode
 from planet_today.script_acceptance import validate_bilingual_script_package
 from planet_today.visual_assets import create_story_fact_card, create_story_title_card
 from planet_today.voice_profiles import resolve_voice_map
@@ -33,7 +33,8 @@ def _sources_for_ids(brief: dict, source_ids: list[str]) -> list[dict]:
 
 
 def prepare_production_preview(connection, draft_id: str, output_dir: str | Path, *,
-                               voice_map: dict | None = None, tts_engine=None) -> dict:
+                               voice_map: dict | None = None, tts_engine=None,
+                               voice_mode: str = "auto") -> dict:
     """Build both language title cards and voice previews for an approved draft.
 
     If Maya runtime/GPU is unavailable, visuals are retained and the package is
@@ -98,7 +99,14 @@ def prepare_production_preview(connection, draft_id: str, output_dir: str | Path
     root.mkdir(parents=True, exist_ok=True)
     story_id = str(brief.get("cluster_id") or row["brief_id"])
     visuals, audio, audio_errors = {}, {}, {}
-    voice_map = resolve_voice_map(voice_map)
+    selected_voice_mode = (
+        "gpu" if tts_engine is not None else resolve_voice_execution_mode(voice_mode)
+    )
+    voice_map = (
+        resolve_voice_map(voice_map)
+        if selected_voice_mode == "gpu"
+        else {"en": "british-news-presenter", "bn": "bangladeshi-vits-female"}
+    )
     for lang in ("en", "bn"):
         version = versions[lang]
         title_card = create_story_title_card(
@@ -130,10 +138,11 @@ def prepare_production_preview(connection, draft_id: str, output_dir: str | Path
             ))
         visuals[lang] = {**title_card, "scene_cards": scene_cards}
         try:
-            audio_item = generate_maya_preview(
+            audio_item = generate_voice_preview(
                 text=version["narration"], language=lang, voice=voice_map[lang],
                 output_path=root / f"{draft_id}-{lang}-voice.wav",
-                script_editorially_approved=True, engine=tts_engine,
+                script_editorially_approved=True, requested_mode=selected_voice_mode,
+                engine=tts_engine,
             )
             audio_item.update({
                 "script_draft_id": draft_id,
@@ -155,6 +164,7 @@ def prepare_production_preview(connection, draft_id: str, output_dir: str | Path
         "status": "PREVIEW_READY" if len(audio) == 2 else "BLOCKED_AUDIO",
         "assets": {"visuals": visuals, "audio": audio},
         "voice_map": voice_map,
+        "voice_mode": selected_voice_mode,
         "language_versions": versions,
         "audio_errors": audio_errors,
         "validation_errors": [],
