@@ -18,7 +18,7 @@ import numpy as np
 from planet_today.maya_tts import generate_maya_preview
 
 BN_MODEL_ID = "EMTIAZZ/bangladeshi-bangla-tts-vits"
-EN_MODEL_ID = "parler-tts/parler-tts-mini-v1"
+EN_MODEL_ID = "parler-tts/parler-tts-tiny-v1"
 CPU_EN_VOICE_DESCRIPTION = (
     "A professional female British English news presenter speaking in clear, "
     "measured, neutral modern British English with precise diction, a calm "
@@ -78,7 +78,7 @@ def _load_bangla_vits():
 
 @lru_cache(maxsize=1)
 def _load_parler_english():
-    """Load the Apache-2.0 Parler-TTS Mini v1 model on CPU."""
+    """Load the Apache-2.0 Parler-TTS Tiny v1 model on CPU."""
     try:
         import torch
         from parler_tts import ParlerTTSForConditionalGeneration
@@ -207,7 +207,7 @@ def _generate_cpu_preview(*, text: str, language: str,
                 )
             generated_segments.append(generated.detach().cpu().numpy().squeeze())
         sample_rate = int(model.config.sampling_rate)
-        provider = "Parler-TTS Mini v1"
+        provider = "Parler-TTS Tiny v1"
         voice = "british-news-presenter"
     else:
         raise ValueError("language must be en or bn")
