@@ -45,6 +45,7 @@ def test_maya_preview_uses_selected_voice_and_normalizes_text(tmp_path):
     assert sf.info(result["path"]).samplerate == 24000
     assert result["duration_seconds"] == pytest.approx(1.0, abs=0.01)
     assert result["peak_amplitude"] > 0
+    assert result["clipped_sample_ratio"] == 0
     assert result["rms_amplitude"] > 0
     assert result["script_sha256"] == hashlib.sha256(b"Hello newsroom").hexdigest()
 
@@ -88,6 +89,7 @@ def test_default_maya_model_is_loaded_once_for_both_languages(tmp_path, monkeypa
         ([[0.0, 0.0], [0.0, 0.0]], "mono"),
         (np.zeros(24000, dtype=np.float32), "silent"),
         (np.ones(24000, dtype=np.float32) * 1.2, "outside"),
+        (np.ones(24000, dtype=np.float32), "clipped"),
         (np.ones(100, dtype=np.float32) * 0.1, "too short"),
     ],
 )
