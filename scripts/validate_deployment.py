@@ -18,12 +18,59 @@ def _mount_targets(service: dict) -> set[str]:
     return targets
 
 
+def _mount_sources(service: dict) -> set[str]:
+    sources = set()
+    for volume in service.get("volumes", []):
+        if isinstance(volume, dict) and volume.get("source"):
+            sources.add(volume["source"])
+        elif isinstance(volume, str):
+            parts = volume.split(":")
+            if len(parts) >= 2:
+                sources.add(parts[0])
+    return sources
+
+
+def _environment(service: dict) -> dict:
+    environment = service.get("environment", {})
+    if isinstance(environment, dict):
+        return environment
+    if isinstance(environment, list):
+        result = {}
+        for item in environment:
+            if isinstance(item, str) and "=" in item:
+                key, value = item.split("=", 1)
+                result[key] = value
+        return result
+    return {}
+
+
+def _has_nvidia_gpu_reservation(worker: dict) -> bool:
+    devices = (
+        worker.get("deploy", {})
+        .get("resources", {})
+        .get("reservations", {})
+        .get("devices", [])
+    )
+    for device in devices:
+        if not isinstance(device, dict):
+            continue
+        capabilities = device.get("capabilities", [])
+        if (
+            device.get("driver") == "nvidia"
+            and "gpu" in capabilities
+            and (device.get("count") or device.get("device_ids"))
+        ):
+            return True
+    return False
+
+
 def validate_compose_config(config: dict) -> list[str]:
     issues = []
     services = config.get("services", {})
     newsroom = services.get("newsroom")
     worker = services.get("runtime-worker")
     backup = services.get("backup")
+    volume_init = services.get("volume-init")
     if not isinstance(newsroom, dict):
         return ["newsroom service is missing"]
     if not isinstance(worker, dict):
@@ -63,6 +110,33 @@ def validate_compose_config(config: dict) -> list[str]:
         if worker.get("privileged") is True:
             issues.append("runtime-worker must not run privileged")
 
+        build = worker.get("build", {})
+        if not isinstance(build, dict) or build.get("dockerfile") != "Dockerfile.voice":
+            issues.append("runtime-worker must build from Dockerfile.voice with the Maya CUDA runtime")
+        if worker.get("image") != "planet-today:voice":
+            issues.append("runtime-worker must use the dedicated planet-today:voice image")
+        if not _has_nvidia_gpu_reservation(worker):
+            issues.append("runtime-worker must declare an NVIDIA GPU reservation")
+        if "/model-cache" not in _mount_targets(worker) or "voice_model_cache" not in _mount_sources(worker):
+            issues.append("runtime-worker persistent /model-cache volume is missing")
+        environment = _environment(worker)
+        if environment.get("HF_HOME") != "/model-cache":
+            issues.append("runtime-worker must persist Hugging Face model cache at /model-cache")
+        if not str(environment.get("PLANET_TODAY_TTS_VOICE_EN", "")).strip():
+            issues.append("runtime-worker English voice must be configured")
+        if not str(environment.get("PLANET_TODAY_TTS_VOICE_BN", "")).strip():
+            issues.append("runtime-worker Bangla voice must be configured")
+
+    if isinstance(volume_init, dict):
+        if "/model-cache" not in _mount_targets(volume_init):
+            issues.append("volume-init must prepare ownership of the persistent voice model cache")
+        init_command = volume_init.get("command", "")
+        if "/model-cache" not in str(init_command):
+            issues.append("volume-init must set ownership for /model-cache")
+
+    if "voice_model_cache" not in config.get("volumes", {}):
+        issues.append("top-level persistent voice_model_cache volume is missing")
+
     if isinstance(backup, dict):
         if backup.get("read_only") is not True:
             issues.append("backup container filesystem must be read-only")
@@ -90,7 +164,7 @@ def main() -> None:
         for issue in issues:
             print(f"FAIL: {issue}")
         raise SystemExit(1)
-    print("PASS: loopback ingress, read-only newsroom, least privilege, worker and persistent backup services verified.")
+    print("PASS: loopback ingress, read-only newsroom, NVIDIA-backed bilingual TTS worker, persistent model cache, least privilege and backups verified.")
 
 
 if __name__ == "__main__":
