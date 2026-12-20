@@ -107,7 +107,7 @@ This checklist contains only actions that require the owner's Google/YouTube ide
 
 The earlier note above saying a separate GPU machine/service was not connected is superseded by the current voice-engineering branch. The repository now defines a dedicated CUDA runtime image for the durable runtime-worker, reserves an NVIDIA GPU in Compose, persists the Hugging Face model cache, and connects the in-process Maya adapter to the existing bilingual production-preview path.
 
-- The newsroom UI stays CPU-only. The runtime-worker uses Dockerfile.voice and the pinned open-source Maya 2 Native engine. It requires a Linux host with NVIDIA Container Toolkit, a CUDA 12.8-compatible driver and at least 8 GiB VRAM; 12 GiB or more is recommended because the upstream single-seat model peak is about 9.2 GiB plus CUDA context.
+- The newsroom UI stays CPU-only. The runtime-worker uses Dockerfile.voice and the pinned open-source Maya 2 Native engine. It requires a Linux host with NVIDIA Container Toolkit, a CUDA 12.8-compatible driver and at least 10 GiB VRAM; 12 GiB or more is recommended because the upstream single-seat model loading peak is about 9.2 GiB plus approximately 0.5 GiB CUDA context.
 - The first actual inference downloads the model and supporting weights into the persistent voice_model_cache volume. The model is not downloaded during the normal CPU image build. No paid hosted API or eSpeak fallback is used.
 - Defaults are Siddhant for English and Jahnavi for Bangla. They are provisional and must not be described as final accent-approved voices. Override them through PLANET_TODAY_TTS_VOICE_EN and PLANET_TODAY_TTS_VOICE_BN in the host environment.
 - After the host and repository branch are approved/deployed, run:
