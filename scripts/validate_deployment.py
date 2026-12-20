@@ -68,13 +68,14 @@ def validate_compose_config(config: dict) -> list[str]:
     issues = []
     services = config.get("services", {})
     newsroom = services.get("newsroom")
+    cpu_worker = services.get("runtime-worker-cpu")
     worker = services.get("runtime-worker")
     backup = services.get("backup")
     volume_init = services.get("volume-init")
     if not isinstance(newsroom, dict):
         return ["newsroom service is missing"]
-    if not isinstance(worker, dict):
-        issues.append("runtime-worker service is missing")
+    if not isinstance(cpu_worker, dict):
+        issues.append("runtime-worker-cpu service is missing")
     if not isinstance(backup, dict):
         issues.append("backup service is missing")
 
@@ -94,6 +95,39 @@ def validate_compose_config(config: dict) -> list[str]:
         issues.append("newsroom persistent /data volume is missing")
     if _environment(newsroom).get("PLANET_TODAY_WORKER_HEARTBEAT") != "/data/runtime-worker-heartbeat.json":
         issues.append("newsroom must read the shared runtime-worker heartbeat from /data")
+
+    if isinstance(cpu_worker, dict):
+        if cpu_worker.get("read_only") is not True:
+            issues.append("runtime-worker-cpu container filesystem must be read-only")
+        if "no-new-privileges:true" not in cpu_worker.get("security_opt", []):
+            issues.append("runtime-worker-cpu must enable no-new-privileges")
+        if "/data" not in _mount_targets(cpu_worker):
+            issues.append("runtime-worker-cpu must share the persistent /data volume")
+        command = cpu_worker.get("command", [])
+        command_text = " ".join(command) if isinstance(command, list) else str(command)
+        if "scripts.runtime_worker" not in command_text:
+            issues.append("runtime-worker-cpu must execute scripts.runtime_worker")
+        healthcheck = cpu_worker.get("healthcheck")
+        if not isinstance(healthcheck, dict) or not healthcheck.get("test"):
+            issues.append("runtime-worker-cpu healthcheck is required")
+        build = cpu_worker.get("build", {})
+        if not isinstance(build, dict) or build.get("dockerfile") != "Dockerfile.voice.cpu":
+            issues.append("runtime-worker-cpu must build from Dockerfile.voice.cpu")
+        if cpu_worker.get("image") != "planet-today:voice-cpu":
+            issues.append("runtime-worker-cpu must use the dedicated planet-today:voice-cpu image")
+        if "/model-cache" not in _mount_targets(cpu_worker) or "voice_model_cache" not in _mount_sources(cpu_worker):
+            issues.append("runtime-worker-cpu persistent /model-cache volume is missing")
+        environment = _environment(cpu_worker)
+        if environment.get("HF_HOME") != "/model-cache" or environment.get("HF_HUB_CACHE") != "/model-cache/hub":
+            issues.append("runtime-worker-cpu must persist Hugging Face model cache at /model-cache")
+        if environment.get("HOME") != "/tmp":
+            issues.append("runtime-worker-cpu HOME must use writable tmpfs")
+        if environment.get("PLANET_TODAY_WORKER_HEARTBEAT") != "/data/runtime-worker-heartbeat.json":
+            issues.append("runtime-worker-cpu heartbeat must be shared with newsroom on /data")
+        if environment.get("PLANET_TODAY_WORKER_MODE") != "cpu":
+            issues.append("runtime-worker-cpu must explicitly select CPU mode")
+        if str(environment.get("PLANET_TODAY_REQUIRE_VOICE_RUNTIME", "")).lower() not in {"1", "true", "yes"}:
+            issues.append("runtime-worker-cpu must fail closed when CPU voice runtime is unavailable")
 
     if isinstance(worker, dict):
         if worker.get("read_only") is not True:
@@ -126,14 +160,14 @@ def validate_compose_config(config: dict) -> list[str]:
             issues.append("runtime-worker must persist Hugging Face model cache at /model-cache")
         if environment.get("HOME") != "/tmp":
             issues.append("runtime-worker HOME must use writable tmpfs, not the read-only container filesystem")
-        if environment.get("PLANET_TODAY_WORKER_HEARTBEAT") != "/data/runtime-worker-heartbeat.json":
-            issues.append("runtime-worker heartbeat must be shared with newsroom on /data")
+        if environment.get("PLANET_TODAY_WORKER_HEARTBEAT") != "/data/runtime-worker-gpu-heartbeat.json":
+            issues.append("GPU runtime-worker heartbeat must use its dedicated /data path")
         if not str(environment.get("PLANET_TODAY_TTS_VOICE_EN", "")).strip():
             issues.append("runtime-worker English voice must be configured")
         if not str(environment.get("PLANET_TODAY_TTS_VOICE_BN", "")).strip():
             issues.append("runtime-worker Bangla voice must be configured")
         if str(environment.get("PLANET_TODAY_REQUIRE_VOICE_RUNTIME", "")).lower() not in {"1", "true", "yes"}:
-            issues.append("runtime-worker must fail closed when CUDA voice runtime is unavailable")
+            issues.append("runtime-worker must fail closed when the selected GPU voice runtime is unavailable")
 
     if isinstance(volume_init, dict):
         if "/model-cache" not in _mount_targets(volume_init):
@@ -176,7 +210,7 @@ def main() -> None:
         for issue in issues:
             print(f"FAIL: {issue}")
         raise SystemExit(1)
-    print("PASS: loopback ingress, read-only newsroom, NVIDIA-backed bilingual TTS worker, persistent model cache, least privilege and backups verified.")
+    print("PASS: loopback ingress, default CPU fallback worker, optional NVIDIA GPU worker, persistent model caches, least privilege and backups verified.")
 
 
 if __name__ == "__main__":
