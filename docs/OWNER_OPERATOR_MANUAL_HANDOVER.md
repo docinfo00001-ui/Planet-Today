@@ -134,3 +134,8 @@ Full technical instructions and current evidence boundaries are in docs/VOICE_OP
 The private newsroom includes a **5 · Voice lab** tab. Once the approved GPU worker is online, the owner can queue the 12-sample audition pack from an Android browser, listen to each WAV in the app, and download the ZIP. This avoids requiring command-line access on the owner's phone.
 
 The UI action queues a durable task; the dedicated GPU worker generates the samples and stores them on the shared persistent data volume. The app serves only files under the voice-audition directory. The task never changes the final production voice profile and never publishes. After listening, the owner tells MAC which English and Bangla voice IDs to configure; the exact production voice choice remains a separate owner acceptance.
+
+
+## Preserve prior voice-direction approval — 2026-12-20
+
+The owner marked the overall Planet Today voice direction APPROVED/PASSED on 2026-12-14. The examples previously shown were published Maya 2 Native reference samples: Siddhant (English) and Jahnavi (Bangla), not Planet Today-generated production audio. Preserve that direction and keep those two as starting defaults; do not ask the owner to re-approve the general direction. The specific production voice IDs and generated audio artifact were not explicitly approved as final, so actual Planet Today inference must still be listened to for Bangladeshi pronunciation, British-English accent, naturalness, script fidelity and complete audio quality.
