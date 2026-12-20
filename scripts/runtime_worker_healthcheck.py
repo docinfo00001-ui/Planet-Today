@@ -66,11 +66,27 @@ def check_worker_health(
 
 
 def check_cpu_voice_runtime() -> bool:
-    """Check CPU TTS dependencies without downloading multi-gigabyte model weights."""
+    """Check CPU TTS dependencies and minimum resources without downloading model weights."""
     try:
         required = ("torch", "TTS", "parler_tts", "transformers", "huggingface_hub", "soundfile")
-        return all(find_spec(module) is not None for module in required) and shutil.which("ffmpeg") is not None
-    except (ImportError, ValueError):
+        if not all(find_spec(module) is not None for module in required):
+            return False
+        if shutil.which("ffmpeg") is None:
+            return False
+        page_size = os.sysconf("SC_PAGE_SIZE")
+        total_pages = os.sysconf("SC_PHYS_PAGES")
+        total_memory = page_size * total_pages
+        cgroup_limit = Path("/sys/fs/cgroup/memory.max")
+        if cgroup_limit.is_file():
+            raw_limit = cgroup_limit.read_text(encoding="utf-8").strip()
+            if raw_limit.isdigit():
+                total_memory = min(total_memory, int(raw_limit))
+        if total_memory < 8 * 1024**3:
+            return False
+        cache = Path(os.environ.get("HF_HOME", "/model-cache"))
+        disk_probe = cache if cache.exists() else cache.parent
+        return shutil.disk_usage(disk_probe).free >= 5 * 1024**3
+    except (ImportError, ValueError, OSError):
         return False
 
 
