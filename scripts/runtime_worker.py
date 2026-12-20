@@ -17,7 +17,7 @@ from pathlib import Path
 
 
 def write_worker_heartbeat(path: str | Path, *, now: float, consecutive_errors: int,
-                           last_status: str) -> None:
+                           last_status: str, voice_runtime_ready: bool | None = None) -> None:
     """Atomically publish loop liveness for the container health probe."""
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -26,6 +26,7 @@ def write_worker_heartbeat(path: str | Path, *, now: float, consecutive_errors: 
         "heartbeat_at": now,
         "consecutive_errors": consecutive_errors,
         "last_status": last_status,
+        "voice_runtime_ready": voice_runtime_ready,
     }), encoding="utf-8")
     os.replace(temporary, target)
 
@@ -40,11 +41,11 @@ from scripts.runtime_worker_healthcheck import check_voice_runtime
 from planet_today.newsroom_workflow import run_approved_newsroom_workflow
 
 
-def ensure_voice_runtime_ready() -> bool:
+def ensure_voice_runtime_ready() -> bool | None:
     """Fail closed before queue work when production Compose requires CUDA TTS."""
     required = os.environ.get("PLANET_TODAY_REQUIRE_VOICE_RUNTIME", "").strip().lower()
     if required not in {"1", "true", "yes"}:
-        return True
+        return None
     if not check_voice_runtime():
         raise RuntimeError(
             "Production runtime-worker requires Maya 2 Native, CUDA 12.8, "
@@ -401,7 +402,7 @@ def run_forever(database_path: str | Path, *, poll_seconds: int = 5,
     ))
     consecutive_errors = 0
     try:
-        ensure_voice_runtime_ready()
+        voice_runtime_ready = ensure_voice_runtime_ready()
         while True:
             now = time.time()
             last_status = "IDLE"
@@ -427,6 +428,7 @@ def run_forever(database_path: str | Path, *, poll_seconds: int = 5,
             write_worker_heartbeat(
                 heartbeat_path, now=time.time(),
                 consecutive_errors=consecutive_errors, last_status=last_status,
+                voice_runtime_ready=voice_runtime_ready,
             )
             time.sleep(poll_seconds)
     finally:
