@@ -12,7 +12,7 @@ Last reviewed: 2026-12-20
 - 20 built-in synthetic voices; ten named voices are listed as trained in both Bengali and English.
 - 24 kHz mono output with text normalization for numbers, dates, currency and related forms.
 - Model weights and inference engine are Apache-2.0; upstream components retain their own licenses, including Kyutai Mimi CC-BY-4.0. Preserve notices and attribution.
-- Reference runtime: Linux, Python 3.10–3.12, NVIDIA GPU, CUDA 12.8-compatible driver, at least 8 GiB VRAM. Published single-seat peak is about 9.2 GiB plus CUDA context; 12 GiB or more is recommended.
+- Reference runtime: Linux, Python 3.10–3.12, NVIDIA GPU, CUDA 12.8-compatible driver, at least 10 GiB VRAM to accommodate the published 9.2 GiB single-seat loading peak plus approximately 0.5 GiB CUDA context; 12 GiB or more is recommended.
 
 The Planet Today voice runtime pins upstream commit:
 c6b376868e268551d065c4206193e96257bef4a1
