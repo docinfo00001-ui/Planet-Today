@@ -43,16 +43,11 @@ from planet_today.newsroom_workflow import run_approved_newsroom_workflow
 
 
 def ensure_voice_runtime_ready() -> bool | None:
-    """Fail closed before queue work when production Compose requires CUDA TTS."""
+    """Report whether the production CUDA TTS runtime is ready; never claim work if not."""
     required = os.environ.get("PLANET_TODAY_REQUIRE_VOICE_RUNTIME", "").strip().lower()
     if required not in {"1", "true", "yes"}:
         return None
-    if not check_voice_runtime():
-        raise RuntimeError(
-            "Production runtime-worker requires Maya 2 Native, CUDA 12.8, "
-            "soundfile/FFmpeg and at least 10 GiB GPU VRAM."
-        )
-    return True
+    return check_voice_runtime()
 
 
 def enqueue_voice_audition_task(store: RuntimeTaskStore, *, now: float,
@@ -402,8 +397,19 @@ def run_forever(database_path: str | Path, *, poll_seconds: int = 5,
         "PLANET_TODAY_WORKER_HEARTBEAT", "/tmp/runtime-worker-heartbeat.json"
     ))
     consecutive_errors = 0
+    voice_runtime_required = os.environ.get(
+        "PLANET_TODAY_REQUIRE_VOICE_RUNTIME", ""
+    ).strip().lower() in {"1", "true", "yes"}
+    voice_runtime_ready = None
+    last_voice_runtime_check = 0.0
 
     def refresh_worker_heartbeat():
+        nonlocal voice_runtime_ready, last_voice_runtime_check
+        if voice_runtime_required:
+            # Reuse the worker's existing CUDA context; do not spawn a second
+            # CUDA context from the periodic Docker healthcheck process.
+            voice_runtime_ready = check_voice_runtime()
+            last_voice_runtime_check = time.monotonic()
         write_worker_heartbeat(
             heartbeat_path, now=time.time(),
             consecutive_errors=consecutive_errors, last_status=last_status,
@@ -414,8 +420,21 @@ def run_forever(database_path: str | Path, *, poll_seconds: int = 5,
     worker.heartbeat_callback = refresh_worker_heartbeat
     try:
         voice_runtime_ready = ensure_voice_runtime_ready()
+        last_voice_runtime_check = time.monotonic()
         last_status = "STARTING"
         while True:
+            if voice_runtime_required and time.monotonic() - last_voice_runtime_check >= 15:
+                voice_runtime_ready = check_voice_runtime()
+                last_voice_runtime_check = time.monotonic()
+            if voice_runtime_required and voice_runtime_ready is not True:
+                last_status = "VOICE_RUNTIME_NOT_READY"
+                write_worker_heartbeat(
+                    heartbeat_path, now=time.time(),
+                    consecutive_errors=consecutive_errors, last_status=last_status,
+                    voice_runtime_ready=False,
+                )
+                time.sleep(poll_seconds)
+                continue
             now = time.time()
             last_status = "IDLE"
             try:
