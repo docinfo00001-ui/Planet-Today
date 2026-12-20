@@ -74,9 +74,12 @@ class RuntimeTaskStore:
             db.commit()
             return {"task_id": task_id, "created": True, "status": "PENDING"}
 
-    def claim_next(self, worker_id: str, *, now: float, lease_seconds: int = 300) -> dict | None:
+    def claim_next(self, worker_id: str, *, now: float, lease_seconds: int = 300,
+                   task_types: set[str] | None = None) -> dict | None:
         if not worker_id.strip() or lease_seconds < 1:
             raise ValueError("worker_id and positive lease_seconds are required")
+        if task_types is not None and not all(isinstance(item, str) and item.strip() for item in task_types):
+            raise ValueError("task_types must contain non-empty task names")
         with self._db() as db:
             db.execute("BEGIN IMMEDIATE")
             db.execute("""UPDATE runtime_tasks
@@ -85,9 +88,19 @@ class RuntimeTaskStore:
                     last_error=COALESCE(last_error,'Worker lease expired'),
                     available_at=?, updated_at=?
                 WHERE status='RUNNING' AND lease_until <= ?""", (now,now,now))
-            row = db.execute("""SELECT * FROM runtime_tasks
-                WHERE status IN ('PENDING','RETRY') AND available_at <= ?
-                ORDER BY created_at, task_id LIMIT 1""", (now,)).fetchone()
+            query = """SELECT * FROM runtime_tasks
+                WHERE status IN ('PENDING','RETRY') AND available_at <= ?"""
+            parameters: list[Any] = [now]
+            if task_types is not None:
+                allowed = sorted(task_types)
+                if not allowed:
+                    db.commit()
+                    return None
+                placeholders = ",".join("?" for _ in allowed)
+                query += f" AND task_type IN ({placeholders})"
+                parameters.extend(allowed)
+            query += " ORDER BY created_at, task_id LIMIT 1"
+            row = db.execute(query, parameters).fetchone()
             if row is None:
                 db.commit()
                 return None
@@ -187,7 +200,8 @@ class RuntimeWorker:
     def __init__(self, store: RuntimeTaskStore, worker_id: str, handlers: dict[str, Any],
                  *, lease_seconds: int = 300, retry_delay_seconds: int = 30,
                  heartbeat_interval_seconds: float | None = None,
-                 heartbeat_callback: Callable[[], None] | None = None):
+                 heartbeat_callback: Callable[[], None] | None = None,
+                 allowed_task_types: set[str] | None = None):
         if not worker_id.strip():
             raise ValueError("worker_id is required")
         self.store=store
@@ -201,9 +215,13 @@ class RuntimeWorker:
             else max(0.01, float(heartbeat_interval_seconds))
         )
         self.heartbeat_callback = heartbeat_callback
+        self.allowed_task_types = set(allowed_task_types) if allowed_task_types is not None else None
 
     def run_once(self, *, now: float) -> dict:
-        task=self.store.claim_next(self.worker_id,now=now,lease_seconds=self.lease_seconds)
+        task=self.store.claim_next(
+            self.worker_id, now=now, lease_seconds=self.lease_seconds,
+            task_types=self.allowed_task_types,
+        )
         if task is None:
             return {"status":"IDLE"}
         handler=self.handlers.get(task["task_type"])
