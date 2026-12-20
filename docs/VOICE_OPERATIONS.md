@@ -61,7 +61,7 @@ The adapter now:
 - Requires an editorial-approved script and a supported language.
 - Rejects unknown voices and voices not listed as trained for the selected language.
 - Loads the Maya model once per worker process and reuses it for both language renders.
-- Requires mono, finite numeric samples at 24 kHz, a minimum 0.25-second duration, non-silent signal, and normalized amplitude within [-1, 1].
+- Requires mono, finite numeric samples at 24 kHz, a minimum 0.25-second duration, non-silent signal, normalized amplitude within [-1, 1], and no more than 1% near-full-scale clipped samples.
 - Writes WAV output atomically, removes stale/partial output on failure, and records script/audio SHA-256, duration, RMS and peak amplitude.
 - Keeps AWAITING_OWNER_REVIEW, NOT_PUBLISHED, and human-review flags in the artifact metadata.
 
