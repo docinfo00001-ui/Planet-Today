@@ -3,12 +3,3 @@
 --extra-index-url https://download.pytorch.org/whl/cu128
 -r requirements.txt
 maya3[server] @ git+https://github.com/MayaResearch/maya2-native.git@c6b376868e268551d065c4206193e96257bef4a1
-
-# Free local CPU fallback providers; models download lazily into HF_HOME.
-coqui-tts[bn]>=0.29,<0.30
-parler-tts==0.2.3
-transformers==4.46.1
-huggingface_hub>=0.26,<1
-bangla==0.0.2
-bnnumerizer>=0.0.2
-bnunicodenormalizer>=0.0.7
