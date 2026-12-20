@@ -448,6 +448,18 @@ with production_tab:
         "Auto routes to the GPU worker only when its live heartbeat is healthy; "
         "otherwise the CPU worker receives the task. CPU inference can be slower and needs sufficient RAM."
     )
+    gpu_status = read_voice_worker_status(os.environ.get(
+        "PLANET_TODAY_GPU_WORKER_HEARTBEAT", "/data/runtime-worker-gpu-heartbeat.json"
+    ))
+    cpu_status = read_voice_worker_status(os.environ.get(
+        "PLANET_TODAY_CPU_WORKER_HEARTBEAT", "/data/runtime-worker-cpu-heartbeat.json"
+    ))
+    if voice_mode == "gpu" and not gpu_status["ready"]:
+        st.warning("GPU-only selected, but the GPU worker is not healthy. The task will wait in the GPU queue.")
+    elif voice_mode == "cpu" and not cpu_status["ready"]:
+        st.warning("CPU-only selected, but the CPU worker is not healthy. The task will wait in the CPU queue.")
+    elif voice_mode == "auto" and not gpu_status["ready"] and not cpu_status["ready"]:
+        st.warning("No healthy voice worker is reporting yet. Auto will queue to CPU and wait for its worker.")
     approved_drafts = [d for d in list_ai_script_drafts(db) if d["status"] == "APPROVED_FOR_PRODUCTION"]
     if not approved_drafts:
         st.info("No script is approved for production. Complete research approval, editorial selection, bilingual fact-parity review, and script approval first.")
