@@ -66,7 +66,8 @@ def test_worker_heartbeat_writer_atomically_publishes_loop_state(tmp_path):
 
     heartbeat = tmp_path / "nested" / "worker.json"
     write_worker_heartbeat(
-        heartbeat, now=123.5, consecutive_errors=1, last_status="WORKER_LOOP_ERROR"
+        heartbeat, now=123.5, consecutive_errors=1, last_status="WORKER_LOOP_ERROR",
+        voice_runtime_ready=True,
     )
 
     payload = json.loads(heartbeat.read_text(encoding="utf-8"))
@@ -74,6 +75,7 @@ def test_worker_heartbeat_writer_atomically_publishes_loop_state(tmp_path):
         "heartbeat_at": 123.5,
         "consecutive_errors": 1,
         "last_status": "WORKER_LOOP_ERROR",
+        "voice_runtime_ready": True,
     }
     assert not heartbeat.with_name("worker.json.tmp").exists()
 
@@ -165,6 +167,7 @@ def test_worker_health_can_require_voice_runtime(tmp_path):
         "heartbeat_at": 100.0,
         "consecutive_errors": 0,
         "last_status": "IDLE",
+        "voice_runtime_ready": True,
     }), encoding="utf-8")
 
     assert check_worker_health(
@@ -179,3 +182,31 @@ def test_worker_health_can_require_voice_runtime(tmp_path):
         require_voice_runtime=True,
         voice_runtime_inspector=lambda: runtime,
     ) is False
+
+
+def test_voice_worker_status_requires_fresh_verified_gpu_heartbeat(tmp_path):
+    from scripts.runtime_worker_healthcheck import read_voice_worker_status
+
+    heartbeat = tmp_path / "voice-worker.json"
+    heartbeat.write_text(json.dumps({
+        "heartbeat_at": 100.0,
+        "consecutive_errors": 0,
+        "last_status": "IDLE",
+        "voice_runtime_ready": True,
+    }), encoding="utf-8")
+    assert read_voice_worker_status(str(heartbeat), now=110.0)["ready"] is True
+    assert read_voice_worker_status(str(heartbeat), now=200.0)["ready"] is False
+
+    heartbeat.write_text(json.dumps({
+        "heartbeat_at": 100.0,
+        "consecutive_errors": 0,
+        "last_status": "IDLE",
+        "voice_runtime_ready": None,
+    }), encoding="utf-8")
+    assert read_voice_worker_status(str(heartbeat), now=110.0)["ready"] is False
+
+
+def test_voice_worker_status_fails_closed_when_heartbeat_is_missing(tmp_path):
+    from scripts.runtime_worker_healthcheck import read_voice_worker_status
+
+    assert read_voice_worker_status(str(tmp_path / "missing.json"), now=110.0)["ready"] is False
