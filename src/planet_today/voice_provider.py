@@ -153,7 +153,7 @@ def _write_validated_wav(*, waveform, sample_rate: int, language: str,
 
 def _split_text_chunks(text: str, max_chars: int = 360) -> list[str]:
     """Keep CPU model inputs bounded while preserving sentence order."""
-    sentences = [part.strip() for part in re.split(r"(?<=[.!?।])\\s+", text.strip()) if part.strip()]
+    sentences = [part.strip() for part in re.split(r"(?<=[.!?।])\s+", text.strip()) if part.strip()]
     chunks: list[str] = []
     current = ""
     for sentence in sentences or [text.strip()]:
