@@ -216,13 +216,27 @@ def enqueue_approved_production_tasks(connection, store: RuntimeTaskStore, *,
             idempotency_key = (
                 f"production:{selected_draft_id}:{selected_mode}:retry:{previous_task_id}"
             )
-        queued = store.enqueue(
-            idempotency_key,
-            task_type,
-            {"draft_id": selected_draft_id, "voice_mode": selected_mode},
-            now=now,
-            max_attempts=2,
-        )
+        task_payload = {"draft_id": selected_draft_id, "voice_mode": selected_mode}
+        if retry:
+            queued = store.enqueue(
+                idempotency_key,
+                task_type,
+                task_payload,
+                now=now,
+                max_attempts=2,
+            )
+        else:
+            # Auto routing may change from GPU to CPU as heartbeats change.
+            # Treat both routes as one logical production request so a mode
+            # transition cannot enqueue a second render for the same draft.
+            queued = store.enqueue_once(
+                f"production:{selected_draft_id}:",
+                idempotency_key,
+                task_type,
+                task_payload,
+                now=now,
+                max_attempts=2,
+            )
         queued["voice_mode"] = selected_mode
         results.append(queued)
     return results
