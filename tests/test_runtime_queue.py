@@ -189,3 +189,28 @@ def test_existing_queue_database_is_migrated_with_result_column(tmp_path):
     store = RuntimeTaskStore(path)
     task = store.enqueue("legacy:1", "render", {"draft_id": "old"}, now=1)
     assert store.get(task["task_id"])["result"] is None
+
+
+def test_runtime_worker_heartbeat_callback_runs_during_long_task(tmp_path):
+    import time
+
+    store = RuntimeTaskStore(tmp_path / "heartbeat-callback.sqlite3")
+    store.enqueue("long-task", "slow", {}, now=1)
+    callbacks = []
+
+    def slow_handler(payload):
+        time.sleep(0.08)
+        return {"ok": True}
+
+    worker = RuntimeWorker(
+        store,
+        {"slow": slow_handler},
+        worker_id="heartbeat-worker",
+        lease_seconds=2,
+        heartbeat_interval_seconds=0.01,
+        heartbeat_callback=lambda: callbacks.append(time.time()),
+    )
+    result = worker.run_once(now=1)
+
+    assert result["status"] == "COMPLETED"
+    assert callbacks
