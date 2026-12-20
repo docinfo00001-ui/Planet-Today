@@ -17,7 +17,7 @@ class FakeEngine:
         assert lang in {"en", "bn"}
         assert voice
         assert normalize is True
-        return [0.0] * 24000
+        return [0.1, -0.1] * 12000
 
 
 def setup_approved_draft():
@@ -108,7 +108,6 @@ def test_pipeline_never_marks_preview_as_published(tmp_path):
     assert result["publication_status"] == "NOT_PUBLISHED"
     assert result["human_review_required"] is True
     assert result["owner_approval_required"] is True
-
 
 
 def test_pipeline_blocks_missing_day08_parity_signoff(tmp_path):
