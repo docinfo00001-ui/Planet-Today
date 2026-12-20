@@ -157,3 +157,37 @@ def test_pipeline_binds_each_audio_artifact_to_exact_approved_script_version(tmp
         assert audio["script_sha256"] == expected_hash
         assert audio["audio_sha256"] == hashlib.sha256(Path(audio["path"]).read_bytes()).hexdigest()
         assert audio["editorial_decision_id"] == result["editorial_decision_id"]
+
+
+def test_pipeline_routes_cpu_mode_for_both_languages_and_records_provider(tmp_path, monkeypatch):
+    import planet_today.production_pipeline as pipeline
+
+    db, draft_id, _ = setup_approved_draft()
+    calls = []
+
+    def fake_cpu_voice(*, text, language, voice, output_path,
+                       script_editorially_approved, requested_mode, engine=None):
+        assert script_editorially_approved is True
+        assert requested_mode == "cpu"
+        calls.append((language, voice))
+        target = Path(output_path)
+        target.write_bytes(b"test-only audio fixture")
+        return {
+            "path": str(target),
+            "provider": "CPU test provider",
+            "execution_mode": "cpu",
+            "review_status": "AWAITING_OWNER_REVIEW",
+            "publication_status": "NOT_PUBLISHED",
+        }
+
+    monkeypatch.setattr(pipeline, "generate_voice_preview", fake_cpu_voice)
+    result = prepare_production_preview(db, draft_id, tmp_path, voice_mode="cpu")
+
+    assert result["status"] == "PREVIEW_READY"
+    assert result["voice_mode"] == "cpu"
+    assert calls == [
+        ("en", "british-news-presenter"),
+        ("bn", "bangladeshi-vits-female"),
+    ]
+    assert all(item["provider"] == "CPU test provider"
+               for item in result["assets"]["audio"].values())
