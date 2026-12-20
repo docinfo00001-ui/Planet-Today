@@ -130,9 +130,13 @@ def validate_compose_config(config: dict) -> list[str]:
     if isinstance(volume_init, dict):
         if "/model-cache" not in _mount_targets(volume_init):
             issues.append("volume-init must prepare ownership of the persistent voice model cache")
-        init_command = volume_init.get("command", "")
-        if "/model-cache" not in str(init_command):
-            issues.append("volume-init must set ownership for /model-cache")
+        init_entrypoint = volume_init.get("entrypoint", [])
+        entrypoint_text = " ".join(init_entrypoint) if isinstance(init_entrypoint, list) else str(init_entrypoint)
+        if "scripts/init_volumes.sh" not in entrypoint_text:
+            issues.append("volume-init must execute scripts/init_volumes.sh")
+        init_script = Path(__file__).resolve().parents[1] / "scripts" / "init_volumes.sh"
+        if not init_script.is_file() or "/model-cache" not in init_script.read_text(encoding="utf-8"):
+            issues.append("volume initialization script must set ownership for /model-cache")
 
     if "voice_model_cache" not in config.get("volumes", {}):
         issues.append("top-level persistent voice_model_cache volume is missing")
