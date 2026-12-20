@@ -1,5 +1,6 @@
 name: Live newsroom to AI analyst end-to-end
 # P1 exact-head acceptance rerun; bounded one-call live check.
+# A deliberate workflow-file update on integration triggers this one-call live probe.
 
 on:
   push:
