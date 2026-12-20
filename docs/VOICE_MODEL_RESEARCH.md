@@ -30,7 +30,7 @@ The current audition set includes six voices trained in both languages:
 - Vaidehi — adult female, calm/gentle
 - Jahnavi — adult female, warm/friendly
 
-Initial configured defaults are Siddhant (English) and Jahnavi (Bangla). These are provisional technical defaults only. The model's voice descriptions do not guarantee Bangladeshi Bangla pronunciation or Modern RP/BBC-style British English.
+Initial configured defaults are Siddhant (English) and Jahnavi (Bangla), matching the published Maya reference examples shown before the user's 2026-12-14 APPROVED/PASSED decision on overall voice direction. Those examples were not Planet Today-generated production audio, and the exact production voice IDs were not explicitly approved as final. Preserve the approved direction; only the actual generated audio's Bangladeshi Bangla pronunciation, Modern RP/BBC-style English, naturalness and script fidelity remain to be verified.
 
 ## Non-negotiable voice quality
 
