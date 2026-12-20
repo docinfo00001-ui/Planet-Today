@@ -212,3 +212,22 @@ def test_voice_worker_status_fails_closed_when_heartbeat_is_missing(tmp_path):
     from scripts.runtime_worker_healthcheck import read_voice_worker_status
 
     assert read_voice_worker_status(str(tmp_path / "missing.json"), now=110.0)["ready"] is False
+
+
+def test_cpu_runtime_is_a_valid_auto_fallback_when_gpu_runtime_is_unavailable(monkeypatch):
+    import scripts.runtime_worker_healthcheck as healthcheck
+
+    monkeypatch.setattr(healthcheck, "check_cpu_voice_runtime", lambda: True)
+    unavailable_gpu = lambda: {
+        "maya_module_available": True,
+        "torch_available": True,
+        "soundfile_available": True,
+        "ffmpeg_available": True,
+        "cuda_available": False,
+        "cuda_runtime_version": "12.8",
+        "gpu_memory_gib": 0.0,
+    }
+
+    assert healthcheck.check_voice_runtime(mode="cpu") is True
+    assert healthcheck.check_voice_runtime(unavailable_gpu, mode="auto") is True
+    assert healthcheck.check_voice_runtime(unavailable_gpu, mode="gpu") is False
