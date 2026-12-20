@@ -425,6 +425,9 @@ def run_forever(database_path: str | Path, *, poll_seconds: int = 5,
         raise ValueError("poll_seconds must be positive")
     if collection_interval_seconds < 60:
         raise ValueError("collection_interval_seconds must be at least 60")
+    worker_mode = os.environ.get("PLANET_TODAY_WORKER_MODE", "all").strip().lower()
+    if worker_mode not in {"all", "cpu", "gpu"}:
+        raise ValueError("PLANET_TODAY_WORKER_MODE must be all, cpu or gpu")
     database_path = Path(database_path)
     database_path.parent.mkdir(parents=True, exist_ok=True)
     connection = connect_database(database_path)
