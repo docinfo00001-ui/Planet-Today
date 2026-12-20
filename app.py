@@ -23,7 +23,7 @@ from planet_today.source_registry import (
 )
 from planet_today.production_ui import collect_review_artifacts, should_offer_retry
 from planet_today.runtime_queue import RuntimeTaskStore
-from scripts.runtime_worker import enqueue_approved_production_tasks
+from scripts.runtime_worker import enqueue_approved_production_tasks, enqueue_voice_audition_task
 
 st.set_page_config(page_title="Planet Today Newsroom", page_icon="🌍", layout="wide")
 st.title("🌍 Planet Today")
@@ -73,7 +73,7 @@ if runtime_health["status"] == "DEGRADED":
 else:
     st.sidebar.caption("No terminal failures or expired worker leases detected.")
 
-sources_tab, newsroom_tab, drafts_tab, production_tab = st.tabs(["1 · Sources", "2 · Research desk", "3 · Script review", "4 · Production studio"])
+sources_tab, newsroom_tab, drafts_tab, production_tab, voice_tab = st.tabs(["1 · Sources", "2 · Research desk", "3 · Script review", "4 · Production studio", "5 · Voice lab"])
 
 with sources_tab:
     st.subheader("Reviewed RSS sources")
@@ -516,6 +516,108 @@ with production_tab:
         else:
             st.info("No downloadable media artifacts are available yet. Check the blocker details above.")
         st.warning("Owner approval is still required. Public upload/publishing is disabled; QC PASS does not publish content.")
+
+
+with voice_tab:
+    st.subheader("Bilingual voice audition lab")
+    st.caption(
+        "Generate 12 review-only samples: six English and six Bangla voice candidates. "
+        "The GPU worker creates the WAVs; listen here on your phone and download the ZIP."
+    )
+    st.info(
+        "This requires the NVIDIA CUDA voice-worker to be online. Accent quality is not "
+        "automatically approved, and these samples are never published."
+    )
+    previous_voice_task_id = st.session_state.get("last_voice_audition_task_id")
+    previous_voice_task = runtime_store.get(previous_voice_task_id) if previous_voice_task_id else None
+    voice_task_active = bool(
+        previous_voice_task
+        and previous_voice_task["status"] in {"PENDING", "RUNNING", "RETRY"}
+    )
+    if st.button(
+        "Generate 12 voice audition samples",
+        type="primary",
+        key="generate_voice_auditions",
+        disabled=voice_task_active,
+    ):
+        queued = enqueue_voice_audition_task(
+            runtime_store,
+            now=datetime.now(timezone.utc).timestamp(),
+            request_id=uuid4().hex,
+        )
+        st.session_state["last_voice_audition_task_id"] = queued["task_id"]
+        st.rerun()
+
+    if previous_voice_task:
+        st.write(
+            f"**Audition task:** {previous_voice_task['task_id']} · "
+            f"**Queue status:** {previous_voice_task['status']}"
+        )
+        if previous_voice_task["status"] in {"PENDING", "RUNNING", "RETRY"}:
+            st.info("The GPU worker is generating the voice samples. Refresh this page to check progress.")
+        elif previous_voice_task["status"] == "FAILED":
+            st.error(f"Voice audition task failed: {previous_voice_task.get('last_error')}")
+        elif previous_voice_task["status"] == "COMPLETED":
+            audition = previous_voice_task.get("result") or {}
+            if audition.get("status") != "VOICE_AUDITION_READY":
+                st.error("The worker completed without a valid voice audition result.")
+            else:
+                st.success(
+                    f"{audition.get('candidate_count', 0)} review-only voice samples are ready."
+                )
+                st.caption(
+                    f"Review: {audition.get('review_status')} · "
+                    f"Publication: {audition.get('publication_status')}"
+                )
+                audition_root = (
+                    Path(os.environ.get("PLANET_TODAY_OUTPUT_DIR", "outputs/production"))
+                    / "voice-auditions"
+                ).resolve()
+
+                def safe_audition_file(raw_path):
+                    candidate = Path(str(raw_path)).resolve()
+                    if audition_root not in candidate.parents or not candidate.is_file():
+                        return None
+                    return candidate
+
+                archive = safe_audition_file(audition.get("archive_path", ""))
+                if archive:
+                    st.download_button(
+                        "Download all 12 WAV samples + manifest (ZIP)",
+                        data=archive.read_bytes(),
+                        file_name="planet-today-voice-auditions.zip",
+                        mime="application/zip",
+                        key=f"voice_audition_zip_{previous_voice_task_id}",
+                    )
+                else:
+                    st.warning("The ZIP bundle is missing or outside the approved voice-audition folder.")
+
+                for language, label in (("en", "English voice candidates"), ("bn", "Bangla voice candidates")):
+                    st.markdown(f"**{label}**")
+                    candidates = audition.get("outputs", {}).get(language, {})
+                    for voice, item in candidates.items():
+                        audio_path = safe_audition_file(item.get("path", ""))
+                        with st.expander(
+                            f"{voice} · {item.get('duration_seconds', 0)} sec",
+                            expanded=False,
+                        ):
+                            if audio_path:
+                                st.audio(audio_path.read_bytes(), format="audio/wav")
+                                st.caption(
+                                    f"SHA-256: {item.get('audio_sha256')} · "
+                                    f"Technical checks passed; human listening still required."
+                                )
+                            else:
+                                st.error("This voice sample file is missing or outside the approved folder.")
+
+                st.warning(
+                    "Listen to every full sample. Bangladeshi Bangla pronunciation and "
+                    "Modern RP/BBC-style English are NOT_VERIFIED until you approve the "
+                    "actual audio. Tell MAC the selected English and Bangla voice IDs; "
+                    "the final production profile will remain unchanged until then."
+                )
+        if st.button("Refresh voice audition status", key="refresh_voice_audition"):
+            st.rerun()
 
 st.divider()
 st.caption("Private beta · audio/video previews require a compatible Maya 2 Native runtime. No automatic YouTube upload or scheduled publishing is enabled. Production durability and 24/7 operation require the secured Docker host, persistent volumes, off-site backups and monitoring described in the runbook.")
