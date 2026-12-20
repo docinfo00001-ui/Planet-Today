@@ -1,16 +1,22 @@
-""""Optional self-hosted Maya 2 Native TTS adapter (no hosted/paid API)."""
+"""Optional self-hosted Maya 2 Native TTS adapter (no hosted/paid API)."""
 from __future__ import annotations
 
 import hashlib
+import os
 from pathlib import Path
 from threading import Lock
 from typing import Any
 
 import numpy as np
 
+from planet_today.voice_profiles import canonical_voice_for_language
+
 
 _DEFAULT_ENGINE = None
 _DEFAULT_ENGINE_LOCK = Lock()
+SAMPLE_RATE_HZ = 24000
+MIN_AUDIO_DURATION_SECONDS = 0.25
+MIN_AUDIBLE_PEAK = 1e-5
 
 
 def _load_default_engine():
@@ -24,7 +30,7 @@ def _load_default_engine():
                 from maya3 import Maya3TTS
             except ImportError as exc:
                 raise RuntimeError(
-                    "Maya 2 Native runtime is not installed; use a free compatible Linux/CUDA runtime"
+                    "Maya 2 Native runtime is not installed; use the free NVIDIA CUDA voice-worker image"
                 ) from exc
             _DEFAULT_ENGINE = Maya3TTS.from_pretrained(
                 "maya-research/maya2-native", max_seats=1
@@ -35,19 +41,27 @@ def _load_default_engine():
 def generate_maya_preview(*, text: str, language: str, voice: str,
                           output_path: str | Path, script_editorially_approved: bool = False,
                           engine: Any = None) -> dict:
-    """Generate a local review sample. Owner publication approval is a separate later gate."""
+    """Generate a local review sample after editorial approval; never publish it."""
     if not script_editorially_approved:
         raise ValueError("TTS preview requires an editorial-approved script")
     if language not in {"en", "bn"}:
         raise ValueError("language must be en or bn")
-    if not isinstance(text, str) or not text.strip() or not isinstance(voice, str) or not voice.strip():
-        raise ValueError("text and an explicitly selected voice are required")
+    if not isinstance(text, str) or not text.strip():
+        raise ValueError("non-empty narration text is required")
+    voice = canonical_voice_for_language(language, voice)
+
+    target = Path(output_path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    # Never leave a previous successful render looking like the result of this run.
+    target.unlink(missing_ok=True)
+    temporary = target.with_name(f".{target.stem}.tmp{target.suffix}")
+    temporary.unlink(missing_ok=True)
 
     if engine is None:
         engine = _load_default_engine()
 
-    audio = engine.generate(text, lang=language, voice=voice, normalize=True)
     try:
+        audio = engine.generate(text, lang=language, voice=voice, normalize=True)
         waveform = np.asarray(audio)
     except (TypeError, ValueError) as exc:
         raise RuntimeError("Maya 2 Native returned an unreadable audio waveform") from exc
@@ -59,20 +73,43 @@ def generate_maya_preview(*, text: str, language: str, voice: str,
         raise RuntimeError("Maya 2 Native must return a mono audio waveform")
     if not np.issubdtype(waveform.dtype, np.number) or not np.isfinite(waveform).all():
         raise RuntimeError("Maya 2 Native returned non-finite or non-numeric audio samples")
-    target = Path(output_path)
-    target.parent.mkdir(parents=True, exist_ok=True)
+
+    measured = waveform.astype(np.float64, copy=False)
+    peak = float(np.max(np.abs(measured)))
+    rms = float(np.sqrt(np.mean(np.square(measured))))
+    duration = float(waveform.size / SAMPLE_RATE_HZ)
+    if duration < MIN_AUDIO_DURATION_SECONDS:
+        raise RuntimeError("Maya 2 Native audio is too short to be a valid narration preview")
+    if peak < MIN_AUDIBLE_PEAK or rms < MIN_AUDIBLE_PEAK / 3:
+        raise RuntimeError("Maya 2 Native returned silent or near-silent audio")
+    if peak > 1.0:
+        raise RuntimeError("Maya 2 Native audio samples are outside the normalized [-1, 1] range")
+
     try:
         import soundfile as sf
     except ImportError as exc:
         raise RuntimeError("soundfile is required to write the local WAV preview") from exc
-    sf.write(str(target), waveform, 24000, subtype="PCM_16")
-    info = sf.info(str(target))
-    if not target.is_file() or target.stat().st_size <= 44 or info.samplerate != 24000 or info.channels != 1:
+
+    try:
+        sf.write(str(temporary), measured, SAMPLE_RATE_HZ, subtype="PCM_16", format="WAV")
+        info = sf.info(str(temporary))
+        if (not temporary.is_file() or temporary.stat().st_size <= 44
+                or info.samplerate != SAMPLE_RATE_HZ or info.channels != 1
+                or info.duration < MIN_AUDIO_DURATION_SECONDS):
+            raise RuntimeError("Maya 2 Native returned an empty or invalid 24 kHz mono WAV preview")
+        os.replace(temporary, target)
+    except Exception:
+        temporary.unlink(missing_ok=True)
         target.unlink(missing_ok=True)
-        raise RuntimeError("Maya 2 Native returned an empty or invalid 24 kHz mono WAV preview")
+        raise
+
+    audio_sha256 = hashlib.sha256(target.read_bytes()).hexdigest()
     return {
-        "path": str(target), "format": "wav", "sample_rate": 24000,
-        "channels": 1, "language": language, "voice": voice, "provider": "Maya 2 Native",
+        "path": str(target), "format": "wav", "sample_rate": SAMPLE_RATE_HZ,
+        "channels": 1, "duration_seconds": round(duration, 3),
+        "rms_amplitude": round(rms, 6), "peak_amplitude": round(peak, 6),
+        "audio_sha256": audio_sha256,
+        "language": language, "voice": voice, "provider": "Maya 2 Native",
         "script_sha256": hashlib.sha256(text.encode("utf-8")).hexdigest(),
         "review_status": "AWAITING_OWNER_REVIEW", "publication_status": "NOT_PUBLISHED",
         "human_review_required": True,
