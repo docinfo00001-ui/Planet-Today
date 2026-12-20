@@ -59,3 +59,16 @@ The acceptance workflow composes the current modules in CI. `run_live_research_c
 - Never log the key, authorization header, full generated analysis, or private newsroom content.
 - Keep live generated analysis ephemeral and human-review-required.
 - Mark the live component acceptance as verified only when feed fetch, research brief creation, model response, structured validation, source-ID validation, and safety flags all pass.
+
+
+## Superseding live bilingual verification — 2026-12-20
+
+The latest workflow revision now performs two bounded live model calls after a real reviewed-feed technical probe: one evidence-grounded analyst completion and one English/Bangla script completion. The exact integration-head run `50629684204` passed on commit `8a5baf6ff11d41f7e26b6048424ee7fa1e74c3bf`:
+- BBC World RSS: 24 items parsed; 24 research briefs created.
+- AI analyst: structured response and source-ID citation validation passed.
+- AI script writer: both `en` and `bn` versions generated; identical source-ID sets validated.
+- Safety: both outputs remain human-review drafts; analyst truth is not marked verified; CI data is ephemeral and nothing is published.
+- A regression test exposed and fixed a real bug: bilingual drafts could cite different source sets. The test failed on `021a891c`, then passed after the generator was changed to require identical source IDs.
+- The exact final integration head's Python Tests passed (256 tests) and all five Parallel Audit Team jobs passed. This is live component acceptance, not human semantic parity or production deployment approval.
+
+The live workflow uses the GitHub Actions secret `PLANET_TODAY_LLM_API_KEY`; the value is never logged. The run used two bounded completions under the configured Groq free-plan setup. No paid upgrade or purchase was made.
