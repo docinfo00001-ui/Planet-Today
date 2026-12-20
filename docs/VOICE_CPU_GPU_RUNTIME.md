@@ -15,7 +15,7 @@ The newsroom stages after audio generation are unchanged: bilingual parity check
 A normal `docker compose up -d` starts the CPU worker. It uses:
 
 - Bangla: `EMTIAZZ/bangladeshi-bangla-tts-vits` (Apache-2.0 model card; one Bangladeshi Bangla female voice; 22.05 kHz).
-- English: `parler-tts/parler-tts-mini-v1` (Apache-2.0 model card; British-English broadcast style is requested through the speaker description, but must be verified by listening).
+- English: `parler-tts/parler-tts-tiny-v1` (Apache-2.0 model card; 0.3B parameters / about 1.27 GB weights; British-English broadcast style is requested through the speaker description, but must be verified by listening).
 - Coqui TTS runtime library (MPL-2.0), PyTorch CPU, and Parler-TTS inference library.
 
 The providers are local neural TTS models. eSpeak is not used as a voice generator. Model weights download on first use and are cached in the persistent `voice_model_cache` volume. The first CPU render can therefore take longer than later renders.
@@ -28,7 +28,7 @@ The CPU worker readiness check requires:
 - At least 5 GiB free disk space for model cache and temporary files.
 - CPU PyTorch, Coqui TTS Bangla extras, Parler-TTS, Transformers, Hugging Face Hub, soundfile and FFmpeg.
 
-Parler-TTS Mini is a comparatively large model. CPU narration can be substantially slower than real time; use short audition clips first and monitor memory and task duration. A runtime health PASS means dependencies/resources are present, not that the models have generated acceptable newsroom audio.
+Parler-TTS Tiny is smaller than the Mini checkpoint but still requires meaningful CPU RAM and disk. CPU narration can be substantially slower than real time; use short audition clips first and monitor memory and task duration. A runtime health PASS means dependencies/resources are present, not that the models have generated acceptable newsroom audio.
 
 ## Optional GPU worker
 
