@@ -131,8 +131,81 @@ def test_channel_extension_fails_closed_without_exact_owner_approval():
         approved_at="2026-12-17T00:00:00Z",
         approved=True,
     )
-    result = registry.publish_channel("sample.channel", package, approved)
-    assert result["status"] == "FAKE_CHANNEL_ACCEPTED"
+    with pytest.raises(PermissionError, match="trusted host approval verifier"):
+        registry.publish_channel("sample.channel", package, approved)
+
+
+def test_channel_extension_requires_trusted_host_verifier_for_valid_approval():
+    from planet_today.extension_contracts import PublicationApproval
+
+    class FakeChannel:
+        manifest = ExtensionManifest(
+            extension_id="sample.channel",
+            name="Sample Channel",
+            kind=ExtensionKind.CHANNEL_INTEGRATION,
+            version="1.0.0",
+            capabilities=frozenset({"channel.publish"}),
+        )
+
+        def publish(self, package, owner_approval, config):
+            return {"status": "FAKE_CHANNEL_ACCEPTED", "package_sha256": package["package_sha256"]}
+
+    package = {"package_sha256": "abc123", "channel_id": "channel-1"}
+    approval = PublicationApproval(
+        package_sha256="abc123",
+        channel_id="channel-1",
+        reviewer="owner",
+        approved_at="2026-12-17T00:00:00Z",
+        approved=True,
+    )
+    registry = ExtensionRegistry(
+        approved_capabilities={"channel.publish"},
+        approval_verifier=lambda supplied, exact_package: (
+            supplied.reviewer == "owner"
+            and exact_package["package_sha256"] == "abc123"
+        ),
+    )
+    registry.register(FakeChannel())
+
+    result = registry.publish_channel("sample.channel", package, approval)
+
+    assert result == {"status": "FAKE_CHANNEL_ACCEPTED", "package_sha256": "abc123"}
+
+
+def test_channel_extension_rejects_unverified_owner_identity():
+    from planet_today.extension_contracts import PublicationApproval
+
+    class FakeChannel:
+        manifest = ExtensionManifest(
+            extension_id="sample.channel",
+            name="Sample Channel",
+            kind=ExtensionKind.CHANNEL_INTEGRATION,
+            version="1.0.0",
+            capabilities=frozenset({"channel.publish"}),
+        )
+
+        def publish(self, package, owner_approval, config):
+            return {"status": "SHOULD_NOT_RUN"}
+
+    registry = ExtensionRegistry(
+        approved_capabilities={"channel.publish"},
+        approval_verifier=lambda supplied, exact_package: False,
+    )
+    registry.register(FakeChannel())
+    approval = PublicationApproval(
+        package_sha256="abc123",
+        channel_id="channel-1",
+        reviewer="owner",
+        approved_at="2026-12-17T00:00:00Z",
+        approved=True,
+    )
+
+    with pytest.raises(PermissionError, match="host verifier rejected"):
+        registry.publish_channel(
+            "sample.channel",
+            {"package_sha256": "abc123", "channel_id": "channel-1"},
+            approval,
+        )
 
 
 def test_channel_extension_cannot_register_without_host_capability_allowlist():
