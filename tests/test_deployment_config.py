@@ -30,6 +30,7 @@ def _config():
                     "HF_HUB_CACHE": "/model-cache/hub",
                     "PLANET_TODAY_TTS_VOICE_EN": "Siddhant",
                     "PLANET_TODAY_TTS_VOICE_BN": "Jahnavi",
+                    "PLANET_TODAY_REQUIRE_VOICE_RUNTIME": "1",
                 },
                 "deploy": {
                     "resources": {
