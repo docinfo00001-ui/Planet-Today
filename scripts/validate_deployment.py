@@ -92,6 +92,8 @@ def validate_compose_config(config: dict) -> list[str]:
         issues.append("newsroom must enable no-new-privileges")
     if "/data" not in _mount_targets(newsroom):
         issues.append("newsroom persistent /data volume is missing")
+    if _environment(newsroom).get("PLANET_TODAY_WORKER_HEARTBEAT") != "/data/runtime-worker-heartbeat.json":
+        issues.append("newsroom must read the shared runtime-worker heartbeat from /data")
 
     if isinstance(worker, dict):
         if worker.get("read_only") is not True:
@@ -124,6 +126,8 @@ def validate_compose_config(config: dict) -> list[str]:
             issues.append("runtime-worker must persist Hugging Face model cache at /model-cache")
         if environment.get("HOME") != "/tmp":
             issues.append("runtime-worker HOME must use writable tmpfs, not the read-only container filesystem")
+        if environment.get("PLANET_TODAY_WORKER_HEARTBEAT") != "/data/runtime-worker-heartbeat.json":
+            issues.append("runtime-worker heartbeat must be shared with newsroom on /data")
         if not str(environment.get("PLANET_TODAY_TTS_VOICE_EN", "")).strip():
             issues.append("runtime-worker English voice must be configured")
         if not str(environment.get("PLANET_TODAY_TTS_VOICE_BN", "")).strip():
