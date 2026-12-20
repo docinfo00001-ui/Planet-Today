@@ -81,6 +81,8 @@ def generate_bilingual_script(brief: dict, analysis: dict,
             "narration": version["narration"].strip(),
             "source_ids": sorted(set(source_ids)),
         }
+    if validated["en"]["source_ids"] != validated["bn"]["source_ids"]:
+        raise ValueError("English and Bangla scripts must cite the same source set")
     return {
         "languages": validated,
         "human_review_required": True,
