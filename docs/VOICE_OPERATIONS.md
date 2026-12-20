@@ -92,7 +92,7 @@ After voice selection, generate a real approved story pair and listen to the com
 
 ## Android-friendly owner review through the newsroom UI
 
-The private newsroom now includes a **5 · Voice lab** tab. After the NVIDIA runtime-worker is online:
+The private newsroom now includes a **5 · Voice lab** tab. The runtime-worker fails closed before claiming queue tasks unless Maya, PyTorch, CUDA 12.8, soundfile, FFmpeg and at least 10 GiB VRAM are available. It publishes a fresh shared heartbeat during long-running TTS tasks; the UI keeps the audition button disabled until that verified heartbeat is current. After the NVIDIA runtime-worker is online:
 
 1. Open the private Planet Today newsroom and unlock it with the configured access password.
 2. Open **5 · Voice lab** and press **Generate 12 voice audition samples**. This queues one idempotent task for the GPU worker; the Streamlit CPU container does not load the model.
