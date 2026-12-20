@@ -35,7 +35,7 @@ ENV PLANET_TODAY_DB_PATH=/data/planet_today.sqlite3 \
     TRANSFORMERS_CACHE=/model-cache/transformers \
     HF_HUB_DISABLE_TELEMETRY=1
 
-HEALTHCHECK --interval=30s --timeout=10s --start-period=120s --retries=3 \
+HEALTHCHECK --interval=30s --timeout=20s --start-period=120s --retries=3 \
   CMD ["python", "scripts/runtime_worker_healthcheck.py"]
 
 CMD ["python", "-m", "scripts.runtime_worker", "--database", "/data/planet_today.sqlite3", "--poll-seconds", "5", "--collection-interval-seconds", "900"]
