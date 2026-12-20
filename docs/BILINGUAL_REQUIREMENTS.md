@@ -68,3 +68,15 @@ This file is subordinate to and must be read together with the authoritative `do
 - Both variants preserve the same source records and remain human-review-required.
 - CI run #90 / 49291830902: **79 passed in 0.31s**; logs inspected.
 - This verifies deterministic bilingual script assembly only. Actual voice generation, audio fidelity, bilingual video, and end-to-end newsroom acceptance remain NOT IMPLEMENTED / NOT VERIFIED.
+
+
+## Superseding voice engineering update — 2026-12-20
+
+- The local Maya 2 Native adapter is now connected to the existing approval-triggered bilingual production-preview path through the dedicated GPU-enabled runtime-worker image.
+- English and Bangla voice selections are explicit, configurable, and checked against the upstream trained-language roster. Provisional defaults are Siddhant and Jahnavi; neither is considered accent-approved.
+- The adapter now validates non-empty, finite, mono 24 kHz audio, minimum duration, non-silence and normalized sample range; writes atomically; and records exact script/audio hashes and signal measurements.
+- The runtime preflight checks the optional Maya package, PyTorch, CUDA and VRAM without loading model weights by default.
+- A voice-audition command now generates six candidate voices in each language, plus a manifest and ZIP bundle for human comparison.
+- The runtime worker is configured to use a pinned, free/open-weight Maya engine on an NVIDIA CUDA 12.8 host, with a persistent model cache. eSpeak and paid hosted TTS remain prohibited.
+- These changes implement the production integration and automated technical checks. They do not prove live GPU inference, Bangladesh-standard Bangla pronunciation, Modern RP/BBC English, naturalness, script fidelity or owner listening acceptance. Those remain explicit acceptance gates; no voice is marked production-approved until the owner listens to the real bilingual outputs.
+- Full instructions and evidence boundaries: docs/VOICE_OPERATIONS.md.
