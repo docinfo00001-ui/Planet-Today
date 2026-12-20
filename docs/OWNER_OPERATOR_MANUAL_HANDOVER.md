@@ -131,7 +131,7 @@ Full technical instructions and current evidence boundaries are in docs/VOICE_OP
 
 ## Voice audition UI and owner review — 2026-12-20
 
-The private newsroom includes a **5 · Voice lab** tab. Once the approved GPU worker is online, the owner can queue the 12-sample audition pack from an Android browser, listen to each WAV in the app, and download the ZIP. This avoids requiring command-line access on the owner's phone.
+The private newsroom includes a **5 · Voice lab** tab. Once the approved GPU worker is online, the owner can queue the 12-sample audition pack from an Android browser, listen to each WAV in the app, and download the ZIP. This avoids requiring command-line access on the owner's phone. Before the persistent host is ready, a temporary Free-only audition is also available through [the Colab voice-audition notebook](https://colab.research.google.com/github/docinfo00001-ui/Planet-Today/blob/feat/p2-voice-pipeline-completion/notebooks/Planet_Today_Free_Voice_Audition_Colab.ipynb); it must stop if no free GPU with at least 10 GiB is offered and must never upgrade to paid compute.
 
 The UI action queues a durable task; the dedicated GPU worker generates the samples and stores them on the shared persistent data volume. The app serves only files under the voice-audition directory. The task never changes the final production voice profile and never publishes. After listening, the owner tells MAC which English and Bangla voice IDs to configure; the exact production voice choice remains a separate owner acceptance.
 
