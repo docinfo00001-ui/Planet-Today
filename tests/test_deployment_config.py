@@ -3,7 +3,15 @@ from scripts.validate_deployment import validate_compose_config
 
 def _config():
     return {
+        "volumes": {"voice_model_cache": {}},
         "services": {
+            "volume-init": {
+                "volumes": [
+                    "newsroom_data:/data",
+                    "newsroom_backups:/backups",
+                    "voice_model_cache:/model-cache",
+                ],
+            },
             "newsroom": {
                 "ports": [{"host_ip": "127.0.0.1", "target": 8501}],
                 "read_only": True,
@@ -11,8 +19,24 @@ def _config():
                 "volumes": ["newsroom_data:/data"],
             },
             "runtime-worker": {
+                "image": "planet-today:voice",
+                "build": {"context": ".", "dockerfile": "Dockerfile.voice"},
                 "command": ["python", "-m", "scripts.runtime_worker"],
-                "volumes": ["newsroom_data:/data"],
+                "volumes": ["newsroom_data:/data", "voice_model_cache:/model-cache"],
+                "environment": {
+                    "HF_HOME": "/model-cache",
+                    "PLANET_TODAY_TTS_VOICE_EN": "Siddhant",
+                    "PLANET_TODAY_TTS_VOICE_BN": "Jahnavi",
+                },
+                "deploy": {
+                    "resources": {
+                        "reservations": {
+                            "devices": [
+                                {"driver": "nvidia", "count": 1, "capabilities": ["gpu"]}
+                            ]
+                        }
+                    }
+                },
                 "read_only": True,
                 "security_opt": ["no-new-privileges:true"],
                 "healthcheck": {"test": ["CMD", "python", "-c", "check-worker-process"]},
@@ -28,7 +52,7 @@ def _config():
     }
 
 
-def test_deployment_config_accepts_private_durable_worker_stack():
+def test_deployment_config_accepts_private_durable_gpu_voice_worker_stack():
     assert validate_compose_config(_config()) == []
 
 
@@ -99,3 +123,33 @@ def test_deployment_config_requires_backup_loop_to_fail_fast():
     issues = validate_compose_config(config)
 
     assert any("fail fast" in issue.lower() for issue in issues)
+
+
+def test_deployment_config_rejects_worker_without_nvidia_gpu_reservation():
+    config = _config()
+    config["services"]["runtime-worker"]["deploy"]["resources"]["reservations"]["devices"] = []
+
+    issues = validate_compose_config(config)
+
+    assert any("NVIDIA GPU reservation" in issue for issue in issues)
+
+
+def test_deployment_config_rejects_worker_without_voice_image_or_persistent_model_cache():
+    config = _config()
+    worker = config["services"]["runtime-worker"]
+    worker["build"]["dockerfile"] = "Dockerfile"
+    worker["volumes"] = ["newsroom_data:/data"]
+
+    issues = validate_compose_config(config)
+
+    assert any("Dockerfile.voice" in issue for issue in issues)
+    assert any("persistent /model-cache" in issue for issue in issues)
+
+
+def test_deployment_config_rejects_unset_bilingual_voice_configuration():
+    config = _config()
+    del config["services"]["runtime-worker"]["environment"]["PLANET_TODAY_TTS_VOICE_BN"]
+
+    issues = validate_compose_config(config)
+
+    assert any("Bangla voice" in issue for issue in issues)
