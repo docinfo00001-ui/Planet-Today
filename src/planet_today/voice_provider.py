@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import os
-import shutil
+import re
 from functools import lru_cache
 from pathlib import Path
 from threading import Lock
@@ -151,11 +151,44 @@ def _write_validated_wav(*, waveform, sample_rate: int, language: str,
     }
 
 
+def _split_text_chunks(text: str, max_chars: int = 360) -> list[str]:
+    """Keep CPU model inputs bounded while preserving sentence order."""
+    sentences = [part.strip() for part in re.split(r"(?<=[.!?।])\\s+", text.strip()) if part.strip()]
+    chunks: list[str] = []
+    current = ""
+    for sentence in sentences or [text.strip()]:
+        pieces = [sentence]
+        if len(sentence) > max_chars:
+            words = sentence.split()
+            pieces, fragment = [], ""
+            for word in words:
+                candidate = f"{fragment} {word}".strip()
+                if fragment and len(candidate) > max_chars:
+                    pieces.append(fragment)
+                    fragment = word
+                else:
+                    fragment = candidate
+            if fragment:
+                pieces.append(fragment)
+        for piece in pieces:
+            candidate = f"{current} {piece}".strip()
+            if current and len(candidate) > max_chars:
+                chunks.append(current)
+                current = piece
+            else:
+                current = candidate
+    if current:
+        chunks.append(current)
+    return chunks
+
+
 def _generate_cpu_preview(*, text: str, language: str,
                           output_path: str | Path) -> dict:
+    segments = _split_text_chunks(text)
+    silence = np.zeros( int(0.18 * 22050), dtype=np.float32)
     if language == "bn":
         synthesizer = _load_bangla_vits()
-        waveform = synthesizer.tts(text)
+        generated_segments = [np.asarray(synthesizer.tts(segment)).squeeze() for segment in segments]
         sample_rate = 22050
         provider = "Bangladeshi Bangla VITS"
         voice = "bangladeshi-vits-female"
@@ -165,17 +198,27 @@ def _generate_cpu_preview(*, text: str, language: str,
         description = tokenizer(
             CPU_EN_VOICE_DESCRIPTION, return_tensors="pt"
         ).input_ids
-        prompt = tokenizer(text, return_tensors="pt").input_ids
-        with torch.inference_mode():
-            generated = model.generate(
-                input_ids=description, prompt_input_ids=prompt
-            )
-        waveform = generated.detach().cpu().numpy().squeeze()
+        generated_segments = []
+        for segment in segments:
+            prompt = tokenizer(segment, return_tensors="pt").input_ids
+            with torch.inference_mode():
+                generated = model.generate(
+                    input_ids=description, prompt_input_ids=prompt
+                )
+            generated_segments.append(generated.detach().cpu().numpy().squeeze())
         sample_rate = int(model.config.sampling_rate)
         provider = "Parler-TTS Mini v1"
         voice = "british-news-presenter"
     else:
         raise ValueError("language must be en or bn")
+    if sample_rate != 22050:
+        silence = np.zeros(int(0.18 * sample_rate), dtype=np.float32)
+    waveform_parts = []
+    for index, segment in enumerate(generated_segments):
+        if index:
+            waveform_parts.append(silence)
+        waveform_parts.append(np.asarray(segment).squeeze())
+    waveform = np.concatenate(waveform_parts)
     return _write_validated_wav(
         waveform=waveform, sample_rate=sample_rate, language=language,
         output_path=output_path, provider=provider, voice=voice, script=text,
