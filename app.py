@@ -611,10 +611,10 @@ with voice_tab:
                                 st.error("This voice sample file is missing or outside the approved folder.")
 
                 st.warning(
-                    "Listen to every full sample. Bangladeshi Bangla pronunciation and "
-                    "Modern RP/BBC-style English are NOT_VERIFIED until you approve the "
-                    "actual audio. Tell MAC the selected English and Bangla voice IDs; "
-                    "the final production profile will remain unchanged until then."
+                    "Your overall voice direction was previously approved. Siddhant (English) and "
+                    "Jahnavi (Bangla) remain the starting defaults. Listen to the actual "
+                    "Planet Today samples to verify pronunciation, accent and script fidelity; "
+                    "tell MAC only if you prefer a different candidate. No sample is published."
                 )
         if st.button("Refresh voice audition status", key="refresh_voice_audition"):
             st.rerun()
