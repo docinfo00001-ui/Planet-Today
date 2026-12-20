@@ -303,12 +303,18 @@ def build_worker(database_path: str | Path, worker_id: str | None = None, *,
         retry_delay_seconds=60,
     )
     if extension_registry is not None:
-        from planet_today.runtime_task_registry import RuntimeTaskHandlerRegistry
-        if not isinstance(extension_registry, RuntimeTaskHandlerRegistry):
-            raise TypeError("extension_registry must be a RuntimeTaskHandlerRegistry")
-        # Add extensions only after all safety-critical built-ins are registered.
-        # Registry collision checks prevent overriding editorial/research/production gates.
-        extension_registry.extend(worker.handlers)
+        from planet_today.runtime_task_registry import (
+            RuntimeTaskHandlerRegistry,
+            runtime_task_registry_from_extensions,
+        )
+        if isinstance(extension_registry, RuntimeTaskHandlerRegistry):
+            runtime_registry = extension_registry
+        else:
+            # Bridge the P1 contract/capability registry to real worker task types.
+            runtime_registry = runtime_task_registry_from_extensions(extension_registry)
+        # Built-ins are already installed; collisions fail closed and cannot
+        # replace editorial, research, parity or production safety gates.
+        runtime_registry.extend(worker.handlers)
     return worker
 
 
