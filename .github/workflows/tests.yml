@@ -3,7 +3,7 @@ name: Python tests
 on:
   workflow_dispatch:
   push:
-    branches: [main, integration/production-readiness-all-stages, integrate/day1-12-single-newsroom, stage-13-youtube-api-foundation, stage-14-youtube-operations-publishing, stage-15-analytics-monetization, stage-16-18-deployment-reliability-launch]
+    branches: [main, integration/production-readiness-all-stages, integrate/day1-12-single-newsroom, stage-13-youtube-api-foundation, stage-14-youtube-operations-publishing, stage-15-analytics-monetization, stage-16-18-deployment-reliability-launch, feat/p2-runtime-worker-registry-wiring]
   pull_request:
     branches: [main, integration/production-readiness-all-stages]
 
