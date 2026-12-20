@@ -1,4 +1,5 @@
 import json
+import zipfile
 from pathlib import Path
 
 from scripts.generate_maya_voice_auditions import (
@@ -41,3 +42,8 @@ def test_audition_set_generates_six_candidates_per_language_and_review_manifest(
 
     saved = json.loads((tmp_path / "voice-audition-manifest.json").read_text(encoding="utf-8"))
     assert saved["candidate_count"] == 12
+    with zipfile.ZipFile(manifest["archive_path"]) as archive:
+        bundled = json.loads(archive.read("voice-audition-manifest.json").decode("utf-8"))
+        for language_outputs in bundled["outputs"].values():
+            for item in language_outputs.values():
+                assert not Path(item["path"]).is_absolute()
