@@ -22,7 +22,7 @@ def write_worker_heartbeat(path: str | Path, *, now: float, consecutive_errors: 
     """Atomically publish loop liveness for the container health probe."""
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
-    temporary = target.with_name(target.name + ".tmp")
+    temporary = target.with_name(f"{target.name}.{os.getpid()}.{threading.get_ident()}.tmp")
     temporary.write_text(json.dumps({
         "heartbeat_at": now,
         "consecutive_errors": consecutive_errors,
