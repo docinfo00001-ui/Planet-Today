@@ -237,7 +237,7 @@ def enqueue_approved_production_tasks(connection, store: RuntimeTaskStore, *,
                 now=now,
                 max_attempts=2,
             )
-        queued["voice_mode"] = selected_mode
+        queued["voice_mode"] = queued.get("payload", {}).get("voice_mode", selected_mode)
         results.append(queued)
     return results
 
