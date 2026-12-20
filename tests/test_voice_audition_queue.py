@@ -75,7 +75,7 @@ def test_worker_refuses_to_claim_tasks_when_required_voice_runtime_is_unavailabl
     import scripts.runtime_worker as runtime_worker
 
     monkeypatch.setenv("PLANET_TODAY_REQUIRE_VOICE_RUNTIME", "1")
-    monkeypatch.setattr(runtime_worker, "check_voice_runtime", lambda: False)
+    monkeypatch.setattr(runtime_worker, "check_voice_runtime", lambda **kwargs: False)
 
     assert runtime_worker.ensure_voice_runtime_ready() is False
 
@@ -86,7 +86,7 @@ def test_worker_voice_runtime_requirement_is_opt_in_outside_production_compose(m
     monkeypatch.delenv("PLANET_TODAY_REQUIRE_VOICE_RUNTIME", raising=False)
     monkeypatch.setattr(
         runtime_worker, "check_voice_runtime",
-        lambda: (_ for _ in ()).throw(AssertionError("must not inspect GPU when not required")),
+        lambda **kwargs: (_ for _ in ()).throw(AssertionError("must not inspect GPU when not required")),
     )
 
     assert runtime_worker.ensure_voice_runtime_ready() is None
