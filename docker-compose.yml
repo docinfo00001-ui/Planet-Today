@@ -22,6 +22,7 @@ services:
       PLANET_TODAY_OUTPUT_DIR: /data/outputs
       PLANET_TODAY_ACCESS_PASSWORD: ${PLANET_TODAY_ACCESS_PASSWORD:?Set a private access password in the host environment}
       PLANET_TODAY_LLM_API_KEY: ${PLANET_TODAY_LLM_API_KEY:-}
+      PLANET_TODAY_WORKER_HEARTBEAT: /data/runtime-worker-heartbeat.json
       HOME: /tmp
     volumes:
       - newsroom_data:/data
