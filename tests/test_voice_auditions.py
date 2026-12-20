@@ -24,6 +24,7 @@ def test_audition_set_generates_six_candidates_per_language_and_review_manifest(
     assert manifest["review_status"] == "AWAITING_OWNER_LISTENING_REVIEW"
     assert manifest["publication_status"] == "NOT_PUBLISHED"
     assert manifest["owner_voice_selection_required"] is True
+    assert Path(manifest["archive_path"]).is_file()
     assert manifest["accent_status"]["bangladesh_standard_bangla"] == "NOT_VERIFIED"
     assert manifest["accent_status"]["modern_rp_british_english"] == "NOT_VERIFIED"
 
