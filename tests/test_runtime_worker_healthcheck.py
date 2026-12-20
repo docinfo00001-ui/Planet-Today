@@ -123,3 +123,59 @@ def test_worker_health_fails_closed_for_corrupt_database(tmp_path):
     }), encoding="utf-8")
 
     assert check_worker_health(str(database), str(heartbeat), now=110.0) is False
+
+
+def _ready_voice_runtime():
+    return {
+        "maya_module_available": True,
+        "torch_available": True,
+        "soundfile_available": True,
+        "ffmpeg_available": True,
+        "cuda_available": True,
+        "cuda_runtime_version": "12.8",
+        "gpu_memory_gib": 12.0,
+    }
+
+
+def test_voice_runtime_health_requires_maya_cuda_wav_ffmpeg_and_vram():
+    from scripts.runtime_worker_healthcheck import check_voice_runtime
+
+    assert check_voice_runtime(lambda: _ready_voice_runtime()) is True
+
+    for key, value in (
+        ("maya_module_available", False),
+        ("soundfile_available", False),
+        ("ffmpeg_available", False),
+        ("cuda_available", False),
+        ("cuda_runtime_version", "12.1"),
+        ("gpu_memory_gib", 9.9),
+    ):
+        runtime = _ready_voice_runtime()
+        runtime[key] = value
+        assert check_voice_runtime(lambda runtime=runtime: runtime) is False
+
+
+def test_worker_health_can_require_voice_runtime(tmp_path):
+    from planet_today.runtime_queue import RuntimeTaskStore
+
+    database = tmp_path / "worker-voice-health.sqlite3"
+    RuntimeTaskStore(database)
+    heartbeat = tmp_path / "worker-heartbeat.json"
+    heartbeat.write_text(json.dumps({
+        "heartbeat_at": 100.0,
+        "consecutive_errors": 0,
+        "last_status": "IDLE",
+    }), encoding="utf-8")
+
+    assert check_worker_health(
+        str(database), str(heartbeat), now=110.0,
+        require_voice_runtime=True,
+        voice_runtime_inspector=lambda: _ready_voice_runtime(),
+    ) is True
+    runtime = _ready_voice_runtime()
+    runtime["cuda_available"] = False
+    assert check_worker_health(
+        str(database), str(heartbeat), now=110.0,
+        require_voice_runtime=True,
+        voice_runtime_inspector=lambda: runtime,
+    ) is False
