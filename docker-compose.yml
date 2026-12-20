@@ -90,7 +90,7 @@ services:
     healthcheck:
       test: ["CMD", "python", "scripts/runtime_worker_healthcheck.py"]
       interval: 30s
-      timeout: 10s
+      timeout: 20s
       retries: 3
       start_period: 120s
     networks:
