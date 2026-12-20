@@ -31,7 +31,7 @@ ENV PLANET_TODAY_DB_PATH=/data/planet_today.sqlite3 \
     PLANET_TODAY_OUTPUT_DIR=/data/outputs \
     HOME=/home/planet \
     HF_HOME=/model-cache \
-    HUGGINGFACE_HUB_CACHE=/model-cache/hub \
+    HF_HUB_CACHE=/model-cache/hub \
     TRANSFORMERS_CACHE=/model-cache/transformers \
     HF_HUB_DISABLE_TELEMETRY=1
 
