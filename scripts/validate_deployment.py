@@ -120,8 +120,10 @@ def validate_compose_config(config: dict) -> list[str]:
         if "/model-cache" not in _mount_targets(worker) or "voice_model_cache" not in _mount_sources(worker):
             issues.append("runtime-worker persistent /model-cache volume is missing")
         environment = _environment(worker)
-        if environment.get("HF_HOME") != "/model-cache":
+        if environment.get("HF_HOME") != "/model-cache" or environment.get("HF_HUB_CACHE") != "/model-cache/hub":
             issues.append("runtime-worker must persist Hugging Face model cache at /model-cache")
+        if environment.get("HOME") != "/tmp":
+            issues.append("runtime-worker HOME must use writable tmpfs, not the read-only container filesystem")
         if not str(environment.get("PLANET_TODAY_TTS_VOICE_EN", "")).strip():
             issues.append("runtime-worker English voice must be configured")
         if not str(environment.get("PLANET_TODAY_TTS_VOICE_BN", "")).strip():
