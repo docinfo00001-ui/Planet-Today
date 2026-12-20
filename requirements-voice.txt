@@ -1,0 +1,5 @@
+# Optional NVIDIA/CUDA voice runtime. Do not install in the CPU-only newsroom image.
+# The official Maya engine pins torch 2.8.0 / CUDA 12.8 and Python 3.10–3.12.
+--extra-index-url https://download.pytorch.org/whl/cu128
+-r requirements.txt
+maya3[server] @ git+https://github.com/MayaResearch/maya2-native.git@c6b376868e268551d065c4206193e96257bef4a1
