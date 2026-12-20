@@ -22,8 +22,8 @@ services:
       PLANET_TODAY_OUTPUT_DIR: /data/outputs
       PLANET_TODAY_ACCESS_PASSWORD: ${PLANET_TODAY_ACCESS_PASSWORD:?Set a private access password in the host environment}
       PLANET_TODAY_LLM_API_KEY: ${PLANET_TODAY_LLM_API_KEY:-}
-      PLANET_TODAY_WORKER_HEARTBEAT: /data/runtime-worker-cpu-heartbeat.json
-      PLANET_TODAY_CPU_WORKER_HEARTBEAT: /data/runtime-worker-cpu-heartbeat.json
+      PLANET_TODAY_WORKER_HEARTBEAT: /data/runtime-worker-heartbeat.json
+      PLANET_TODAY_CPU_WORKER_HEARTBEAT: /data/runtime-worker-heartbeat.json
       PLANET_TODAY_GPU_WORKER_HEARTBEAT: /data/runtime-worker-gpu-heartbeat.json
       HOME: /tmp
     volumes:
@@ -117,8 +117,8 @@ services:
       PLANET_TODAY_REQUIRE_VOICE_RUNTIME: "1"
       PLANET_TODAY_WORKER_MODE: cpu
       PLANET_TODAY_CPU_TTS_THREADS: ${PLANET_TODAY_CPU_TTS_THREADS:-2}
-      PLANET_TODAY_CPU_WORKER_HEARTBEAT: /data/runtime-worker-cpu-heartbeat.json
-      PLANET_TODAY_WORKER_HEARTBEAT: /data/runtime-worker-cpu-heartbeat.json
+      PLANET_TODAY_CPU_WORKER_HEARTBEAT: /data/runtime-worker-heartbeat.json
+      PLANET_TODAY_WORKER_HEARTBEAT: /data/runtime-worker-heartbeat.json
       HOME: /tmp
       HF_HOME: /model-cache
       HF_HUB_CACHE: /model-cache/hub
