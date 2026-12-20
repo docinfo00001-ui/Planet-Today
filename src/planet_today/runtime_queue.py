@@ -7,7 +7,7 @@ import uuid
 import threading
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 class RuntimeTaskStore:
     def __init__(self, database_path: str | Path):
@@ -185,7 +185,9 @@ class RuntimeTaskStore:
 class RuntimeWorker:
     """One-shot worker. Call run_once from a supervised scheduler/process."""
     def __init__(self, store: RuntimeTaskStore, worker_id: str, handlers: dict[str, Any],
-                 *, lease_seconds: int = 300, retry_delay_seconds: int = 30):
+                 *, lease_seconds: int = 300, retry_delay_seconds: int = 30,
+                 heartbeat_interval_seconds: float | None = None,
+                 heartbeat_callback: Callable[[], None] | None = None):
         if not worker_id.strip():
             raise ValueError("worker_id is required")
         self.store=store
@@ -193,6 +195,12 @@ class RuntimeWorker:
         self.handlers=handlers
         self.lease_seconds=lease_seconds
         self.retry_delay_seconds=retry_delay_seconds
+        self.heartbeat_interval_seconds = (
+            max(5.0, lease_seconds / 3)
+            if heartbeat_interval_seconds is None
+            else max(0.01, float(heartbeat_interval_seconds))
+        )
+        self.heartbeat_callback = heartbeat_callback
 
     def run_once(self, *, now: float) -> dict:
         task=self.store.claim_next(self.worker_id,now=now,lease_seconds=self.lease_seconds)
@@ -215,7 +223,7 @@ class RuntimeWorker:
             return now + (time.monotonic() - started_monotonic)
 
         def keep_lease_alive():
-            interval = max(0.1, self.lease_seconds / 3)
+            interval = self.heartbeat_interval_seconds
             while not stop_heartbeat.wait(interval):
                 current_time = lease_now()
                 try:
@@ -228,6 +236,12 @@ class RuntimeWorker:
                 if not renewed:
                     lease_lost.set()
                     return
+                if self.heartbeat_callback is not None:
+                    try:
+                        self.heartbeat_callback()
+                    except Exception:
+                        # A status-file failure must not invalidate a renewed task lease.
+                        pass
 
         heartbeat = threading.Thread(
             target=keep_lease_alive, name=f"lease-{task['task_id'][:8]}", daemon=True
