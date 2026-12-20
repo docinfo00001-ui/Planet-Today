@@ -24,6 +24,7 @@ from planet_today.source_registry import (
 from planet_today.production_ui import collect_review_artifacts, should_offer_retry
 from planet_today.runtime_queue import RuntimeTaskStore
 from scripts.runtime_worker import enqueue_approved_production_tasks, enqueue_voice_audition_task
+from scripts.runtime_worker_healthcheck import read_voice_worker_status
 
 st.set_page_config(page_title="Planet Today Newsroom", page_icon="🌍", layout="wide")
 st.title("🌍 Planet Today")
@@ -528,6 +529,19 @@ with voice_tab:
         "This requires the NVIDIA CUDA voice-worker to be online. Accent quality is not "
         "automatically approved, and these samples are never published."
     )
+    voice_worker_status = read_voice_worker_status(
+        os.environ.get("PLANET_TODAY_WORKER_HEARTBEAT", "/data/runtime-worker-heartbeat.json")
+    )
+    voice_worker_ready = voice_worker_status["ready"]
+    if voice_worker_ready:
+        st.success(
+            f"GPU voice worker ready · heartbeat {voice_worker_status['age_seconds']}s ago"
+        )
+    else:
+        st.warning(
+            "GPU voice worker is not ready or its heartbeat is stale. The audition button "
+            "stays disabled until the pinned Maya/CUDA runtime is healthy."
+        )
     previous_voice_task_id = st.session_state.get("last_voice_audition_task_id")
     previous_voice_task = runtime_store.get(previous_voice_task_id) if previous_voice_task_id else None
     voice_task_active = bool(
@@ -538,7 +552,7 @@ with voice_tab:
         "Generate 12 voice audition samples",
         type="primary",
         key="generate_voice_auditions",
-        disabled=voice_task_active,
+        disabled=voice_task_active or not voice_worker_ready,
     ):
         queued = enqueue_voice_audition_task(
             runtime_store,
