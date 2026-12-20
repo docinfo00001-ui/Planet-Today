@@ -1,0 +1,66 @@
+"""Single Day 1–12 review-gated newsroom production workflow."""
+from __future__ import annotations
+from pathlib import Path
+from planet_today.captions import generate_srt_captions
+from planet_today.production_pipeline import prepare_production_preview
+from planet_today.quality_control import inspect_media_package
+from planet_today.video_assembly import assemble_video
+
+
+def run_approved_newsroom_workflow(connection, draft_id: str, output_dir: str | Path,
+                                   *, tts_engine=None, ffmpeg: str | None = None,
+                                   ffprobe: str | None = None) -> dict:
+    """Run approved bilingual script → graphics/voice → captions → MP4 → technical QC."""
+    root = Path(output_dir)
+    preview = prepare_production_preview(connection, draft_id, root, tts_engine=tts_engine)
+    result = {"draft_id": draft_id, "status": preview["status"], "preview": preview,
+              "captions": {}, "videos": {}, "quality_control": {},
+              "publication_status": "NOT_PUBLISHED", "owner_approval_required": True}
+    if preview["status"] != "PREVIEW_READY":
+        result["status"] = "BLOCKED_AUDIO"
+        result["blockers"] = preview.get("audio_errors", {})
+        return result
+
+    for language in ("en", "bn"):
+        try:
+            import cairosvg
+            import soundfile as sf
+            audio = preview["assets"]["audio"][language]
+            visual = preview["assets"]["visuals"][language]
+            png_path = root / f"{draft_id}-{language}-title.png"
+            cairosvg.svg2png(url=visual["path"], write_to=str(png_path),
+                             output_width=1280, output_height=720)
+            duration = float(sf.info(audio["path"]).duration)
+            captions = generate_srt_captions(
+                preview["language_versions"][language]["narration"], duration, language,
+                root / f"{draft_id}-{language}.srt",
+            )
+            video = assemble_video(
+                image_path=png_path, audio_path=audio["path"],
+                captions_path=captions["path"], output_path=root / f"{draft_id}-{language}-preview.mp4",
+                language=language, editorial_approved=True, ffmpeg=ffmpeg,
+            )
+            version = preview["language_versions"][language]
+            qc = inspect_media_package(
+                video_path=video["path"], language=language, script_text=version["narration"],
+                source_ids=[item["source_id"] for item in version["sources"]],
+                captions_language=language, captions_path=captions["path"],
+                owner_approved=False, ffprobe=ffprobe,
+            )
+            result["captions"][language] = captions
+            result["videos"][language] = video
+            result["quality_control"][language] = qc
+        except Exception as exc:
+            # Fail closed for this language. Keep the other language's preview for
+            # diagnosis, but never mark the bilingual package review-ready.
+            result["status"] = "BLOCKED_MEDIA"
+            result.setdefault("blockers", {})[language] = f"{type(exc).__name__}: {exc}"
+
+    if result["status"] != "BLOCKED_MEDIA":
+        if set(result["videos"]) != {"en", "bn"}:
+            result["status"] = "BLOCKED_MEDIA"
+        elif any(item["status"] != "PASS" for item in result["quality_control"].values()):
+            result["status"] = "BLOCKED_QC"
+        else:
+            result["status"] = "REVIEW_REQUIRED"
+    return result
