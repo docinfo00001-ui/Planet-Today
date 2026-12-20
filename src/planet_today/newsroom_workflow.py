@@ -65,12 +65,16 @@ def _write_review_manifest(root: Path, result: dict) -> dict:
 
 
 def run_approved_newsroom_workflow(connection, draft_id: str, output_dir: str | Path,
-                                   *, tts_engine=None, ffmpeg: str | None = None,
+                                   *, tts_engine=None, voice_mode: str = "auto",
+                                   ffmpeg: str | None = None,
                                    ffprobe: str | None = None) -> dict:
     """Run approved bilingual script → graphics/voice → captions → MP4 → technical QC."""
     root = Path(output_dir)
-    preview = prepare_production_preview(connection, draft_id, root, tts_engine=tts_engine)
+    preview = prepare_production_preview(
+        connection, draft_id, root, tts_engine=tts_engine, voice_mode=voice_mode
+    )
     result = {"draft_id": draft_id, "status": preview["status"], "preview": preview,
+              "voice_mode": preview.get("voice_mode", voice_mode),
               "captions": {}, "videos": {}, "quality_control": {},
               "publication_status": "NOT_PUBLISHED", "owner_approval_required": True}
     if preview["status"] != "PREVIEW_READY":
