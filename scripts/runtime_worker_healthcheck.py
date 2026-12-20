@@ -6,6 +6,8 @@ import os
 import sqlite3
 import sys
 import time
+import shutil
+from importlib.util import find_spec
 from pathlib import Path
 
 
@@ -63,8 +65,24 @@ def check_worker_health(
         return False
 
 
-def check_voice_runtime(runtime_inspector=None) -> bool:
-    """Require the pinned Maya runtime, WAV/FFmpeg dependencies and usable CUDA GPU."""
+def check_cpu_voice_runtime() -> bool:
+    """Check CPU TTS dependencies without downloading multi-gigabyte model weights."""
+    try:
+        required = ("torch", "TTS", "parler_tts", "transformers", "huggingface_hub", "soundfile")
+        return all(find_spec(module) is not None for module in required) and shutil.which("ffmpeg") is not None
+    except (ImportError, ValueError):
+        return False
+
+
+def check_voice_runtime(runtime_inspector=None, *, mode: str | None = None) -> bool:
+    """Check the requested local provider; auto accepts compatible GPU or CPU runtime."""
+    selected = (mode or os.environ.get("PLANET_TODAY_WORKER_MODE", "auto")).strip().lower()
+    if selected not in {"auto", "gpu", "cpu"}:
+        return False
+    cpu_ready = check_cpu_voice_runtime
+    if selected == "cpu":
+        return cpu_ready()
+    gpu_ready = False
     try:
         if runtime_inspector is None:
             from scripts.verify_maya_runtime import inspect_runtime
@@ -72,7 +90,7 @@ def check_voice_runtime(runtime_inspector=None) -> bool:
         runtime = runtime_inspector()
         cuda_version = str(runtime.get("cuda_runtime_version") or "")
         gpu_memory = runtime.get("gpu_memory_gib")
-        return bool(
+        gpu_ready = bool(
             runtime.get("maya_module_available")
             and runtime.get("torch_available")
             and runtime.get("soundfile_available")
@@ -83,7 +101,8 @@ def check_voice_runtime(runtime_inspector=None) -> bool:
             and gpu_memory >= 10.0
         )
     except Exception:
-        return False
+        gpu_ready = False
+    return gpu_ready if selected == "gpu" else (gpu_ready or cpu_ready())
 
 
 def read_voice_worker_status(heartbeat_path: str | Path, *, now: float | None = None,
@@ -105,6 +124,7 @@ def read_voice_worker_status(heartbeat_path: str | Path, *, now: float | None = 
             "ready": ready,
             "age_seconds": round(age, 1) if age >= 0 else None,
             "last_status": heartbeat.get("last_status", "UNKNOWN"),
+            "voice_runtime_mode": heartbeat.get("voice_runtime_mode", "unknown"),
         }
     except (OSError, ValueError, TypeError, KeyError, json.JSONDecodeError):
         return {"ready": False, "age_seconds": None, "last_status": "UNKNOWN"}
