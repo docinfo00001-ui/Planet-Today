@@ -47,7 +47,7 @@ docker compose exec runtime-worker python scripts/verify_maya_runtime.py --run-i
 
 This creates one short English and one Bangla sample using the configured defaults. It is not a quality pass.
 
-If the production GPU host is not yet provisioned, the owner can generate the same 12 audition samples in a temporary **Free-only** Colab session using [Planet_Today_Free_Voice_Audition_Colab.ipynb](https://colab.research.google.com/github/docinfo00001-ui/Planet-Today/blob/feat/p2-voice-pipeline-completion/notebooks/Planet_Today_Free_Voice_Audition_Colab.ipynb). Stop if Colab does not offer a free NVIDIA GPU with at least 10 GiB VRAM; do not upgrade or buy credits. This is only for audition/review, not 24/7 production.
+If the production GPU host is not yet provisioned, the owner can generate the same 12 audition samples in a temporary **Free-only** Colab session using [Planet_Today_Free_Voice_Audition_Colab.ipynb](https://colab.research.google.com/github/docinfo00001-ui/Planet-Today/blob/feat/p2-voice-pipeline-completion/notebooks/Planet_Today_Free_Voice_Audition_Colab.ipynb). Stop if Colab does not offer a free NVIDIA GPU with at least 10 GiB VRAM; do not upgrade or buy credits. This is only for audition/review, not 24/7 production. For an exact, editorially approved bilingual story script, the [free Colab production TTS notebook](https://colab.research.google.com/github/docinfo00001-ui/Planet-Today/blob/feat/p2-voice-pipeline-completion/notebooks/Planet_Today_Free_Bilingual_TTS_Colab.ipynb) also pins the same engine/checkpoint, verifies the exact script hashes, applies technical WAV checks, and returns review-only files. It does not publish.
 
 To compare six trained voice candidates per language (12 clips total) on the persistent GPU host:
 
