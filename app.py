@@ -17,6 +17,7 @@ from planet_today.ai_script_drafts import (
 from planet_today.database import connect_database, initialize_database
 from planet_today.editorial_selection import record_editorial_decision
 from planet_today.llm_provider import call_configured_model
+from planet_today.production_pipeline import prepare_production_preview
 from planet_today.research_subsystem import (
     list_research_briefs, review_research_brief, run_live_research_cycle,
 )
@@ -26,7 +27,7 @@ from planet_today.source_registry import list_feeds, register_feed, review_feed
 st.set_page_config(page_title="Planet Today Newsroom", page_icon="🌍", layout="wide")
 st.title("🌍 Planet Today")
 st.caption("The World. Today. Tomorrow.  |  Bilingual AI Newsroom — Private Beta")
-st.info("AI outputs are drafts. Human editorial approval is mandatory. This beta does not create videos or publish to YouTube.")
+st.info("AI outputs remain drafts until editor approval. Production Studio creates unpublished bilingual preview assets; owner release approval and YouTube publishing are separate and disabled.")
 
 def secret_value(name: str) -> str:
     value = os.environ.get(name, "")
@@ -66,7 +67,7 @@ def run_model(prompt: str) -> str:
         raise RuntimeError("PLANET_TODAY_LLM_API_KEY is not configured in deployment secrets.")
     return call_configured_model(prompt)
 
-sources_tab, newsroom_tab, drafts_tab = st.tabs(["1 · Sources", "2 · Research desk", "3 · Script review"])
+sources_tab, newsroom_tab, drafts_tab, production_tab = st.tabs(["1 · Sources", "2 · Research desk", "3 · Script review", "4 · Production Studio"])
 
 with sources_tab:
     st.subheader("Reviewed RSS sources")
@@ -252,6 +253,57 @@ with drafts_tab:
                 st.download_button("Download bilingual script JSON", data=json.dumps(script, ensure_ascii=False, indent=2),
                                    file_name=f"planet-today-{draft['draft_id']}.json", mime="application/json")
 
+
+with production_tab:
+    st.subheader("Bilingual production pipeline")
+    st.caption("Research approval → editorial selection → bilingual script + fact parity → graphics → voice → timed captions → MP4 → QC. Nothing is published.")
+    approved_drafts = [draft for draft in list_ai_script_drafts(db)
+                       if draft["status"] == "APPROVED_FOR_PRODUCTION"]
+    if not approved_drafts:
+        st.info("No production-approved scripts yet. Complete Day 8 parity review, then approve a script in Script review.")
+    for draft in approved_drafts:
+        with st.container(border=True):
+            st.write(f"**{draft['draft_id']}**")
+            st.caption(f"Brief: {draft['brief_id']} · Status: {draft['status']}")
+            output_dir = Path("artifacts/production") / draft["draft_id"]
+            if st.button("Run complete bilingual production preview", key=f"produce_{draft['draft_id']}", type="primary"):
+                try:
+                    result = prepare_production_preview(db, draft["draft_id"], output_dir)
+                    st.session_state[f"production_result_{draft['draft_id']}"] = result
+                except Exception as exc:
+                    st.error(f"Production pipeline failed: {type(exc).__name__}: {exc}")
+            result = st.session_state.get(f"production_result_{draft['draft_id']}")
+            if result:
+                st.write(f"**Pipeline status:** {result['status']}")
+                st.write(f"**Publication:** {result['publication_status']}")
+                if result.get("audio_errors"):
+                    st.warning("Voice stage blocked: " + json.dumps(result["audio_errors"], ensure_ascii=False))
+                if result.get("video_errors"):
+                    st.warning("Video/QC stage blocked: " + json.dumps(result["video_errors"], ensure_ascii=False))
+                for language in ("en", "bn"):
+                    st.markdown("**English**" if language == "en" else "**বাংলা**")
+                    assets = result["assets"]
+                    for kind, label in (("visuals", "Title graphic"), ("audio", "Voice WAV"),
+                                        ("captions", "Caption SRT"), ("videos", "MP4 preview")):
+                        item = assets.get(kind, {}).get(language)
+                        if item and Path(item["path"]).is_file():
+                            file_path = Path(item["path"])
+                            st.download_button(
+                                f"Download {label} · {language.upper()}",
+                                data=file_path.read_bytes(), file_name=file_path.name,
+                                mime=("video/mp4" if kind == "videos" else
+                                      "audio/wav" if kind == "audio" else
+                                      "application/x-subrip" if kind == "captions" else "image/svg+xml"),
+                                key=f"download_{kind}_{language}_{draft['draft_id']}",
+                            )
+                    if language in result.get("quality_control", {}):
+                        st.write("QC:", result["quality_control"][language])
+                manifest = output_dir / f"{draft['draft_id']}-preview-manifest.json"
+                if manifest.is_file():
+                    st.download_button("Download production manifest", data=manifest.read_bytes(),
+                                       file_name=manifest.name, mime="application/json",
+                                       key=f"manifest_{draft['draft_id']}")
+
 st.divider()
-st.caption("Private beta · Groq model access is controlled by the configured API key. SQLite storage on free hosting may be ephemeral. No audio/video generation, YouTube upload, scheduled publishing, or 24/7 reliability is claimed.")
+st.caption("Private beta · Groq model access is controlled by the configured API key. SQLite storage on free hosting may be ephemeral. Real Maya audio and FFmpeg rendering depend on compatible runtime dependencies; YouTube upload, scheduled publishing, and 24/7 reliability remain disabled/unverified.")
 db.close()
