@@ -1,7 +1,7 @@
 """Fail-closed registry for versioned agent, stage and provider extensions."""
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -46,9 +46,13 @@ class ExtensionRegistry:
         *,
         approved_capabilities: set[str] | frozenset[str] = frozenset(),
         contract_version: str = CONTRACT_VERSION,
+        approval_verifier: Callable[[PublicationApproval, Mapping[str, Any]], bool] | None = None,
     ) -> None:
         self._approved_capabilities = frozenset(approved_capabilities)
         self._contract_version = contract_version
+        # Only the trusted host may inject this verifier after authenticating
+        # the owner. Extensions and UI payloads must never supply the verifier.
+        self._approval_verifier = approval_verifier
         self._extensions: dict[str, _RegisteredExtension] = {}
 
     def _validate_activation(
@@ -183,6 +187,16 @@ class ExtensionRegistry:
             raise PermissionError("Owner approval does not match the exact package fingerprint")
         if owner_approval.channel_id != package.get("channel_id"):
             raise PermissionError("Owner approval does not match the target channel")
+        if self._approval_verifier is None:
+            raise PermissionError(
+                "A trusted host approval verifier is required for channel publication"
+            )
+        try:
+            verified = self._approval_verifier(owner_approval, dict(package))
+        except Exception as exc:
+            raise PermissionError("Host owner-approval verification failed") from exc
+        if verified is not True:
+            raise PermissionError("Host verifier rejected the owner approval")
         result = entry.instance.publish(dict(package), owner_approval, dict(entry.config))
         if not isinstance(result, Mapping):
             raise TypeError("Channel integrations must return a mapping")
