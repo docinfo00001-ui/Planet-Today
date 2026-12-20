@@ -1,5 +1,5 @@
 # Dedicated CUDA image for the durable newsroom runtime worker and Maya 2 Native TTS.
-# Requires a host NVIDIA driver compatible with CUDA 12.8 and an NVIDIA GPU with >=8 GiB VRAM.
+# Requires a host NVIDIA driver compatible with CUDA 12.8 and an NVIDIA GPU with >=10 GiB VRAM (12 GiB recommended).
 FROM nvidia/cuda:12.8.1-runtime-ubuntu24.04
 
 ENV DEBIAN_FRONTEND=noninteractive \
