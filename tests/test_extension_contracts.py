@@ -200,7 +200,7 @@ def test_channel_extension_rejects_unverified_owner_identity():
         approved=True,
     )
 
-    with pytest.raises(PermissionError, match="host verifier rejected"):
+    with pytest.raises(PermissionError, match="Host verifier rejected"):
         registry.publish_channel(
             "sample.channel",
             {"package_sha256": "abc123", "channel_id": "channel-1"},
