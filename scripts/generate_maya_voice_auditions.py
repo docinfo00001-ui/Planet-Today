@@ -74,9 +74,17 @@ def generate_audition_set(output_dir: str | Path, *, engine=None) -> dict:
             "candidate and select/reject each language independently."
         ),
     }
+    portable_outputs = {
+        language: {
+            voice: {**item, "path": Path(item["path"]).name}
+            for voice, item in language_outputs.items()
+        }
+        for language, language_outputs in outputs.items()
+    }
+    portable_manifest = {**manifest, "outputs": portable_outputs}
     manifest_path = root / "voice-audition-manifest.json"
     manifest_path.write_text(
-        json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8"
+        json.dumps(portable_manifest, ensure_ascii=False, indent=2), encoding="utf-8"
     )
     archive_path = root / "planet-today-voice-auditions.zip"
     with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
