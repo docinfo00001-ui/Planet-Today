@@ -96,7 +96,11 @@ def main(argv: list[str] | None = None, *, engine_factory: Callable | None = Non
     args = parser.parse_args(argv)
 
     runtime = inspect_runtime()
-    dependencies_ready = bool(\n        runtime["maya_module_available"] and runtime["torch_available"]\n        and runtime.get("soundfile_available", False)\n    )
+    dependencies_ready = bool(
+        runtime["maya_module_available"]
+        and runtime["torch_available"]
+        and runtime.get("soundfile_available", False)
+    )
     gpu_memory = runtime.get("gpu_memory_gib")
     gpu_memory_ready = isinstance(gpu_memory, (int, float)) and gpu_memory >= MIN_GPU_MEMORY_GIB
     inference_ready = bool(dependencies_ready and runtime["cuda_available"] and gpu_memory_ready)
@@ -167,7 +171,8 @@ def main(argv: list[str] | None = None, *, engine_factory: Callable | None = Non
             )
             report["samples"][language] = result
         report["ready"] = set(report["samples"]) == {"en", "bn"}
-        report["full_media_pipeline_ready"] = bool(runtime.get("ffmpeg_available", False))\n        report["review_status"] = "AWAITING_OWNER_LISTENING_REVIEW"
+        report["full_media_pipeline_ready"] = bool(runtime.get("ffmpeg_available", False))
+        report["review_status"] = "AWAITING_OWNER_LISTENING_REVIEW"
         report["publication_status"] = "NOT_PUBLISHED"
     except Exception as exc:
         report["ready"] = False
