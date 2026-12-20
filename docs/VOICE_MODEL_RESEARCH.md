@@ -14,8 +14,11 @@ Last reviewed: 2026-12-20
 - Model weights and inference engine are Apache-2.0; upstream components retain their own licenses, including Kyutai Mimi CC-BY-4.0. Preserve notices and attribution.
 - Reference runtime: Linux, Python 3.10–3.12, NVIDIA GPU, CUDA 12.8-compatible driver, at least 10 GiB VRAM to accommodate the published 9.2 GiB single-seat loading peak plus approximately 0.5 GiB CUDA context; 12 GiB or more is recommended.
 
-The Planet Today voice runtime pins upstream commit:
+The Planet Today voice runtime pins upstream engine commit:
 c6b376868e268551d065c4206193e96257bef4a1
+
+It also pins the reviewed Hugging Face checkpoint revision:
+76aedafc325fb72413569a0e15121d58ea2ac312
 
 ## Voice shortlist
 
