@@ -6,7 +6,7 @@ def _config():
         "volumes": {"voice_model_cache": {}},
         "services": {
             "volume-init": {
-                "command": "chown -R 10001:10001 /data /backups && chown 10001:10001 /model-cache",
+                "entrypoint": ["/bin/sh", "/app/scripts/init_volumes.sh"],
                 "volumes": [
                     "newsroom_data:/data",
                     "newsroom_backups:/backups",
