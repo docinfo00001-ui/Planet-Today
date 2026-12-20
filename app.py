@@ -29,7 +29,7 @@ from scripts.runtime_worker_healthcheck import read_voice_worker_status
 st.set_page_config(page_title="Planet Today Newsroom", page_icon="🌍", layout="wide")
 st.title("🌍 Planet Today")
 st.caption("The World. Today. Tomorrow.  |  Bilingual AI Newsroom — Private Beta")
-st.info("AI outputs are drafts. Approved scripts can generate review-only bilingual MP4 previews when the Maya 2 Native runtime is available. Human editorial approval is mandatory; this app never auto-publishes to YouTube.")
+st.info("AI outputs are drafts. Approved bilingual scripts can generate review-only MP4 previews using Auto (GPU when ready, otherwise CPU), GPU-only Maya, or CPU-only local TTS. Human editorial approval is mandatory; this app never auto-publishes to YouTube.")
 
 def secret_value(name: str) -> str:
     value = os.environ.get(name, "")
@@ -433,6 +433,21 @@ with drafts_tab:
 with production_tab:
     st.subheader("Day 1–12 · Single production workflow")
     st.caption("Approved research + selected story + approved bilingual script + Day 8 parity sign-off → visuals → voice → MP4 → technical QC. This workflow never publishes.")
+    voice_mode_label = st.selectbox(
+        "Voice execution mode",
+        ["Auto · GPU if ready, otherwise CPU", "GPU only · Maya", "CPU only · Free local models"],
+        index=0,
+        key="production_voice_execution_mode",
+    )
+    voice_mode = {
+        "Auto · GPU if ready, otherwise CPU": "auto",
+        "GPU only · Maya": "gpu",
+        "CPU only · Free local models": "cpu",
+    }[voice_mode_label]
+    st.caption(
+        "Auto routes to the GPU worker only when its live heartbeat is healthy; "
+        "otherwise the CPU worker receives the task. CPU inference can be slower and needs sufficient RAM."
+    )
     approved_drafts = [d for d in list_ai_script_drafts(db) if d["status"] == "APPROVED_FOR_PRODUCTION"]
     if not approved_drafts:
         st.info("No script is approved for production. Complete research approval, editorial selection, bilingual fact-parity review, and script approval first.")
@@ -458,12 +473,14 @@ with production_tab:
                     draft_id=chosen["draft_id"],
                     retry=is_retry,
                     previous_task_id=previous_task_ids[-1] if is_retry and previous_task_ids else None,
+                    voice_mode=voice_mode,
                 )
                 st.session_state["last_production_workflow"] = {
                     "draft_id": chosen["draft_id"],
                     "status": "QUEUED" if queued else "ALREADY_QUEUED_OR_BLOCKED",
                     "publication_status": "NOT_PUBLISHED",
                     "owner_approval_required": True,
+                    "voice_mode": queued[0].get("voice_mode", voice_mode) if queued else voice_mode,
                     "task_ids": [item["task_id"] for item in queued],
                 }
                 st.session_state["last_production_draft_id"] = chosen["draft_id"]
@@ -522,29 +539,39 @@ with production_tab:
 with voice_tab:
     st.subheader("Bilingual voice audition lab")
     st.caption(
-        "Generate 12 review-only samples: six English and six Bangla voice candidates. "
-        "The GPU worker creates the WAVs; listen here on your phone and download the ZIP."
+        "Generate 12 review-only Maya voice samples: six English and six Bangla candidates. "
+        "This audition pack is GPU-only; the main production workflow separately supports CPU fallback."
     )
     st.info(
         "This requires the NVIDIA CUDA voice-worker to be online. Accent quality is not "
         "automatically approved, and these samples are never published."
     )
     voice_worker_status = read_voice_worker_status(
-        os.environ.get("PLANET_TODAY_WORKER_HEARTBEAT", "/data/runtime-worker-heartbeat.json")
+        os.environ.get(
+            "PLANET_TODAY_GPU_WORKER_HEARTBEAT",
+            "/data/runtime-worker-gpu-heartbeat.json",
+        )
+    )
+    cpu_worker_status = read_voice_worker_status(
+        os.environ.get(
+            "PLANET_TODAY_CPU_WORKER_HEARTBEAT",
+            "/data/runtime-worker-cpu-heartbeat.json",
+        )
     )
     voice_worker_ready = voice_worker_status["ready"]
     if voice_worker_ready:
         st.success(
-            f"GPU voice worker ready · heartbeat {voice_worker_status['age_seconds']}s ago"
+            f"GPU/Maya voice worker ready · heartbeat {voice_worker_status['age_seconds']}s ago"
+        )
+    elif cpu_worker_status["ready"]:
+        st.info(
+            f"CPU voice worker ready · heartbeat {cpu_worker_status['age_seconds']}s ago. "
+            "Auto production mode will use CPU. Maya audition samples remain GPU-only."
         )
     else:
         st.warning(
-            "GPU voice worker is not ready or its heartbeat is stale. The audition button "
-            "stays disabled until the pinned Maya/CUDA runtime is healthy."
-        )
-        st.markdown(
-            "[Use the temporary Free-only Colab audition notebook](https://colab.research.google.com/github/docinfo00001-ui/Planet-Today/blob/feat/p2-voice-pipeline-completion/notebooks/Planet_Today_Free_Voice_Audition_Colab.ipynb) "
-            "if a free GPU with at least 10 GiB VRAM is available; do not upgrade to paid compute."
+            "Neither voice worker has a fresh healthy heartbeat. Production tasks will remain queued "
+            "until the selected CPU/GPU runtime is healthy."
         )
     previous_voice_task_id = st.session_state.get("last_voice_audition_task_id")
     previous_voice_task = runtime_store.get(previous_voice_task_id) if previous_voice_task_id else None
@@ -638,5 +665,5 @@ with voice_tab:
             st.rerun()
 
 st.divider()
-st.caption("Private beta · audio/video previews require a compatible Maya 2 Native runtime. No automatic YouTube upload or scheduled publishing is enabled. Production durability and 24/7 operation require the secured Docker host, persistent volumes, off-site backups and monitoring described in the runbook.")
+st.caption("Private beta · voice production supports Auto GPU→CPU, GPU-only Maya, and CPU-only local models. No automatic YouTube upload or scheduled publishing is enabled. Production durability and 24/7 operation require the secured Docker host, persistent volumes, off-site backups and monitoring described in the runbook.")
 db.close()
