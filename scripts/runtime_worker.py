@@ -12,6 +12,7 @@ import json
 import os
 import socket
 import time
+import threading
 import uuid
 from pathlib import Path
 
@@ -401,8 +402,19 @@ def run_forever(database_path: str | Path, *, poll_seconds: int = 5,
         "PLANET_TODAY_WORKER_HEARTBEAT", "/tmp/runtime-worker-heartbeat.json"
     ))
     consecutive_errors = 0
+
+    def refresh_worker_heartbeat():
+        write_worker_heartbeat(
+            heartbeat_path, now=time.time(),
+            consecutive_errors=consecutive_errors, last_status=last_status,
+            voice_runtime_ready=voice_runtime_ready,
+        )
+
+    worker.heartbeat_interval_seconds = 15.0
+    worker.heartbeat_callback = refresh_worker_heartbeat
     try:
         voice_runtime_ready = ensure_voice_runtime_ready()
+        last_status = "STARTING"
         while True:
             now = time.time()
             last_status = "IDLE"
