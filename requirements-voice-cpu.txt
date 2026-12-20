@@ -1,0 +1,12 @@
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.8.0+cpu
+torchaudio==2.8.0+cpu
+coqui-tts[bn]>=0.29,<0.30
+parler-tts==0.2.3
+transformers>=4.46,<5
+huggingface_hub>=0.26,<1
+soundfile>=0.12,<1
+numpy>=1.26,<3
+bangla==0.0.2
+bnnumerizer>=0.0.2
+bnunicodenormalizer>=0.0.7
