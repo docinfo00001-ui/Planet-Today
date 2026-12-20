@@ -2,7 +2,8 @@
 
 Only feeds explicitly reviewed and enabled by a human are scheduled. After a
 human approves and selects a brief, this worker may create unapproved bilingual
-script drafts. It never approves content, renders media, or publishes.
+script drafts, review-only voice auditions, and approval-gated production previews.
+It never approves content or publishes.
 """
 from __future__ import annotations
 
