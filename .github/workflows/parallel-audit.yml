@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main, integration/production-readiness-all-stages]
   push:
-    branches: [main, integration/production-readiness-all-stages]
+    branches: [main, integration/production-readiness-all-stages, feat/p2-runtime-worker-registry-wiring]
   workflow_dispatch:
   schedule:
     - cron: "23 3 * * 1"
