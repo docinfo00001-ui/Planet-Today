@@ -128,3 +128,9 @@ The earlier note above saying a separate GPU machine/service was not connected i
 - Current branch verification still needs exact-head CI, CUDA image build on the target host, live inference and owner listening approval. No audio is uploaded or published by these commands. Final video and public release still require separate explicit approval.
 
 Full technical instructions and current evidence boundaries are in docs/VOICE_OPERATIONS.md.
+
+## Voice audition UI and owner review — 2026-12-20
+
+The private newsroom includes a **5 · Voice lab** tab. Once the approved GPU worker is online, the owner can queue the 12-sample audition pack from an Android browser, listen to each WAV in the app, and download the ZIP. This avoids requiring command-line access on the owner's phone.
+
+The UI action queues a durable task; the dedicated GPU worker generates the samples and stores them on the shared persistent data volume. The app serves only files under the voice-audition directory. The task never changes the final production voice profile and never publishes. After listening, the owner tells MAC which English and Bangla voice IDs to configure; the exact production voice choice remains a separate owner acceptance.
