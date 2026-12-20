@@ -29,3 +29,8 @@ This extension-registry change set is synchronized with the current `integration
 ## Final integration sync — 2026-12-20
 
 The extension branch now also contains the latest main-synchronized production-readiness integration head `ed483042cd94f21a6762561a9cd9e88867523e49`, merged by `118912885a9694f0375bad376f4847b1ff61bbb6`. The two main-branch reports and the updated P1 evidence record were preserved. Fresh CI on this updated exact head is required before marking the branch review-ready.
+
+
+### P1 status record correction — 2026-12-20
+
+The latest integration head is now `0258cc96737991f554969f7aaefad9983a46266f`. It was merged into this branch by `0585531c2a246c0b41eee3266d7a5a40c7182be5`; the branch comparison remains 30 commits ahead and 0 behind. CI on this final synchronized state is required before review readiness.
