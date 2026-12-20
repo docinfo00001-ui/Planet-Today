@@ -69,3 +69,25 @@ def test_gpu_worker_generates_review_only_voice_audition_bundle(tmp_path, monkey
     assert result["result"]["owner_voice_selection_required"] is True
     assert generated == [output_root / "voice-auditions" / ("b" * 32)]
     assert store.get(queued["task_id"])["status"] == "COMPLETED"
+
+
+def test_worker_refuses_to_claim_tasks_when_required_voice_runtime_is_unavailable(monkeypatch):
+    import scripts.runtime_worker as runtime_worker
+
+    monkeypatch.setenv("PLANET_TODAY_REQUIRE_VOICE_RUNTIME", "1")
+    monkeypatch.setattr(runtime_worker, "check_voice_runtime", lambda: False)
+
+    with pytest.raises(RuntimeError, match="CUDA Maya voice runtime"):
+        runtime_worker.ensure_voice_runtime_ready()
+
+
+def test_worker_voice_runtime_requirement_is_opt_in_outside_production_compose(monkeypatch):
+    import scripts.runtime_worker as runtime_worker
+
+    monkeypatch.delenv("PLANET_TODAY_REQUIRE_VOICE_RUNTIME", raising=False)
+    monkeypatch.setattr(
+        runtime_worker, "check_voice_runtime",
+        lambda: (_ for _ in ()).throw(AssertionError("must not inspect GPU when not required")),
+    )
+
+    assert runtime_worker.ensure_voice_runtime_ready() is True
