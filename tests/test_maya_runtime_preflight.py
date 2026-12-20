@@ -119,10 +119,10 @@ def test_runtime_preflight_does_not_load_large_model_without_inference(tmp_path,
     assert report["cuda_available"] is False
 
 
-def test_runtime_preflight_rejects_gpu_below_eight_gib(tmp_path, monkeypatch, capsys):
-    monkeypatch.setattr(verifier, "inspect_runtime", lambda: ready_runtime(memory=7.9))
+def test_runtime_preflight_rejects_gpu_below_ten_gib(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(verifier, "inspect_runtime", lambda: ready_runtime(memory=9.9))
     result = verifier.main(["--run-inference"], engine_factory=lambda: object())
     assert result == 2
     report = json.loads(capsys.readouterr().out)
     assert report["ready"] is False
-    assert "8 GiB" in report["blocker"]
+    assert "10 GiB" in report["blocker"]
