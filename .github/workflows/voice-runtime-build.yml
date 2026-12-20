@@ -6,6 +6,9 @@ on:
     paths:
       - "Dockerfile.voice"
       - "requirements-voice.txt"
+      - "requirements.txt"
+      - "pyproject.toml"
+      - ".github/workflows/voice-runtime-build.yml"
       - "src/planet_today/maya_tts.py"
       - "src/planet_today/voice_profiles.py"
       - "scripts/verify_maya_runtime.py"
