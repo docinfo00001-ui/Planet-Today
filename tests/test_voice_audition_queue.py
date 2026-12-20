@@ -90,4 +90,4 @@ def test_worker_voice_runtime_requirement_is_opt_in_outside_production_compose(m
         lambda: (_ for _ in ()).throw(AssertionError("must not inspect GPU when not required")),
     )
 
-    assert runtime_worker.ensure_voice_runtime_ready() is True
+    assert runtime_worker.ensure_voice_runtime_ready() is None
