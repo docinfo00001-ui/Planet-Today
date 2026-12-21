@@ -81,3 +81,33 @@ def test_agent_executor_rejects_second_tool_round_and_malformed_model_json():
     tools.register("rss.read", lambda args: {"ok": True})
     with pytest.raises(ValueError, match="Tool calls are not allowed"):
         executor.execute("news_research", {"story_question": "Test"})
+
+
+def test_agent_execution_is_recorded_in_workflow_and_timeline_memory():
+    from planet_today.memory_store import MemoryStore
+    connection, executor, tools = setup_executor(
+        lambda prompt: json.dumps({
+            "sources": ["source-1"], "claim_evidence_map": [],
+            "uncertainties": ["needs review"]
+        })
+    )
+    result = executor.execute("news_research", {"story_question": "Test"})
+    memory = MemoryStore(connection)
+    workflow = memory.list_scope(scope="WORKFLOW", owner_id=result["run_id"])
+    timeline = memory.list_scope(scope="TIMELINE")
+    assert workflow[-1]["payload"]["status"] == "COMPLETED"
+    assert timeline[-1]["payload"]["run_id"] == result["run_id"]
+
+
+def test_agent_executor_rejects_publication_side_effect_tool_even_if_registered():
+    invoked = []
+    connection, executor, tools = setup_executor(
+        lambda prompt: json.dumps({"tool_calls": [
+            {"name": "rss.read", "arguments": {"feed_id": "f1"}}
+        ]})
+    )
+    tools.register("rss.read", lambda args: invoked.append(args),
+                   side_effect="PUBLICATION")
+    with pytest.raises(PermissionError, match="side effect"):
+        executor.execute("news_research", {"story_question": "Test"})
+    assert invoked == []
