@@ -133,7 +133,7 @@ def prepare_production_preview(connection, draft_id: str, output_dir: str | Path
         visuals[lang] = {**title_card, "scene_cards": scene_cards}
         try:
             import_dir = os.environ.get("PLANET_TODAY_TTS_IMPORT_DIR", "").strip()
-            if import_dir:
+            if import_dir and (Path(import_dir) / "manifest.json").is_file():
                 audio_item = load_imported_maya_audio(
                     text=version["narration"], language=lang, voice=voice_map[lang],
                     directory=import_dir, expected_story_id=draft_id,
