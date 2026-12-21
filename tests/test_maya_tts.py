@@ -26,7 +26,7 @@ def test_maya_preview_uses_selected_voice_and_normalizes_text(tmp_path):
             assert lang == "en"
             assert voice == "VoiceA"
             assert normalize is True
-            return np.zeros(2400, dtype="float32")
+            return np.full(2400, 0.05, dtype="float32")
 
     result = generate_maya_preview(
         text="Hello newsroom", language="en", voice="VoiceA",
@@ -50,7 +50,7 @@ def test_default_maya_model_is_loaded_once_for_both_languages(tmp_path, monkeypa
 
     class FakeEngine:
         def generate(self, text, *, lang, voice, normalize):
-            return [0.0] * 2400
+            return [0.05] * 2400
 
     class FakeMaya3TTS:
         @classmethod
@@ -91,5 +91,28 @@ def test_maya_preview_rejects_invalid_audio_before_writing(tmp_path, waveform, m
             text="Approved test line", language="en", voice="VoiceA",
             output_path=target, script_editorially_approved=True,
             engine=InvalidAudioEngine(),
+        )
+    assert not target.exists()
+
+
+
+@pytest.mark.parametrize(
+    "waveform, message",
+    [
+        ([0.0] * 2400, "silent"),
+        ([1.2] * 2400, "clipping"),
+    ],
+)
+def test_maya_preview_rejects_silent_or_clipped_audio(tmp_path, waveform, message):
+    class BadQualityEngine:
+        def generate(self, text, *, lang, voice, normalize):
+            return waveform
+
+    target = tmp_path / "bad-quality.wav"
+    with pytest.raises(RuntimeError, match=message):
+        generate_maya_preview(
+            text="Approved newsroom narration", language="en", voice="Siddhant",
+            output_path=target, script_editorially_approved=True,
+            engine=BadQualityEngine(),
         )
     assert not target.exists()
