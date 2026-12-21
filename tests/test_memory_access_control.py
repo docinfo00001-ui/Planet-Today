@@ -1,0 +1,61 @@
+import sqlite3
+import pytest
+
+from planet_today.memory_store import MemoryStore
+
+
+def test_agent_memory_cannot_be_read_by_another_agent_even_with_shared_role():
+    connection = sqlite3.connect(":memory:")
+    connection.row_factory = sqlite3.Row
+    store = MemoryStore(connection)
+    store.put(scope="AGENT", owner_id="news_research",
+              payload={"note": "private"},
+              provenance={"source": "test"}, created_by="news_research")
+    with pytest.raises(PermissionError):
+        store.read_authorized(scope="AGENT", owner_id="news_research",
+                              requester_agent_id="scriptwriter",
+                              requester_role="scriptwriter")
+
+
+def test_shared_memory_requires_explicit_role_grant():
+    connection = sqlite3.connect(":memory:")
+    connection.row_factory = sqlite3.Row
+    store = MemoryStore(connection)
+    store.put(scope="TEAM", payload={"policy": "approved"},
+              provenance={"decision": "D-100"}, created_by="owner",
+              trust_status="OWNER_APPROVED")
+    with pytest.raises(PermissionError):
+        store.read_authorized(scope="TEAM", requester_agent_id="scriptwriter",
+                              requester_role="scriptwriter")
+    store.grant_read(scope="TEAM", requester_role="scriptwriter",
+                     granted_by="owner")
+    records = store.read_authorized(scope="TEAM",
+                                    requester_agent_id="scriptwriter",
+                                    requester_role="scriptwriter")
+    assert records[0]["payload"]["policy"] == "approved"
+
+
+def test_workflow_memory_grants_are_namespace_specific():
+    connection = sqlite3.connect(":memory:")
+    connection.row_factory = sqlite3.Row
+    store = MemoryStore(connection)
+    store.put(scope="WORKFLOW", owner_id="run-A", payload={"state": "QC"},
+              provenance={"run": "A"}, created_by="supervisor")
+    store.grant_read(scope="WORKFLOW", owner_id="run-A",
+                     requester_role="quality_assurance", granted_by="owner")
+    assert len(store.read_authorized(
+        scope="WORKFLOW", owner_id="run-A",
+        requester_agent_id="qa-1", requester_role="quality_assurance")) == 1
+    with pytest.raises(PermissionError):
+        store.read_authorized(
+            scope="WORKFLOW", owner_id="run-B",
+            requester_agent_id="qa-1", requester_role="quality_assurance")
+
+
+def test_agents_cannot_grant_themselves_shared_memory_access():
+    connection = sqlite3.connect(":memory:")
+    connection.row_factory = sqlite3.Row
+    store = MemoryStore(connection)
+    with pytest.raises(PermissionError):
+        store.grant_read(scope="TEAM", requester_role="scriptwriter",
+                         granted_by="scriptwriter")
