@@ -1,0 +1,173 @@
+"""Separate, review-gated catalogues for reusable skills and software tools.
+
+The catalogue records metadata only. It never downloads, installs, imports or
+executes third-party content.
+"""
+from __future__ import annotations
+
+import json
+import sqlite3
+import uuid
+from datetime import date, datetime, timezone
+from typing import Any
+
+KINDS = {"SKILL", "TOOL"}
+LICENSE_STATES = {"UNVERIFIED", "VERIFIED_OPEN_SOURCE", "SOURCE_AVAILABLE", "PROPRIETARY"}
+SECURITY_STATES = {"PENDING", "REVIEWED", "WARNING", "REJECTED"}
+TEST_STATES = {"PENDING", "PASSED", "FAILED", "NOT_APPLICABLE"}
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def initialize_library_schema(connection: sqlite3.Connection) -> None:
+    connection.execute("PRAGMA foreign_keys = ON")
+    connection.executescript("""
+    CREATE TABLE IF NOT EXISTS library_entries (
+        entry_id TEXT PRIMARY KEY,
+        kind TEXT NOT NULL CHECK(kind IN ('SKILL','TOOL')),
+        name TEXT NOT NULL,
+        source_url TEXT NOT NULL,
+        version TEXT NOT NULL,
+        license_id TEXT NOT NULL,
+        license_status TEXT NOT NULL CHECK
+          (license_status IN ('UNVERIFIED','VERIFIED_OPEN_SOURCE','SOURCE_AVAILABLE','PROPRIETARY')),
+        license_evidence_url TEXT,
+        maintainer TEXT NOT NULL,
+        compatible_roles_json TEXT NOT NULL,
+        prerequisites_json TEXT NOT NULL,
+        dependencies_json TEXT NOT NULL,
+        last_reviewed TEXT NOT NULL,
+        security_status TEXT NOT NULL CHECK
+          (security_status IN ('PENDING','REVIEWED','WARNING','REJECTED')),
+        tests_status TEXT NOT NULL CHECK
+          (tests_status IN ('PENDING','PASSED','FAILED','NOT_APPLICABLE')),
+        platform_runtime_json TEXT NOT NULL,
+        permission_scope_json TEXT NOT NULL,
+        network_behavior TEXT NOT NULL,
+        data_behavior TEXT NOT NULL,
+        fallback TEXT NOT NULL,
+        activation_status TEXT NOT NULL DEFAULT 'INACTIVE'
+          CHECK (activation_status IN ('INACTIVE','ACTIVE','REVOKED')),
+        created_at TEXT NOT NULL,
+        supersedes_id TEXT,
+        FOREIGN KEY(supersedes_id) REFERENCES library_entries(entry_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_library_kind_name
+      ON library_entries(kind,name,version);
+    CREATE INDEX IF NOT EXISTS idx_library_activation
+      ON library_entries(kind,activation_status,security_status);
+    """)
+    connection.commit()
+
+
+class LibraryCatalog:
+    """Metadata-only catalogue; skills and tools remain separate namespaces."""
+
+    def __init__(self, connection: sqlite3.Connection):
+        self.connection = connection
+        initialize_library_schema(connection)
+
+    def _add(self, *, kind: str, name: str, source_url: str, version: str,
+             license_id: str, license_status: str, license_evidence_url: str | None,
+             maintainer: str, compatible_roles: list[str], prerequisites: list[str],
+             dependencies: list[str], last_reviewed: str, security_status: str,
+             tests_status: str = "PENDING", platform_runtime: list[str] | None = None,
+             permission_scope: list[str] | None = None, network_behavior: str = "",
+             data_behavior: str = "", fallback: str = "",
+             supersedes_id: str | None = None) -> str:
+        if kind not in KINDS:
+            raise ValueError("kind must be SKILL or TOOL")
+        required = (name, source_url, version, license_id, maintainer)
+        if any(not isinstance(x, str) or not x.strip() for x in required):
+            raise ValueError("name, source_url, version, license_id and maintainer are required")
+        if not source_url.startswith("https://"):
+            raise ValueError("source_url must use HTTPS")
+        if license_status not in LICENSE_STATES or security_status not in SECURITY_STATES:
+            raise ValueError("Invalid license or security status")
+        if tests_status not in TEST_STATES:
+            raise ValueError("Invalid tests_status")
+        if license_status == "VERIFIED_OPEN_SOURCE" and not license_evidence_url:
+            raise ValueError("Verified open-source license requires license evidence")
+        if license_evidence_url and not license_evidence_url.startswith("https://"):
+            raise ValueError("license evidence URL must use HTTPS")
+        if not compatible_roles or any(not str(x).strip() for x in compatible_roles):
+            raise ValueError("At least one compatible role is required")
+        try:
+            date.fromisoformat(last_reviewed)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("last_reviewed must be an ISO date") from exc
+        platform_runtime = platform_runtime or []
+        permission_scope = permission_scope or []
+        if kind == "TOOL":
+            if not platform_runtime or not permission_scope:
+                raise ValueError("Tool entries require platform_runtime and permission_scope")
+            if not network_behavior.strip() or not data_behavior.strip() or not fallback.strip():
+                raise ValueError("Tool entries require network, data behavior and fallback")
+        entry_id = str(uuid.uuid4())
+        self.connection.execute(
+            """INSERT INTO library_entries (
+              entry_id,kind,name,source_url,version,license_id,license_status,
+              license_evidence_url,maintainer,compatible_roles_json,
+              prerequisites_json,dependencies_json,last_reviewed,security_status,
+              tests_status,platform_runtime_json,permission_scope_json,
+              network_behavior,data_behavior,fallback,created_at,supersedes_id
+            ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (entry_id,kind,name.strip(),source_url,version.strip(),license_id,
+             license_status,license_evidence_url,maintainer.strip(),
+             json.dumps(compatible_roles),json.dumps(prerequisites),
+             json.dumps(dependencies),last_reviewed,security_status,tests_status,
+             json.dumps(platform_runtime),json.dumps(permission_scope),
+             network_behavior,data_behavior,fallback,_now(),supersedes_id),
+        )
+        self.connection.commit()
+        return entry_id
+
+    def add_skill(self, **kwargs: Any) -> str:
+        return self._add(kind="SKILL", **kwargs)
+
+    def add_tool(self, **kwargs: Any) -> str:
+        return self._add(kind="TOOL", **kwargs)
+
+    def get(self, entry_id: str, *, kind: str) -> dict[str, Any]:
+        if kind not in KINDS:
+            raise ValueError("kind must be SKILL or TOOL")
+        row = self.connection.execute(
+            "SELECT * FROM library_entries WHERE entry_id=? AND kind=?",
+            (entry_id,kind),
+        ).fetchone()
+        if row is None:
+            raise KeyError(f"Unknown {kind.lower()} entry: {entry_id}")
+        item = dict(row)
+        for field in ("compatible_roles","prerequisites","dependencies",
+                      "platform_runtime","permission_scope"):
+            item[field] = json.loads(item.pop(field + "_json"))
+        return item
+
+    def search(self, *, kind: str, query: str = "") -> list[dict[str, Any]]:
+        if kind not in KINDS:
+            raise ValueError("kind must be SKILL or TOOL")
+        rows = self.connection.execute(
+            """SELECT entry_id FROM library_entries WHERE kind=?
+               AND (lower(name) LIKE ? OR lower(source_url) LIKE ?)
+               ORDER BY name,version""",
+            (kind,f"%{query.lower()}%",f"%{query.lower()}%"),
+        ).fetchall()
+        return [self.get(row["entry_id"],kind=kind) for row in rows]
+
+    def activate(self, entry_id: str, *, kind: str) -> None:
+        item = self.get(entry_id,kind=kind)
+        if item["license_status"] != "VERIFIED_OPEN_SOURCE":
+            raise PermissionError("Only verified open-source entries may be activated")
+        if not item["license_evidence_url"]:
+            raise PermissionError("License evidence is required")
+        if item["security_status"] != "REVIEWED":
+            raise PermissionError("Security review must pass before activation")
+        if item["tests_status"] != "PASSED":
+            raise PermissionError("Reproducible tests must pass before activation")
+        self.connection.execute(
+            "UPDATE library_entries SET activation_status='ACTIVE' WHERE entry_id=?",
+            (entry_id,),
+        )
+        self.connection.commit()
