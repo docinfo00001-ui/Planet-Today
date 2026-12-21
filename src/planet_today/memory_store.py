@@ -21,7 +21,7 @@ _SECRET_KEY = re.compile(
 )
 _SECRET_VALUE = re.compile(
     r"(?i)(?:bearer\s+[a-z0-9._~+/=-]{12,}|"
-    r"(?:sk|gh[pousr]_[a-z0-9]{16,})|"
+    r"(?:sk-[a-z0-9]{16,}|gh[pousr]_[a-z0-9]{16,})|"
     r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----)"
 )
 
