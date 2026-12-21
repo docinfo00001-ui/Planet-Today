@@ -154,3 +154,101 @@ def test_failed_status_audit_does_not_leave_task_in_memory_ahead_of_database():
     assert task.status == "REQUESTED"
     assert supervisor.get_task_status(task.task_id) == "REQUESTED"
     connection.close()
+
+
+
+def test_agent_handoff_lifecycle_is_durable_and_auditable(tmp_path):
+    database_path = tmp_path / "handoff-lifecycle.sqlite3"
+    connection = connect_database(database_path)
+    supervisor = Supervisor(connection)
+    supervisor.register_agent(AgentDefinition("editor", "Editor", "Editorial"))
+    supervisor.register_agent(AgentDefinition("research", "Research", "Research"))
+    task = Task("handoff-task", "Research and verify story")
+    supervisor.create_task(task, task_type="NEWS", assigned_agent_id="editor")
+    for status in ("PLANNED", "READY", "RUNNING"):
+        supervisor.transition_task(task, status)
+
+    handoff = supervisor.create_handoff(
+        task_id=task.task_id, from_agent_id="editor", to_agent_id="research",
+        idempotency_key="research-stage-1",
+        payload={"brief": "Verify the claims", "language": "en"},
+    )
+    assert handoff["status"] == "REQUESTED"
+    accepted = supervisor.accept_handoff(handoff["handoff_id"], agent_id="research")
+    assert accepted["status"] == "ACCEPTED"
+    assert supervisor.get_handoff(handoff["handoff_id"])["status"] == "ACCEPTED"
+    completed = supervisor.complete_handoff(
+        handoff["handoff_id"], agent_id="research",
+        result={"evidence_count": 4, "status": "ready_for_editorial_review"},
+    )
+    assert completed["status"] == "COMPLETED"
+    assert completed["result"]["evidence_count"] == 4
+    assert supervisor.get_task_status(task.task_id) == "RUNNING"
+    connection.close()
+
+    reopened = connect_database(database_path)
+    restored = Supervisor(reopened).get_handoff(handoff["handoff_id"])
+    assert restored["status"] == "COMPLETED"
+    assert restored["payload"]["brief"] == "Verify the claims"
+    assert restored["result"]["status"] == "ready_for_editorial_review"
+    reopened.close()
+
+
+def test_agent_handoff_idempotency_rejects_reused_key_with_changed_payload():
+    connection = connect_database()
+    supervisor = Supervisor(connection)
+    supervisor.register_agent(AgentDefinition("editor", "Editor", "Editorial"))
+    supervisor.register_agent(AgentDefinition("research", "Research", "Research"))
+    task = Task("handoff-idempotency", "Research a story")
+    supervisor.create_task(task, assigned_agent_id="editor")
+    for status in ("PLANNED", "READY", "RUNNING"):
+        supervisor.transition_task(task, status)
+
+    first = supervisor.create_handoff(
+        task_id=task.task_id, from_agent_id="editor", to_agent_id="research",
+        idempotency_key="same-operation",
+        payload={"brief": "Original brief"},
+    )
+    retry = supervisor.create_handoff(
+        task_id=task.task_id, from_agent_id="editor", to_agent_id="research",
+        idempotency_key="same-operation",
+        payload={"brief": "Original brief"},
+    )
+    assert retry["handoff_id"] == first["handoff_id"]
+
+    with pytest.raises(ValueError, match="different handoff payload"):
+        supervisor.create_handoff(
+            task_id=task.task_id, from_agent_id="editor", to_agent_id="research",
+            idempotency_key="same-operation",
+            payload={"brief": "Changed brief"},
+        )
+    connection.close()
+
+
+def test_only_target_agent_can_accept_or_complete_handoff():
+    connection = connect_database()
+    supervisor = Supervisor(connection)
+    supervisor.register_agent(AgentDefinition("editor", "Editor", "Editorial"))
+    supervisor.register_agent(AgentDefinition("research", "Research", "Research"))
+    supervisor.register_agent(AgentDefinition("writer", "Writer", "Writing"))
+    task = Task("handoff-authority", "Research then write")
+    supervisor.create_task(task, assigned_agent_id="editor")
+    for status in ("PLANNED", "READY", "RUNNING"):
+        supervisor.transition_task(task, status)
+    handoff = supervisor.create_handoff(
+        task_id=task.task_id, from_agent_id="editor", to_agent_id="research",
+        idempotency_key="target-only",
+        payload={"brief": "Research this"},
+    )
+
+    with pytest.raises(PermissionError, match="target agent"):
+        supervisor.accept_handoff(handoff["handoff_id"], agent_id="writer")
+    assert supervisor.get_task_status(task.task_id) == "RUNNING"
+    accepted = supervisor.accept_handoff(handoff["handoff_id"], agent_id="research")
+    assert accepted["status"] == "ACCEPTED"
+    with pytest.raises(PermissionError, match="target agent"):
+        supervisor.complete_handoff(
+            handoff["handoff_id"], agent_id="writer", result={"done": True}
+        )
+    assert supervisor.get_handoff(handoff["handoff_id"])["status"] == "ACCEPTED"
+    connection.close()
