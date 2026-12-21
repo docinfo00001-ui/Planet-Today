@@ -79,6 +79,7 @@ def test_import_rejects_wrong_voice_or_publication_ready_manifest(tmp_path):
             archive, tmp_path / "imported",
             expected_scripts={"en": "English narration.", "bn": "বাংলা বর্ণনা।"},
             expected_voices={"en": "Siddhant", "bn": "Siddhant"},
+            expected_story_id="story-1",
         )
 
 
@@ -91,6 +92,7 @@ def test_import_rejects_zip_path_traversal(tmp_path):
             archive.getvalue(), tmp_path / "imported",
             expected_scripts={"en": "English narration.", "bn": "বাংলা বর্ণনা।"},
             expected_voices={"en": "Siddhant", "bn": "Siddhant"},
+            expected_story_id="story-1",
         )
 
 
@@ -102,6 +104,7 @@ def test_pipeline_loader_rechecks_imported_audio_against_exact_script_and_voice(
         archive, imported_dir,
         expected_scripts={"en": "English narration.", "bn": "বাংলা বর্ণনা।"},
         expected_voices={"en": "Siddhant", "bn": "Siddhant"},
+            expected_story_id="story-1",
     )
     item = load_imported_maya_audio(
         text="বাংলা বর্ণনা।", language="bn", voice="Siddhant",
