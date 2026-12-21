@@ -6,6 +6,7 @@ PostgreSQL-backed repository and synchronization service.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import sqlite3
@@ -203,6 +204,106 @@ class MemoryStore:
             "created_at": row["created_at"], "created_by": row["created_by"],
             "supersedes_id": row["supersedes_id"],
         } for row in rows]
+
+    def export_snapshot(self) -> str:
+        """Export memory and access grants with a checksum for corruption detection."""
+        records = [dict(row) for row in self.connection.execute(
+            "SELECT * FROM memory_records ORDER BY record_id"
+        ).fetchall()]
+        grants = [dict(row) for row in self.connection.execute(
+            "SELECT * FROM memory_read_grants ORDER BY scope,namespace,requester_role"
+        ).fetchall()]
+        payload = {"format_version": 1, "records": records, "grants": grants}
+        canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+        payload["checksum"] = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+        return json.dumps(payload, ensure_ascii=False, sort_keys=True)
+
+    def restore_snapshot(self, snapshot: str) -> int:
+        """Validate and idempotently restore a snapshot; checksum is not a signature."""
+        try:
+            document = json.loads(snapshot)
+        except (TypeError, json.JSONDecodeError) as exc:
+            raise ValueError("Invalid memory snapshot JSON") from exc
+        if not isinstance(document, dict) or document.get("format_version") != 1:
+            raise ValueError("Unsupported memory snapshot format")
+        checksum = document.get("checksum")
+        payload = {key: value for key, value in document.items() if key != "checksum"}
+        canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+        expected = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+        if not isinstance(checksum, str) or checksum != expected:
+            raise ValueError("Memory snapshot checksum mismatch")
+        records, grants = payload.get("records"), payload.get("grants")
+        if not isinstance(records, list) or not isinstance(grants, list):
+            raise ValueError("Snapshot records and grants must be lists")
+        restored = 0
+        self.connection.execute("BEGIN")
+        try:
+            for item in records:
+                if not isinstance(item, dict):
+                    raise ValueError("Invalid memory record in snapshot")
+                if item.get("scope") not in MEMORY_SCOPES:
+                    raise ValueError("Invalid memory scope in snapshot")
+                if item.get("namespace") != self.namespace_for_snapshot(
+                    item["scope"], item.get("namespace")
+                ):
+                    raise ValueError("Invalid memory namespace in snapshot")
+                record_payload = json.loads(item["payload_json"])
+                provenance = json.loads(item["provenance_json"])
+                _reject_secrets(record_payload)
+                _reject_secrets(provenance, "provenance")
+                if not provenance:
+                    raise ValueError("Memory record provenance is required")
+                existing = self.connection.execute(
+                    "SELECT payload_json,provenance_json FROM memory_records WHERE record_id=?",
+                    (item["record_id"],),
+                ).fetchone()
+                if existing:
+                    if (existing["payload_json"] != item["payload_json"] or
+                        existing["provenance_json"] != item["provenance_json"]):
+                        raise ValueError("Snapshot conflicts with an existing memory record")
+                    continue
+                self.connection.execute(
+                    """INSERT INTO memory_records
+                    (record_id,scope,namespace,payload_json,provenance_json,trust_status,
+                     schema_version,created_at,created_by,supersedes_id)
+                    VALUES (?,?,?,?,?,?,?,?,?,?)""",
+                    (item["record_id"],item["scope"],item["namespace"],
+                     item["payload_json"],item["provenance_json"],item["trust_status"],
+                     item["schema_version"],item["created_at"],item["created_by"],
+                     item.get("supersedes_id")),
+                )
+                restored += 1
+            for grant in grants:
+                if grant.get("scope") not in {"WORKFLOW","TEAM","TIMELINE"}:
+                    raise ValueError("Invalid shared-memory grant scope")
+                if grant.get("granted_by") != "owner":
+                    raise ValueError("Snapshot contains a non-owner memory grant")
+                self.connection.execute(
+                    """INSERT OR IGNORE INTO memory_read_grants
+                    (scope,namespace,requester_role,granted_by,granted_at)
+                    VALUES (?,?,?,?,?)""",
+                    (grant["scope"],grant["namespace"],grant["requester_role"],
+                     grant["granted_by"],grant["granted_at"]),
+                )
+            self.connection.commit()
+        except Exception:
+            self.connection.rollback()
+            raise
+        return restored
+
+    @staticmethod
+    def namespace_for_snapshot(scope: str, namespace: str) -> str:
+        """Validate canonical namespace shape encoded in a backup record."""
+        prefixes = {"AGENT": "agent:", "WORKFLOW": "workflow:",
+                    "TEAM": "team:newsroom", "TIMELINE": "timeline:global"}
+        if scope in {"TEAM", "TIMELINE"}:
+            return prefixes[scope]
+        prefix = prefixes[scope]
+        if not isinstance(namespace, str) or not namespace.startswith(prefix):
+            raise ValueError("Invalid scoped namespace")
+        if not namespace[len(prefix):].strip():
+            raise ValueError("Empty scoped namespace")
+        return namespace
 
     def supersede(
         self, *, record_id: str, payload: dict[str, Any], provenance: dict[str, Any],
