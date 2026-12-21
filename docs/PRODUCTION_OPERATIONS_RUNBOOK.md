@@ -36,3 +36,18 @@
 - The sidecar runs the backup command with shell fail-fast behavior. If a backup fails, the process exits and Docker's `unless-stopped` restart policy retries it; it no longer sleeps for a full day after a failed run.
 - Inspect failures with `docker compose logs --tail=200 backup`. Do not treat a running container alone as proof of a recent valid backup.
 - This remains a local Docker-volume backup only. Configure off-site replication and alert delivery on the real host, then perform a restore drill to a separate database before production acceptance.
+
+
+## Android remote control while the PC is running
+
+The owner's PC is the local newsroom host. The owner must be able to use the newsroom from an Android phone or browser anywhere without sitting at the PC. PC-off 24/7 processing is not required; shutting down the PC stops local processing.
+
+- Keep the dashboard bound to `127.0.0.1:8501`. Never expose port 8501 directly to the LAN/public internet.
+- Use the private Tailscale network and Tailscale Serve HTTPS proxy. After Tailscale is installed and joined on the host and Android device, configure on the host: `tailscale serve --bg 8501`.
+- Verify with `tailscale serve status`, then use the exact HTTPS tailnet URL printed by Tailscale from the Android browser while the phone is connected to the same tailnet.
+- Do not enable Tailscale Funnel or router port forwarding for the private newsroom.
+- Remote PC administration is separate from dashboard operation and must be restricted to the private tailnet and least-privilege accounts. Never expose public RDP/VNC/SSH or Docker TCP.
+- Keep the PC awake while newsroom operation is enabled; display sleep is acceptable. Docker services must recover after PC restart and resume durable jobs idempotently.
+- Full device-specific steps and acceptance checklist: `docs/REMOTE_CONTROL_SETUP.md`.
+
+This network setup is not yet deployed or verified on the owner's physical PC/Android phone. Do not claim remote access is live until the actual external-network test passes.
