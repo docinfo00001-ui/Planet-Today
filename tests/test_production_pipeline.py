@@ -203,3 +203,5 @@ def test_pipeline_uses_verified_colab_wavs_when_import_directory_is_configured(t
     assert result["status"] == "PREVIEW_READY"
     assert result["assets"]["audio"]["en"]["provider"] == "Maya 2 Native (free Colab)"
     assert result["assets"]["audio"]["bn"]["provider"] == "Maya 2 Native (free Colab)"
+    assert Path(result["assets"]["audio"]["en"]["path"]).parent == tmp_path / "preview"
+    assert Path(result["assets"]["audio"]["bn"]["path"]).parent == tmp_path / "preview"
