@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 from typing import Any, Callable
 
 from planet_today.llm_provider import call_configured_model
+from planet_today.memory_store import MemoryStore, _reject_secrets
 
 
 def _now() -> str:
@@ -23,16 +24,19 @@ class ToolRegistry:
     """In-process registry of trusted handlers; third-party packages are not loaded."""
 
     def __init__(self):
-        self._handlers: dict[str, Callable[[dict[str, Any]], Any]] = {}
+        self._handlers: dict[str, tuple[Callable[[dict[str, Any]], Any], str]] = {}
 
-    def register(self, name: str, handler: Callable[[dict[str, Any]], Any]) -> None:
+    def register(self, name: str, handler: Callable[[dict[str, Any]], Any],
+                 *, side_effect: str = "READ_ONLY") -> None:
         if not name or not callable(handler):
             raise ValueError("A named callable tool handler is required")
+        if side_effect not in {"READ_ONLY", "INTERNAL_WRITE", "EXTERNAL_WRITE", "PUBLICATION"}:
+            raise ValueError("Unsupported tool side-effect classification")
         if name in self._handlers:
             raise ValueError(f"Tool handler already registered: {name}")
-        self._handlers[name] = handler
+        self._handlers[name] = (handler, side_effect)
 
-    def resolve(self, name: str) -> Callable[[dict[str, Any]], Any]:
+    def resolve(self, name: str) -> tuple[Callable[[dict[str, Any]], Any], str]:
         if name not in self._handlers:
             raise KeyError(f"No registered tool handler: {name}")
         return self._handlers[name]
@@ -48,6 +52,7 @@ class AgentExecutor:
             raise ValueError("max_tool_calls must be between 1 and 10")
         self.connection = connection
         self.tools = tools
+        self.memory = MemoryStore(connection)
         self.model_call = model_call or call_configured_model
         self.max_tool_calls = max_tool_calls
         self.connection.execute("""
@@ -86,6 +91,7 @@ class AgentExecutor:
     def execute(self, agent_id: str, input_payload: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(input_payload, dict):
             raise TypeError("Agent input must be a JSON object")
+        _reject_secrets(input_payload, "agent_input")
         row = self.connection.execute(
             """SELECT c.contract_json,c.contract_version,a.enabled
                FROM agent_contracts c JOIN agents a ON a.agent_id=c.agent_id
@@ -111,6 +117,18 @@ class AgentExecutor:
         )
         self.connection.commit()
         try:
+            provenance = {"run_id": run_id, "agent_id": agent_id,
+                          "event": "AGENT_EXECUTION_STARTED"}
+            self.memory.put(scope="WORKFLOW", owner_id=run_id,
+                            payload={"agent_id": agent_id, "status": "RUNNING",
+                                     "input_sha256": input_hash},
+                            provenance=provenance, created_by="agent-runtime",
+                            trust_status="SYSTEM")
+            self.memory.put(scope="TIMELINE",
+                            payload={"event_type": "AGENT_EXECUTION_STARTED",
+                                     "run_id": run_id, "agent_id": agent_id},
+                            provenance=provenance, created_by="agent-runtime",
+                            trust_status="SYSTEM")
             prompt = json.dumps({
                 "agent_id": agent_id,
                 "role_contract": contract,
@@ -137,8 +155,14 @@ class AgentExecutor:
                     raise PermissionError(f"Tool is not allowed for {agent_id}: {name}")
                 if not isinstance(arguments, dict):
                     raise ValueError("Tool arguments must be a JSON object")
-                handler = self.tools.resolve(name)
+                handler, side_effect = self.tools.resolve(name)
+                if side_effect in {"EXTERNAL_WRITE", "PUBLICATION"}:
+                    raise PermissionError(
+                        f"Tool side effect requires a separate owner approval gate: {name}"
+                    )
+                _reject_secrets(arguments, "tool_arguments")
                 result = handler(arguments)
+                _reject_secrets(result, "tool_result")
                 # Ensure handler output is serializable before returning it to the model.
                 json.dumps(result, ensure_ascii=False)
                 tool_names.append(name)
@@ -162,6 +186,20 @@ class AgentExecutor:
                 (output_hash,json.dumps(tool_names),_now(),run_id),
             )
             self.connection.commit()
+            provenance = {"run_id": run_id, "agent_id": agent_id,
+                          "event": "AGENT_EXECUTION_COMPLETED"}
+            self.memory.put(scope="WORKFLOW", owner_id=run_id,
+                            payload={"agent_id": agent_id, "status": "COMPLETED",
+                                     "output_sha256": output_hash,
+                                     "tool_names": tool_names},
+                            provenance=provenance, created_by="agent-runtime",
+                            trust_status="SYSTEM")
+            self.memory.put(scope="TIMELINE",
+                            payload={"event_type": "AGENT_EXECUTION_COMPLETED",
+                                     "run_id": run_id, "agent_id": agent_id,
+                                     "output_sha256": output_hash},
+                            provenance=provenance, created_by="agent-runtime",
+                            trust_status="SYSTEM")
             return {
                 "run_id": run_id, "agent_id": agent_id,
                 "contract_version": row["contract_version"],
@@ -175,4 +213,22 @@ class AgentExecutor:
                 (json.dumps(tool_names),type(exc).__name__,_now(),run_id),
             )
             self.connection.commit()
+            try:
+                provenance = {"run_id": run_id, "agent_id": agent_id,
+                              "event": "AGENT_EXECUTION_FAILED"}
+                self.memory.put(scope="WORKFLOW", owner_id=run_id,
+                                payload={"agent_id": agent_id, "status": "FAILED",
+                                         "error_type": type(exc).__name__,
+                                         "tool_names": tool_names},
+                                provenance=provenance, created_by="agent-runtime",
+                                trust_status="SYSTEM")
+                self.memory.put(scope="TIMELINE",
+                                payload={"event_type": "AGENT_EXECUTION_FAILED",
+                                         "run_id": run_id, "agent_id": agent_id,
+                                         "error_type": type(exc).__name__},
+                                provenance=provenance, created_by="agent-runtime",
+                                trust_status="SYSTEM")
+            except Exception:
+                # Preserve the original execution failure; run status remains durable.
+                pass
             raise
