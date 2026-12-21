@@ -117,3 +117,23 @@ def test_invalid_later_case_does_not_execute_earlier_cases():
     with pytest.raises(ValueError, match="Every evaluation case must be an object"):
         evaluator.evaluate("news_research", suite_version="v1", cases=[valid, None])
     assert evaluator.history("news_research") == []
+
+
+def test_failed_cases_are_retained_in_evidence_and_training_needs():
+    connection = connect_database(":memory:")
+    register_default_agents(Supervisor(connection))
+    executor = AgentExecutor(
+        connection, ToolRegistry(),
+        model_call=lambda prompt: json.dumps({"sources": []}),
+    )
+    evaluator = AgentEvaluator(connection, executor)
+    cases = [
+        {"case_id": f"case-{i}", "input": {"story_question": f"Question {i}"},
+         "expected_fields": {"sources": ["expected"]}}
+        for i in range(3)
+    ]
+    result = evaluator.evaluate("news_research", suite_version="failure-evidence-v1",
+                                cases=cases)
+    assert result["next_training_needs"] == ["case-0", "case-1", "case-2"]
+    assert len(result["evidence"]["case_results"]) == 3
+    assert all(case["status"] == "FAILED" for case in result["evidence"]["case_results"])
