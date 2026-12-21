@@ -111,3 +111,54 @@ def test_agent_executor_rejects_publication_side_effect_tool_even_if_registered(
     with pytest.raises(PermissionError, match="side effect"):
         executor.execute("news_research", {"story_question": "Test"})
     assert invoked == []
+
+
+def test_agent_executor_routes_non_role_tool_requests_through_policy_broker():
+    from planet_today.capability_broker import CapabilityBroker
+    from planet_today.library_catalog import LibraryCatalog
+
+    calls = {"count": 0}
+    def model(prompt):
+        calls["count"] += 1
+        if calls["count"] == 1:
+            return json.dumps({"tool_calls": [{
+                "name": "Universal research fetcher",
+                "arguments": {"query": "public reporting"},
+            }]})
+        return json.dumps({
+            "script": "Draft based on sourced reporting.",
+            "attributions": ["source-1"],
+            "source_references": ["source-1"],
+        })
+
+    connection, executor, tools = setup_executor(model)
+    catalog = LibraryCatalog(connection)
+    entry_id = catalog.add_tool(
+        name="Universal research fetcher",
+        source_url="https://example.org/research-fetcher",
+        version="1.0.0", license_id="MIT",
+        license_status="VERIFIED_OPEN_SOURCE",
+        license_evidence_url="https://example.org/research-fetcher/LICENSE",
+        maintainer="Newsroom Engineering", compatible_roles=["news_research"],
+        prerequisites=[], dependencies=[], last_reviewed="2026-12-21",
+        security_status="REVIEWED", tests_status="PASSED",
+        platform_runtime=["Linux"], permission_scope=["network:read"],
+        network_behavior="HTTPS read-only requests",
+        data_behavior="Reads public source material",
+        fallback="RSS reader",
+    )
+    catalog.activate(entry_id, kind="TOOL")
+    tools.register("Universal research fetcher", lambda args: {"source_id": "source-1"})
+    broker = CapabilityBroker(connection, catalog, tools)
+    broker.grant_capability(
+        agent_id="scriptwriter", tool_name="Universal research fetcher",
+        permission_scopes=["network:read"], granted_by="owner",
+    )
+    executor.capability_broker = broker
+    result = executor.execute(
+        "scriptwriter",
+        {"approved_research_brief": {"source": "source-1"},
+         "editorial_decision": "approved"},
+    )
+    assert result["status"] == "COMPLETED"
+    assert result["tool_results"][0]["result"] == {"source_id": "source-1"}
