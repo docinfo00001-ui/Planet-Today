@@ -193,7 +193,7 @@ class LibraryCatalog:
         if kind not in KINDS:
             raise ValueError("kind must be SKILL or TOOL")
         known_agents = {role.agent_id for role in AGENT_ROLES}
-        if agent_id not in known_agents:
+        if not isinstance(agent_id, str) or agent_id not in known_agents:
             raise ValueError("agent_id must identify one of the ten canonical newsroom agents")
         values = (agent_id, query, rationale)
         if any(not isinstance(value, str) or not value.strip() for value in values):
