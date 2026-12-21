@@ -243,3 +243,31 @@ def test_kit_request_cannot_be_fulfilled_twice_or_with_inactive_entry():
     catalog.fulfill_kit_request(request_id, entry_id=skill_id, reviewed_by="owner")
     with pytest.raises(ValueError, match="REQUESTED"):
         catalog.fulfill_kit_request(request_id, entry_id=skill_id, reviewed_by="owner")
+
+
+def test_owner_can_reject_request_and_request_history_is_retained():
+    catalog = make_catalog()
+    request_id = catalog.request_kit_entry(
+        agent_id="news_research", kind="TOOL",
+        query="source evidence reader", rationale="Need to capture attributable source evidence",
+    )
+    rejected = catalog.reject_kit_request(request_id, reviewed_by="owner")
+    assert rejected["status"] == "REJECTED"
+    assert rejected["reviewed_by"] == "owner"
+    assert catalog.list_kit_requests(status="REQUESTED") == []
+    assert catalog.list_kit_requests(status="REJECTED")[0]["request_id"] == request_id
+    assert catalog.list_kit_requests(status="ALL")[0]["rationale"].startswith("Need to capture")
+
+
+def test_kit_request_input_and_kind_are_validated():
+    catalog = make_catalog()
+    with pytest.raises(ValueError, match="kind"):
+        catalog.request_kit_entry(
+            agent_id="news_research", kind="PLUGIN",
+            query="browser", rationale="Need source pages",
+        )
+    with pytest.raises(ValueError, match="required"):
+        catalog.request_kit_entry(
+            agent_id="news_research", kind="TOOL", query=" ",
+            rationale="Need source pages",
+        )
