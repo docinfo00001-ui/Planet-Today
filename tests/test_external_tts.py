@@ -51,6 +51,7 @@ def test_import_accepts_exact_bilingual_scripts_voice_pair_and_audio_hashes(tmp_
         archive, tmp_path / "imported",
         expected_scripts={"en": "English narration.", "bn": "বাংলা বর্ণনা।"},
         expected_voices={"en": "Siddhant", "bn": "Siddhant"},
+        expected_story_id="story-1",
     )
     assert set(result) == {"en", "bn"}
     assert result["en"]["review_status"] == "AWAITING_OWNER_REVIEW"
@@ -103,11 +104,11 @@ def test_pipeline_loader_rechecks_imported_audio_against_exact_script_and_voice(
     )
     item = load_imported_maya_audio(
         text="বাংলা বর্ণনা।", language="bn", voice="Siddhant",
-        directory=imported_dir,
+        directory=imported_dir, expected_story_id="story-1",
     )
     assert item["provider"] == "Maya 2 Native (free Colab)"
     with pytest.raises(ValueError, match="does not match the current approved script"):
         load_imported_maya_audio(
             text="Changed narration.", language="bn", voice="Siddhant",
-            directory=imported_dir,
+            directory=imported_dir, expected_story_id="story-1",
         )
