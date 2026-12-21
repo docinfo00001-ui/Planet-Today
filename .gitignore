@@ -253,3 +253,6 @@ token-*.json
 client_secret*.json
 service-account*.json
 *oauth*token*.json
+
+# Generated review bundles
+*.zip
