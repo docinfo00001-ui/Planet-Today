@@ -24,7 +24,7 @@ The validated resolver is `planet_today.voice_profiles.resolve_voice_map`. Expli
 4. Human editor reviews both scripts, checks semantic fact parity, and approves the exact script package for production.
 5. The production pipeline resolves the voice pair and verifies both voice selections support the requested language.
 6. Maya 2 Native loads once per process and generates English and Bangla 24 kHz mono WAV files.
-7. The adapter rejects empty, non-finite, non-numeric, multi-channel or malformed output; it writes PCM-16 WAV and returns script provenance and review-only status.
+7. The adapter rejects empty, non-finite, non-numeric, multi-channel, near-silent or clipping-range output; it writes PCM-16 WAV and returns signal metrics, script provenance and review-only status.
 8. The production pipeline binds each WAV to the approved draft, exact script SHA-256, editorial decision and source IDs.
 9. The video workflow creates bilingual title/fact visuals, proportional SRT captions, MP4 previews and technical QC reports.
 10. A review manifest inventories media artifacts and hashes. Outputs remain `REVIEW_REQUIRED` / `NOT_PUBLISHED`.
@@ -65,7 +65,7 @@ Use `notebooks/Planet_Today_Free_Bilingual_TTS_Colab.ipynb`. It requires an appr
 - validates editorial approval markers, both script hashes and bilingual-trained voice names;
 - generates English and Bangla WAVs;
 - writes a review manifest with audio hashes and durations;
-- packages WAVs and manifest for private review only.
+- packages WAVs and manifest for private review only.\n\nUpload the downloaded ZIP in Production Studio under **Free Colab Maya voice handoff**. The app safely extracts only `manifest.json`, `en.wav` and `bn.wav`, rejects path traversal/oversized archives, and checks both exact script hashes, selected voice IDs, audio hashes, 24 kHz mono format, duration metadata, silence and clipping. The runtime worker rechecks the manifest and audio against the current approved script before it assembles the bilingual video. The imported bundle is stored in the persistent `/data/tts_imports` volume.
 
 The approval marker and editor identifier in a JSON file are traceability fields, not cryptographic proof of who approved the script. The actual approval remains in Planet Today's review/audit workflow.
 
