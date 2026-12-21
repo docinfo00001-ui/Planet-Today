@@ -337,3 +337,62 @@ def test_list_personal_kit_rejects_noncanonical_agent_ids():
 def test_list_personal_kit_returns_empty_for_known_agent_without_assignments():
     catalog = make_catalog()
     assert catalog.list_personal_kit(agent_id="news_research") == []
+
+
+
+def test_personal_kit_coverage_report_tracks_both_kits_for_all_ten_agents():
+    from planet_today.agent_catalog import AGENT_ROLES
+
+    catalog = make_catalog()
+    report = catalog.personal_kit_coverage_report()
+
+    assert len(report) == 10
+    assert {item["agent_id"] for item in report} == {
+        role.agent_id for role in AGENT_ROLES
+    }
+    assert all(item["skill_count"] == 0 for item in report)
+    assert all(item["tool_count"] == 0 for item in report)
+    assert all(item["missing_kinds"] == ["SKILL", "TOOL"] for item in report)
+    assert all(item["status"] == "INCOMPLETE" for item in report)
+
+
+def test_personal_kit_coverage_report_updates_after_role_compatible_assignments():
+    catalog = make_catalog()
+    skill_id = catalog.add_skill(
+        name="News research evidence mapping",
+        source_url="https://example.org/research-skill",
+        version="1.0.0", license_id="MIT",
+        license_status="VERIFIED_OPEN_SOURCE",
+        license_evidence_url="https://example.org/research-skill/LICENSE",
+        maintainer="Editorial Engineering",
+        compatible_roles=["news_research"],
+        prerequisites=[], dependencies=[], last_reviewed="2026-12-21",
+        security_status="REVIEWED", tests_status="PASSED",
+    )
+    tool_id = catalog.add_tool(
+        name="Research source parser",
+        source_url="https://example.org/research-tool",
+        version="1.0.0", license_id="MIT",
+        license_status="VERIFIED_OPEN_SOURCE",
+        license_evidence_url="https://example.org/research-tool/LICENSE",
+        maintainer="Editorial Engineering",
+        compatible_roles=["news_research"],
+        prerequisites=[], dependencies=[], last_reviewed="2026-12-21",
+        security_status="REVIEWED", tests_status="PASSED",
+        platform_runtime=["python>=3.11"],
+        permission_scope=["read:approved_source_documents"],
+        network_behavior="No network access during execution",
+        data_behavior="Processes supplied source text only",
+        fallback="Manual source review",
+    )
+    catalog.activate(skill_id, kind="SKILL")
+    catalog.activate(tool_id, kind="TOOL")
+    catalog.assign_personal_kit(agent_id="news_research", entry_id=skill_id, kind="SKILL")
+    catalog.assign_personal_kit(agent_id="news_research", entry_id=tool_id, kind="TOOL")
+
+    report = {item["agent_id"]: item for item in catalog.personal_kit_coverage_report()}
+    assert report["news_research"]["skill_count"] == 1
+    assert report["news_research"]["tool_count"] == 1
+    assert report["news_research"]["missing_kinds"] == []
+    assert report["news_research"]["status"] == "POPULATED"
+    assert report["scriptwriter"]["status"] == "INCOMPLETE"
