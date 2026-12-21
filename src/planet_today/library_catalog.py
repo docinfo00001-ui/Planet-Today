@@ -11,6 +11,8 @@ import uuid
 from datetime import date, datetime, timezone
 from typing import Any
 
+from planet_today.agent_catalog import AGENT_ROLES
+
 KINDS = {"SKILL", "TOOL"}
 LICENSE_STATES = {"UNVERIFIED", "VERIFIED_OPEN_SOURCE", "SOURCE_AVAILABLE", "PROPRIETARY"}
 SECURITY_STATES = {"PENDING", "REVIEWED", "WARNING", "REJECTED"}
@@ -190,6 +192,9 @@ class LibraryCatalog:
         """Let an agent request a shared-library item without granting execution."""
         if kind not in KINDS:
             raise ValueError("kind must be SKILL or TOOL")
+        known_agents = {role.agent_id for role in AGENT_ROLES}
+        if agent_id not in known_agents:
+            raise ValueError("agent_id must identify one of the ten canonical newsroom agents")
         values = (agent_id, query, rationale)
         if any(not isinstance(value, str) or not value.strip() for value in values):
             raise ValueError("agent_id, query and rationale are required")
