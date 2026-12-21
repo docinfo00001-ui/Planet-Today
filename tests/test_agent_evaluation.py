@@ -54,3 +54,33 @@ def test_agent_evaluation_does_not_award_level_below_threshold():
     assert result["status"] == "FAILED"
     assert result["proficiency_level"] is None
     assert result["next_training_needs"] == ["case-0", "case-1", "case-2"]
+
+
+def test_all_ten_roles_can_earn_foundation_only_from_three_contract_fixtures_each():
+    from planet_today.agent_catalog import AGENT_ROLES, ROLE_CONTRACTS
+
+    connection = connect_database(":memory:")
+    supervisor = Supervisor(connection)
+    register_default_agents(supervisor)
+
+    def deterministic_model(prompt):
+        request = json.loads(prompt)
+        required = request["role_contract"]["output_schema"]["required"]
+        return json.dumps({key: [] for key in required})
+
+    executor = AgentExecutor(connection, ToolRegistry(), model_call=deterministic_model)
+    evaluator = AgentEvaluator(connection, executor)
+    for role in AGENT_ROLES:
+        required_inputs = ROLE_CONTRACTS[role.agent_id]["input_schema"]["required"]
+        required_outputs = ROLE_CONTRACTS[role.agent_id]["output_schema"]["required"]
+        cases = [
+            {"case_id": f"{role.agent_id}-{i}",
+             "input": {key: f"fixture-{i}" for key in required_inputs},
+             "expected_fields": {key: [] for key in required_outputs}}
+            for i in range(3)
+        ]
+        result = evaluator.evaluate(role.agent_id,
+                                    suite_version="foundation-contract-v1",
+                                    cases=cases)
+        assert result["status"] == "PASSED"
+        assert result["proficiency_level"] == "FOUNDATION"
