@@ -105,9 +105,9 @@ class AgentEvaluator:
         prior = self.history(agent_id)
         current_case_ids = {case["case_id"] for case in cases}
 
-        def independent_prior_suite_count(
-            minimum_cases: int, threshold: float
-        ) -> int:
+        def has_independent_prior_suites(
+            minimum_cases: int, threshold: float, required_count: int
+        ) -> bool:
             candidates = []
             seen_versions = set()
             for item in prior:
@@ -126,25 +126,31 @@ class AgentEvaluator:
                 if prior_ids and prior_ids.isdisjoint(current_case_ids):
                     candidates.append(prior_ids)
 
-            # Find the maximum number of pairwise-disjoint prior suites.
-            def max_disjoint(remaining: list[set[str]], used: set[str]) -> int:
-                if not remaining:
-                    return 0
-                best = max_disjoint(remaining[1:], used)
-                if remaining[0].isdisjoint(used):
-                    best = max(best, 1 + max_disjoint(
-                        remaining[1:], used | remaining[0]
-                    ))
-                return best
+            # Search only until the tier's small evidence-count target is met.
+            # This bounds work even when an agent has a long evaluation history.
+            def find_disjoint(
+                start: int, used: set[str], needed: int
+            ) -> bool:
+                if needed == 0:
+                    return True
+                if len(candidates) - start < needed:
+                    return False
+                for index in range(start, len(candidates)):
+                    case_ids = candidates[index]
+                    if case_ids.isdisjoint(used) and find_disjoint(
+                        index + 1, used | case_ids, needed - 1
+                    ):
+                        return True
+                return False
 
-            return max_disjoint(candidates, set())
+            return find_disjoint(0, set(), required_count)
 
         level = None
         if (len(cases) >= 20 and score >= 0.95
-                and independent_prior_suite_count(20, 0.95) >= 2):
+                and has_independent_prior_suites(20, 0.95, 2)):
             level = "EXPERT"
         elif (len(cases) >= 10 and score >= 0.90
-                and independent_prior_suite_count(10, 0.90) >= 1):
+                and has_independent_prior_suites(10, 0.90, 1)):
             level = "PROFESSIONAL"
         elif len(cases) >= 3 and score >= 0.80:
             level = "FOUNDATION"
