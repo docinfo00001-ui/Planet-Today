@@ -46,7 +46,7 @@ Technology choices are provisional until tested and recorded in the decision log
 
 ## Development and deployment
 
-The initial development workflow is mobile-first, using Google Colab for development/prototypes, Google Drive for files and backups, and GitHub for version control. Colab is not the production 24/7 runtime. A persistent production host will be selected and tested in a later deployment phase.
+The initial development workflow is mobile-first, using Google Colab for development/prototypes, Google Drive for files and backups, and GitHub for version control. Colab is not the production 24/7 runtime. The current release candidate includes a Docker Compose architecture for a persistent Linux host; it is not deployed. See `docs/STREAMLIT_DEPLOYMENT.md`.
 
 ## Safety and publishing gate
 
@@ -65,39 +65,50 @@ Automation must not publish unverified or unchecked material. A human approval g
 
 1. Use Python 3.11 or the version specified by the active development environment.
 2. Create a virtual environment.
-3. Install dependencies with pip install -r requirements.txt.
-4. Copy .env.example to .env and fill values locally. Never commit .env.
-5. Run tests with python -m pytest.
+3. For app/runtime use, install dependencies with `pip install -r requirements.txt`. For development and tests, install `pip install -r requirements-dev.txt` (this includes the runtime requirements and pytest).
+4. Copy `.env.example` to `.env` and fill values locally. Never commit `.env`.
+5. Run tests with `python -m pytest`.
 
-## Project status
+## Current project status — 2026-12-16
 
-**Development Days 1–7:** implemented and CI-verified. On 2026-12-14, Groq Free-tier inference and a live RSS-to-AI-analyst component path were verified in GitHub Actions. The AI analyst remains an evidence-referenced draft and does not independently verify truth.
+**Release candidate:** Days 1–18 are consolidated in [PR #23](https://github.com/docinfo00001-ui/Planet-Today/pull/23). PR #23 is open, draft, and unmerged. The verified P0 CI fix is commit `cd1091252133ef250620ac7eccc8dd4f2c21bc0f`; Python Tests push run `49896828976` and Parallel Audit Team push run `49896828951` passed on that exact commit. The Docker Hub 401 pull failure was fixed by switching to the official Python image mirrored on Amazon ECR Public. These checks verify the tested commit only; they do not establish live newsroom editorial acceptance, production deployment, YouTube authorization, or launch approval. The live newsroom AI E2E workflow is also configured to run on pushes to this integration branch so that the live feed-to-analysis check is not restricted to the default branch.
 
-**Private-beta newsroom dashboard:** a Streamlit app is now included at `app.py`. It supports human-reviewed RSS source registration, live feed collection, research briefs, Groq analysis, bilingual English/Bangla script drafts with source-ID validation, editorial review, and JSON export. Scripts remain unpublished until later production steps; a human approval gate is mandatory. Deployment instructions: `docs/STREAMLIT_DEPLOYMENT.md`.
+**P1 newsroom integration:** The review-gated application path connects reviewed feed collection, research briefs, human claim/evidence assessment, editorial selection, bilingual AI script drafting, parity attestation, production preview, captions, MP4 assembly and technical QC. Automated tests exercise the bilingual media path with deterministic test TTS and FFmpeg/ffprobe. The live AI workflow separately verifies HTTPS feed ingestion and source-traced model analysis; AI output remains an unverified draft. No automated test may manufacture editorial approval or treat RSS metadata as proof of truth.
 
-**Not included / not verified:** TTS/audio, video assembly, YouTube API publishing, channel analytics, durable database storage, automated scheduling, and 24/7 production reliability. Streamlit Community Cloud free storage is ephemeral; this beta is not a durable newsroom archive or a fully automated broadcast system.
+**Not yet production-verified:** real Maya inference and listening review; licensed editorial footage and visual-rights approval; forced audio-caption alignment; real YouTube OAuth/channel identity, private upload, live Analytics and monetization eligibility; provisioned 24/7 host, DNS/TLS, off-site backup, monitoring, restore and rollback drills. These are later-stage production/owner gates. No upload or publication is authorized by CI.
 
-- Development Master Archive — Days 1–4: docs/DAY_01_TO_04_MASTER_ARCHIVE.md
-- Research Subsystem Guide: docs/RESEARCH_SUBSYSTEM_GUIDE.md
-- Day 5 Plan: docs/DAY_05_PLAN.md
-- Day 5 Progress: docs/DAY_05_PROGRESS.md
-- Day 6 Plan: docs/DAY_06_PLAN.md
-- Day 6 Progress: docs/DAY_06_PROGRESS.md
-- Day 1 Final Summary: docs/DAY_01_FINAL_SUMMARY.md
-- Day 2 Progress: docs/DAY_02_PROGRESS.md
-- Day 3 Progress: docs/DAY_03_PROGRESS.md
-- Day 4 Progress: docs/DAY_04_PROGRESS.md
-- Master Plan: docs/MASTER_PLAN.md
-- Architecture: docs/ARCHITECTURE.md
+**Implemented in the release candidate**
+- Human-reviewed HTTPS RSS source registry and live collection, research briefs, claim-level evidence UI (same-story sources, distinct-publisher threshold, contradiction handling and audited withdrawal), fact-check-gated editorial selection, bilingual script drafting and fact-parity gates.
+- Scheduled background collection every 15 minutes for feeds explicitly reviewed and enabled by a human. Briefs remain in `REVIEW_REQUIRED`; the worker never approves or publishes.
+- After a human approves a research brief and selects it, the background worker can automatically generate English/Bangla analysis and script drafts when the configured Groq-compatible key is present. Drafts remain `DRAFT_REVIEW_REQUIRED` until human review.
+- Maya 2 Native local TTS adapter, bilingual title and fact-scene SVG generation, proportional-timing SRT sidecars, multi-scene FFmpeg MP4 previews, technical QC and fail-closed owner-review status.
+- YouTube OAuth/API foundation, approval-bound upload adapter and post-upload verification logic; read-only Analytics client and monetization evidence checklist.
+- Docker/Compose deployment package with loopback-only ingress, persistent volumes, daily local backup sidecar with freshness/integrity healthcheck, restore utility, queue worker, and security validation.
+- Durable SQLite task queue with idempotency, leases, bounded retries and failure-aware queue health.
+- Supervisor rehydrates persisted agent definitions from SQLite after restart.
 
-## Private-beta dashboard\nSee `docs/STREAMLIT_DEPLOYMENT.md` for free hosting setup and required deployment secrets.\n\n## Script drafting milestone
-Day 7 adds an editorially gated, source-traceable script draft stage. Drafts
-are deterministic templates based on approved and selected research briefs;
-they are not yet LLM-generated. Each draft remains pending human review.
-See `docs/DAY_07_PROGRESS.md`. Day 7 CI: 75 tests passed in 0.33s.
+**Not yet production-verified**
+- Real Maya inference and listening review in Bangla/English; licensed footage/photo assets and visual rights review; forced audio-caption alignment (caption and scene timings are estimates).
+- Real channel OAuth consent/identity, private upload, live Analytics, monetization eligibility and YouTube Studio verification.
+- A provisioned 24/7 host, DNS/TLS/reverse proxy, encrypted off-host backup, monitoring alerts, restore/rollback drills and production reliability.
+- Full supervisor automation beyond the reviewed-feed worker and current registered task handler.
+
+**Deployment is not live.** No video has been uploaded or published. The workflow remains review-only until the exact final artifact and metadata are approved; public release requires a separate explicit owner approval.
+
+## Release and handover references
+
+- Consolidated release candidate: [PR #23](https://github.com/docinfo00001-ui/Planet-Today/pull/23)
+- Final 18-stage production audit: `docs/FINAL_PRODUCTION_HANDOVER_AUDIT.md`
+- Owner/operator manual handover: `docs/OWNER_OPERATOR_MANUAL_HANDOVER.md`
+- Production operations runbook: `docs/PRODUCTION_OPERATIONS_RUNBOOK.md`
+- Days 8–10 integration limits: `docs/DAY_08_10_INTEGRATION_PLAN.md`
+- Day 15–18 acceptance matrix: `docs/DAY_15_18_ACCEPTANCE_MATRIX.md`
+- Deployment guide: `docs/STREAMLIT_DEPLOYMENT.md`
 
 ## Bilingual requirement
+
 Both Bangla and English are core production languages. Writing, narration/voiceover, captions, and video workflows must support both. See `docs/BILINGUAL_REQUIREMENTS.md` for acceptance criteria and verified status.
 
 ## Project-wide language policy
+
 Bangla and English are first-class mandatory languages throughout Planet Today, not only for scripts and voice. All relevant agents, task handoffs, user-facing interfaces, reports, content, media, YouTube operations, and future website/magazine experiences must preserve both language capabilities. See `docs/PROJECT_LANGUAGE_POLICY.md`.

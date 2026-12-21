@@ -1,5 +1,6 @@
 import json
 import sqlite3
+from pathlib import Path
 
 import soundfile as sf
 
@@ -42,7 +43,14 @@ def setup_approved_draft():
     }]
     coverage = [{
         "fact_id": "fact-1",
-        "excerpt": "A public institution issued a statement.",
+        "excerpt": "A public institution issued a statement",
+        "alignment_status": "MATCHED",
+        "entities": ["Public institution"],
+        "quantities": [],
+    }]
+    coverage_bn = [{
+        "fact_id": "fact-1",
+        "excerpt": "একটি সরকারি প্রতিষ্ঠান বিবৃতি প্রকাশ করেছে।",
         "alignment_status": "MATCHED",
         "entities": ["Public institution"],
         "quantities": [],
@@ -57,7 +65,7 @@ def setup_approved_draft():
                    "source_ids": ["source-1"], "fact_coverage": coverage},
             "bn": {"language": "bn", "headline": "প্রতিষ্ঠান বিবৃতি প্রকাশ করেছে",
                    "narration": "প্রতিবেদন অনুযায়ী, একটি সরকারি প্রতিষ্ঠান বিবৃতি প্রকাশ করেছে।",
-                   "source_ids": ["source-1"], "fact_coverage": coverage},
+                   "source_ids": ["source-1"], "fact_coverage": coverage_bn},
         },
         "human_review_required": True, "publication_status": "NOT_PUBLISHED",
     }
@@ -116,3 +124,37 @@ def test_pipeline_blocks_missing_day08_parity_signoff(tmp_path):
         assert False, "production must be blocked without Day 8 parity signoff"
     except ValueError as exc:
         assert "parity review must be APPROVED" in str(exc)
+
+
+def test_pipeline_creates_source_traced_fact_scene_cards_for_both_languages(tmp_path):
+    db, draft_id, _ = setup_approved_draft()
+    result = prepare_production_preview(db, draft_id, tmp_path, tts_engine=FakeEngine())
+
+    for language in ("en", "bn"):
+        visual = result["assets"]["visuals"][language]
+        assert len(visual["scene_cards"]) == 1
+        scene = visual["scene_cards"][0]
+        assert scene["scene_type"] == "fact_card"
+        assert scene["source_ids"] == ["source-1"]
+        import hashlib
+        assert scene["asset_sha256"] == hashlib.sha256(Path(scene["path"]).read_bytes()).hexdigest()
+        assert Path(scene["path"]).is_file()
+
+
+def test_pipeline_binds_each_audio_artifact_to_exact_approved_script_version(tmp_path):
+    import hashlib
+
+    db, draft_id, _ = setup_approved_draft()
+    script_json = db.execute(
+        "SELECT script_json FROM ai_script_drafts WHERE draft_id=?", (draft_id,)
+    ).fetchone()["script_json"]
+    expected_hash = hashlib.sha256(script_json.encode("utf-8")).hexdigest()
+
+    result = prepare_production_preview(db, draft_id, tmp_path, tts_engine=FakeEngine())
+
+    for language in ("en", "bn"):
+        audio = result["assets"]["audio"][language]
+        assert audio["script_draft_id"] == draft_id
+        assert audio["script_sha256"] == expected_hash
+        assert audio["audio_sha256"] == hashlib.sha256(Path(audio["path"]).read_bytes()).hexdigest()
+        assert audio["editorial_decision_id"] == result["editorial_decision_id"]

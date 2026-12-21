@@ -58,3 +58,14 @@ Collect sources -> normalize stories -> verify claims -> editorial review -> dra
 
 ## Project-wide language invariant
 Bangla and English are mandatory across every agent and product surface. Task contracts and agent handoffs must preserve explicit language selection. Script, voice, captions, graphics, video, user-facing UI, reports, notifications, YouTube metadata, and future platform surfaces must support both. See `docs/PROJECT_LANGUAGE_POLICY.md` for the authoritative policy and acceptance gates.
+
+
+## Implemented extension boundary (contract v1.0)
+
+The additive extension contract is implemented in:
+- `src/planet_today/extension_contracts.py`: versioned protocols for agents, workflow stages, LLM, TTS, media, and channel integrations.
+- `src/planet_today/extension_registry.py`: manifest/version validation, required configuration checks, host capability allow-list, duplicate protection, runtime enable/disable and fail-closed invocation.
+- `src/planet_today/sample_extensions.py`: deterministic sample workflow stage.
+- `docs/EXTENSION_MODULE_BOUNDARIES.md` and `docs/adr/0001-extension-architecture.md`: dependency direction, compatibility and schema migration policy.
+
+The extension layer is additive; existing modules remain the current production adapters. A channel extension requires a typed owner approval matching the exact package fingerprint and target channel. This contract does not enable OAuth, upload or publication.

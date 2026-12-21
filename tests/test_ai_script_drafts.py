@@ -117,3 +117,29 @@ def test_review_rejects_invalid_decision_and_unknown_draft():
         review_ai_script_draft(db, "missing", "PUBLISHED", "editor")
     with pytest.raises(KeyError):
         review_ai_script_draft(db, "missing", "REJECTED", "editor")
+
+
+def test_rejects_bilingual_versions_with_different_source_sets():
+    _, brief = setup_db()
+    brief["stories"][0]["sources"].append({
+        "source_id": "source-2",
+        "publisher": "Second Example News",
+        "url": "https://second.example/story",
+    })
+
+    def mismatched_model(_prompt):
+        return json.dumps({
+            "en": {
+                "headline": "Institution issues statement",
+                "narration": "A public institution issued a statement.",
+                "source_ids": ["source-1"],
+            },
+            "bn": {
+                "headline": "প্রতিষ্ঠান বিবৃতি প্রকাশ করেছে",
+                "narration": "একটি সরকারি প্রতিষ্ঠান বিবৃতি প্রকাশ করেছে।",
+                "source_ids": ["source-2"],
+            },
+        })
+
+    with pytest.raises(ValueError, match="same source set"):
+        generate_bilingual_script(brief, {}, mismatched_model)

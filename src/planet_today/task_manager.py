@@ -28,6 +28,12 @@ class Task:
     title: str
     status: str = "REQUESTED"
 
+    def __post_init__(self) -> None:
+        if not self.task_id.strip() or not self.title.strip():
+            raise ValueError("task_id and title are required")
+        if self.status not in TASK_STATUSES:
+            raise ValueError(f"Unknown task status: {self.status}")
+
     def transition_to(self, next_status: str) -> None:
         if next_status not in TASK_STATUSES:
             raise ValueError(f"Unknown task status: {next_status}")

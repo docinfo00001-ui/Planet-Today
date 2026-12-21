@@ -18,6 +18,8 @@ class AgentRegistry:
     def register(self, agent: AgentDefinition) -> None:
         if not agent.agent_id.strip():
             raise ValueError("agent_id must not be empty")
+        if not agent.name.strip() or not agent.role.strip():
+            raise ValueError("agent name and role are required")
         if agent.agent_id in self._agents:
             raise ValueError(f"Agent already registered: {agent.agent_id}")
         self._agents[agent.agent_id] = agent

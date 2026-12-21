@@ -1,0 +1,125 @@
+import json
+from scripts.runtime_worker_healthcheck import check_worker_health
+
+
+def test_worker_health_requires_fresh_heartbeat_and_healthy_queue(tmp_path):
+    database = tmp_path / "worker-health.sqlite3"
+    from planet_today.runtime_queue import RuntimeTaskStore
+    RuntimeTaskStore(database)
+    heartbeat = tmp_path / "worker-heartbeat.json"
+    heartbeat.write_text(json.dumps({
+        "heartbeat_at": 100.0,
+        "consecutive_errors": 0,
+        "last_status": "IDLE",
+    }), encoding="utf-8")
+
+    assert check_worker_health(str(database), str(heartbeat), now=110.0) is True
+
+
+def test_worker_health_fails_for_stale_heartbeat(tmp_path):
+    database = tmp_path / "worker-stale.sqlite3"
+    from planet_today.runtime_queue import RuntimeTaskStore
+    RuntimeTaskStore(database)
+    heartbeat = tmp_path / "worker-heartbeat.json"
+    heartbeat.write_text(json.dumps({
+        "heartbeat_at": 10.0,
+        "consecutive_errors": 0,
+        "last_status": "IDLE",
+    }), encoding="utf-8")
+
+    assert check_worker_health(str(database), str(heartbeat), now=100.0,
+                               max_age_seconds=30) is False
+
+
+def test_worker_health_fails_after_repeated_loop_errors(tmp_path):
+    database = tmp_path / "worker-errors.sqlite3"
+    from planet_today.runtime_queue import RuntimeTaskStore
+    RuntimeTaskStore(database)
+    heartbeat = tmp_path / "worker-heartbeat.json"
+    heartbeat.write_text(json.dumps({
+        "heartbeat_at": 100.0,
+        "consecutive_errors": 3,
+        "last_status": "WORKER_LOOP_ERROR",
+    }), encoding="utf-8")
+
+    assert check_worker_health(str(database), str(heartbeat), now=110.0) is False
+
+
+def test_worker_health_fails_when_queue_has_terminal_failures(tmp_path):
+    database = tmp_path / "worker-failed-queue.sqlite3"
+    from planet_today.runtime_queue import RuntimeTaskStore
+    store = RuntimeTaskStore(database)
+    store.enqueue("health-task", "missing-handler", {}, now=1, max_attempts=1)
+    task = store.claim_next("worker", now=1)
+    store.fail(task["task_id"], "worker", "permanent failure", now=2)
+    heartbeat = tmp_path / "worker-heartbeat.json"
+    heartbeat.write_text(json.dumps({
+        "heartbeat_at": 100.0,
+        "consecutive_errors": 0,
+        "last_status": "IDLE",
+    }), encoding="utf-8")
+
+    assert check_worker_health(str(database), str(heartbeat), now=110.0) is False
+
+def test_worker_heartbeat_writer_atomically_publishes_loop_state(tmp_path):
+    from scripts.runtime_worker import write_worker_heartbeat
+
+    heartbeat = tmp_path / "nested" / "worker.json"
+    write_worker_heartbeat(
+        heartbeat, now=123.5, consecutive_errors=1, last_status="WORKER_LOOP_ERROR"
+    )
+
+    payload = json.loads(heartbeat.read_text(encoding="utf-8"))
+    assert payload == {
+        "heartbeat_at": 123.5,
+        "consecutive_errors": 1,
+        "last_status": "WORKER_LOOP_ERROR",
+    }
+    assert not heartbeat.with_name("worker.json.tmp").exists()
+
+
+def test_worker_health_does_not_create_a_missing_database(tmp_path):
+    heartbeat = tmp_path / "worker-heartbeat.json"
+    heartbeat.write_text(json.dumps({
+        "heartbeat_at": 100.0,
+        "consecutive_errors": 0,
+        "last_status": "IDLE",
+    }), encoding="utf-8")
+
+    missing_database = tmp_path / "missing.sqlite3"
+    assert check_worker_health(str(missing_database), str(heartbeat), now=110.0) is False
+    assert not missing_database.exists()
+
+
+def test_worker_health_does_not_initialize_an_empty_existing_database(tmp_path):
+    import sqlite3
+
+    database = tmp_path / "empty.sqlite3"
+    sqlite3.connect(database).close()
+    heartbeat = tmp_path / "worker-heartbeat.json"
+    heartbeat.write_text(json.dumps({
+        "heartbeat_at": 100.0,
+        "consecutive_errors": 0,
+        "last_status": "IDLE",
+    }), encoding="utf-8")
+
+    assert check_worker_health(str(database), str(heartbeat), now=110.0) is False
+    connection = sqlite3.connect(database)
+    tables = connection.execute(
+        "SELECT name FROM sqlite_master WHERE type='table'"
+    ).fetchall()
+    connection.close()
+    assert tables == []
+
+
+def test_worker_health_fails_closed_for_corrupt_database(tmp_path):
+    database = tmp_path / "corrupt.sqlite3"
+    database.write_bytes(b"not a sqlite database")
+    heartbeat = tmp_path / "worker-heartbeat.json"
+    heartbeat.write_text(json.dumps({
+        "heartbeat_at": 100.0,
+        "consecutive_errors": 0,
+        "last_status": "IDLE",
+    }), encoding="utf-8")
+
+    assert check_worker_health(str(database), str(heartbeat), now=110.0) is False

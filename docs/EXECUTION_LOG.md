@@ -78,3 +78,15 @@ For each meaningful execution, record:
 - Blocker: no owner-approved provider/model and maximum spend (or confirmed free quota) supplied for a live request; no verifiable live credential availability in the accessible repository context.
 - Safety decision: no external LLM request sent; no spend incurred. Mocked provider tests are not represented as live verification.
 - Status: adapter implemented and CI-tested; **Pending 3 live verification remains BLOCKED / UNVERIFIED** until provider/model, spend limit, and secure credentials are approved/configured.
+
+## 2026-12-15 — Day 9 visual regression fixes and Day 10 media verification
+- Exact verified code head before documentation updates: `343256681695b154681abebf8ba118f6dc19cc29`.
+- Fact-card RED: run `49597187950`; six-line overflow test failed with `DID NOT RAISE ValueError`; 194 passed. Correction: reject more than five wrapped lines.
+- Title-card RED: run `49597315254`; long-title test failed with `DID NOT RAISE ValueError`. Correction: reject more than four wrapped lines rather than silently truncating.
+- Added FFmpeg/FFprobe integration tests for real MP4 output, English/Bangla subtitle language tags, audio/video/subtitle streams, duration and NOT_PUBLISHED state. First attempt exposed malformed fixture escaping and a regex typo; fixed the test fixtures/assertion without weakening production checks.
+- Full Python CI run `49598240218`: **199 passed in 5.86s**; Compose/deployment validation, Docker production image build, and Streamlit startup/health smoke test all PASS. Groq auth/model-list preflight PASS without inference.
+- Parallel Audit Team run `49598240200`: Reliability, Security/Dependencies, Code Quality, Deployment and Audit Evidence Summary all PASS.
+- Docs added: `docs/DEC_15_2026_VERIFICATION_UPDATE.md`; memory index refreshed.
+- PR #23 remains Draft/Open/unmerged. No production deployment, OAuth consent, YouTube upload or public publication.
+- Remaining real-world gates: actual Maya GPU inference and human Bangla/English listening review; visual rights and real-story review; forced subtitle alignment; live OAuth/channel identity; private upload; persistent host/off-site backup/monitoring/restore/rollback; exact-package owner approval and separate public-release authorization.
+

@@ -12,24 +12,58 @@ class Supervisor:
         self.connection = connection
         initialize_database(connection)
         self.registry = AgentRegistry()
+        # Rehydrate durable agent definitions before accepting new assignments.
+        # Otherwise a process restart leaves the SQLite rows intact but makes
+        # previously registered agents appear unknown to this Supervisor.
+        rows = connection.execute(
+            "SELECT agent_id, name, role, enabled FROM agents ORDER BY agent_id"
+        ).fetchall()
+        for row in rows:
+            self.registry.register(
+                AgentDefinition(
+                    agent_id=row["agent_id"],
+                    name=row["name"],
+                    role=row["role"],
+                    enabled=bool(row["enabled"]),
+                )
+            )
 
     def register_agent(self, agent: AgentDefinition) -> None:
+        # Validate before touching persistent or in-memory state.
+        try:
+            self.registry.get(agent.agent_id)
+        except KeyError:
+            pass
+        else:
+            raise ValueError(f"Agent already registered: {agent.agent_id}")
+        candidate = AgentRegistry()
+        candidate.register(agent)
+
+        try:
+            self.connection.execute(
+                "INSERT INTO agents (agent_id, name, role, enabled) VALUES (?, ?, ?, ?)",
+                (agent.agent_id, agent.name, agent.role, int(agent.enabled)),
+            )
+            self.connection.execute(
+                "INSERT INTO audit_events (actor, action, target_type, target_id, details) "
+                "VALUES (?, ?, ?, ?, ?)",
+                ("supervisor", "AGENT_REGISTERED", "agent", agent.agent_id, agent.role),
+            )
+            self.connection.commit()
+        except Exception:
+            self.connection.rollback()
+            raise
+
         self.registry.register(agent)
-        self.connection.execute(
-            "INSERT INTO agents (agent_id, name, role, enabled) VALUES (?, ?, ?, ?)",
-            (agent.agent_id, agent.name, agent.role, int(agent.enabled)),
-        )
-        self.connection.execute(
-            "INSERT INTO audit_events (actor, action, target_type, target_id, details) "
-            "VALUES (?, ?, ?, ?, ?)",
-            ("supervisor", "AGENT_REGISTERED", "agent", agent.agent_id, agent.role),
-        )
-        self.connection.commit()
 
     def create_task(self, task: Task, task_type: str = "GENERAL",
                     assigned_agent_id: str | None = None) -> None:
+        if task.status != "REQUESTED":
+            raise ValueError("New tasks must start in REQUESTED state")
         if assigned_agent_id is not None:
-            self.registry.get(assigned_agent_id)
+            agent = self.registry.get(assigned_agent_id)
+            if not agent.enabled:
+                raise ValueError(f"Cannot assign task to disabled agent: {assigned_agent_id}")
         self.connection.execute(
             "INSERT INTO tasks (task_id, title, task_type, status, assigned_agent_id) "
             "VALUES (?, ?, ?, ?, ?)",
@@ -45,21 +79,24 @@ class Supervisor:
     def transition_task(self, task: Task, next_status: str) -> None:
         previous = task.status
         task.transition_to(next_status)
-        cursor = self.connection.execute(
-            "UPDATE tasks SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE task_id = ? AND status = ?",
-            (task.status, task.task_id, previous),
-        )
-        if cursor.rowcount != 1:
+        try:
+            cursor = self.connection.execute(
+                "UPDATE tasks SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE task_id = ? AND status = ?",
+                (task.status, task.task_id, previous),
+            )
+            if cursor.rowcount != 1:
+                raise ValueError(f"Stored task state mismatch for {task.task_id}")
+            self.connection.execute(
+                "INSERT INTO audit_events (actor, action, target_type, target_id, details) "
+                "VALUES (?, ?, ?, ?, ?)",
+                ("supervisor", "TASK_STATUS_CHANGED", "task", task.task_id,
+                 f"{previous} -> {task.status}"),
+            )
+            self.connection.commit()
+        except Exception:
             self.connection.rollback()
             task.status = previous
-            raise ValueError(f"Stored task state mismatch for {task.task_id}")
-        self.connection.execute(
-            "INSERT INTO audit_events (actor, action, target_type, target_id, details) "
-            "VALUES (?, ?, ?, ?, ?)",
-            ("supervisor", "TASK_STATUS_CHANGED", "task", task.task_id,
-             f"{previous} -> {task.status}"),
-        )
-        self.connection.commit()
+            raise
 
     def get_task_status(self, task_id: str) -> str:
         row = self.connection.execute(
