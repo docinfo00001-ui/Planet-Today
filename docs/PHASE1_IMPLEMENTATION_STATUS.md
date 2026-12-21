@@ -37,7 +37,7 @@
 6. Operational backup/restore drills, retention/deletion administration, audit export and recovery after worker relocation.
 7. Clean-install, authentication/authorization, Android/browser UI, local CPU worker and hosted CPU worker acceptance.
 8. Full per-user authentication/RBAC, TLS/reverse-proxy verification, secret-manager integration, security review, central metrics/tracing/alerting, and linked acceptance evidence for every P1 work package.
-9. Hosted CPU runtime provisioning, quota/sleep/uptime validation, browser access while the owner's PC is off, and local-to-hosted worker relocation acceptance.
+9. Secure remote Android/browser access from an external network, remote newsroom job control and review, private PC administration, real-device authentication/security checks, PC sleep prevention while enabled, and safe job recovery after PC restart. Hosted CPU runtime while the PC is off is explicitly NOT required by the owner's approved operating model.
 
 ## Explicit non-claims
 
@@ -79,3 +79,26 @@ The following implementation foundations have now been added on
 **Status remains PARTIAL / NOT PRODUCTION READY.** Personal kits are not yet populated with a curated, verified baseline for all ten agents. Shared discovery currently exposes active tools with trusted registered adapters; the broker is not yet a complete policy decision service. Outstanding work includes exact immutable library-entry/version binding in grants, data-classification and task-risk evaluation, quotas/resource budgets, sandbox isolation, timeout/retry/idempotency/cancellation, formal grant/revocation APIs, durable migration integration, production identity/RBAC, signed audit integrity, and end-to-end multi-agent handoff tests.
 
 The CI run for the preceding broker/personal-kit revision reported the automated test step successful; deployment image validation and smoke tests were still running at the time of this update. The subsequent runtime-routing test change is awaiting its own full CI evidence. Do not promote any P1 package to COMPLETE until the full acceptance matrix passes.
+
+
+## New owner-approved operating requirement — Android full remote control + PC-powered newsroom
+
+**Owner instruction (2026-12-21):** The owner must be able to fully operate and remotely control the newsroom PC/server from an Android phone or any supported browser from anywhere, without sitting in front of the PC. The PC itself runs the newsroom continuously while powered on, awake and connected. When the PC is shut down, 24/7 processing is not required; jobs must remain durable and recover safely when the PC starts again. No hosted/cloud 24/7 worker is required for this acceptance target.
+
+Required production behavior:
+- Mobile-first secure browser control panel, with optional PWA install and no separate mobile backend.
+- Remote login and owner controls for agent/workflow status, queue, start/pause/resume/stop/retry, settings, logs, health, output packages, review and exact-artifact approve/reject.
+- Closing the phone browser or losing the phone session must not stop jobs running on the PC.
+- Secure external-network access via a private authenticated tunnel/network; no public unauthenticated admin endpoints and no exposed raw RDP/VNC/SSH ports.
+- A least-privilege remote PC administration route for maintenance, diagnostics and recovery when app-level controls are insufficient.
+- PC power policy must keep the host awake while newsroom operation is enabled, while respecting explicit owner shutdown/stop commands.
+- Durable queue and state must survive worker/service/PC restart; jobs resume idempotently without duplicate publishing or lost approval state.
+- Verify on the actual owner Android phone and PC, including mobile browser, external-network access, authentication, session expiry, remote controls, PC restart, and security exposure checks.
+
+**Status: REQUIREMENT ACCEPTED; implementation and real-device deployment NOT YET VERIFIED.** This replaces the previous assumption that PC-off 24/7 hosted operation is required for Phase 1. Hosted/cloud failover is optional future expansion, not a blocker for this owner-approved target.
+
+## Owner authorization for implementation and merge
+
+The owner explicitly authorized MAC to create and implement the complete system, perform the required engineering and production-readiness work, and merge project changes where appropriate. This authorizes repository changes and merge after engineering checks; it does not grant permission to spend money, purchase subscriptions/hardware, expose services publicly, or publish content to YouTube. Keep all external side effects least-privilege and ask only when a genuinely owner-controlled manual action or new cost/account authorization is required.
+
+Manual actions must be listed precisely with the exact device, screen/setting, action, and verification evidence required. Do not ask the owner to perform engineering work that can be completed through the repository or automation.
