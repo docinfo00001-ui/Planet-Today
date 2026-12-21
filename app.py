@@ -22,6 +22,8 @@ from planet_today.source_registry import (
     add_claim_evidence, list_feeds, register_feed, review_claim_evidence, review_feed,
 )
 from planet_today.production_ui import collect_review_artifacts, should_offer_retry
+from planet_today.external_tts import import_maya_review_bundle
+from planet_today.voice_profiles import resolve_voice_map
 from planet_today.runtime_queue import RuntimeTaskStore
 from scripts.runtime_worker import enqueue_approved_production_tasks
 
@@ -440,6 +442,45 @@ with production_tab:
         selected = st.selectbox("Choose approved bilingual script", list(choices), key="production_draft_choice")
         chosen = choices[selected]
         st.write("**Draft status:** APPROVED_FOR_PRODUCTION")
+        with st.expander("Free Colab Maya voice handoff", expanded=False):
+            st.caption("If this host has no compatible CUDA GPU, generate the bilingual WAV bundle in the free Colab notebook, then upload its ZIP here. The bundle is checked against this exact approved script and selected voice pair before the production worker can use it.")
+            st.markdown("[Open the Planet Today free bilingual TTS Colab notebook](https://github.com/docinfo00001-ui/Planet-Today/blob/feat/bilingual-voice-workflow/notebooks/Planet_Today_Free_Bilingual_TTS_Colab.ipynb)")
+            voice_bundle = st.file_uploader(
+                "Upload Colab bilingual voice bundle (.zip)",
+                type=["zip"], key=f"voice_bundle_{chosen['draft_id']}",
+            )
+            if voice_bundle is not None and st.button(
+                "Validate and import English + Bangla WAVs",
+                key=f"import_voice_bundle_{chosen['draft_id']}",
+            ):
+                try:
+                    script_package = json.loads(chosen["script_json"])
+                    expected_scripts = {
+                        language: script_package["languages"][language]["narration"]
+                        for language in ("en", "bn")
+                    }
+                    selected_voices = resolve_voice_map()
+                    import_dir = Path(os.environ.get(
+                        "PLANET_TODAY_TTS_IMPORT_DIR",
+                        str(Path(os.environ.get("PLANET_TODAY_OUTPUT_DIR", "outputs")) / "tts_imports"),
+                    ))
+                    imported = import_maya_review_bundle(
+                        voice_bundle.getvalue(), import_dir,
+                        expected_scripts=expected_scripts,
+                        expected_voices=selected_voices,
+                    )
+                    st.success("Both WAVs passed script-hash, voice, audio-hash, 24 kHz mono and audio-signal checks. They remain awaiting human listening review.")
+                    st.json({
+                        language: {
+                            "voice": item["voice"],
+                            "duration_seconds": item["duration_seconds"],
+                            "audio_sha256": item["audio_sha256"],
+                            "review_status": item["review_status"],
+                        }
+                        for language, item in imported.items()
+                    })
+                except Exception as exc:
+                    st.error(f"Voice bundle import rejected: {type(exc).__name__}: {exc}")
         previous = st.session_state.get("last_production_workflow", {})
         last_draft_id = st.session_state.get("last_production_draft_id")
         if should_offer_retry(chosen["draft_id"], last_draft_id, previous):
