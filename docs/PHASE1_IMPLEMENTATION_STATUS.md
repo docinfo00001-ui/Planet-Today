@@ -6,6 +6,9 @@
 
 ## Implemented foundations
 
+| Private control panel foundation | `app.py` | Streamlit dashboard has a password gate and private review/production surfaces; this is not multi-user RBAC or a completed PWA |
+| Local CPU worker foundation | `docker-compose.yml`, `scripts/runtime_worker.py`, `docs/PRODUCTION_OPERATIONS_RUNBOOK.md` | Local worker, durable SQLite queue, healthcheck, heartbeat and operator start/stop guidance exist; a real PC restart/soak test remains external |
+| Runtime observability foundation | `runtime_queue.py`, worker healthcheck and runbook | Queue status, failed/expired lease counts, worker heartbeat, container health and operational logs exist; central metrics/tracing/alert delivery are not complete |
 | Capability | Implementation | Evidence / boundary |
 |---|---|---|
 | Core database migration ledger | `src/planet_today/database.py` | Baseline schema migration has a version, SHA-256 checksum and applied timestamp; changed migration content is rejected |
@@ -31,7 +34,8 @@
 5. PostgreSQL-backed multi-worker memory/queue service, migrations, local/cloud synchronization and conflict recovery.
 6. Operational backup/restore drills, retention/deletion administration, audit export and recovery after worker relocation.
 7. Clean-install, authentication/authorization, Android/browser UI, local CPU worker and hosted CPU worker acceptance.
-8. Full security review, observability, alerting, and linked acceptance evidence for every P1 work package.
+8. Full per-user authentication/RBAC, TLS/reverse-proxy verification, secret-manager integration, security review, central metrics/tracing/alerting, and linked acceptance evidence for every P1 work package.
+9. Hosted CPU runtime provisioning, quota/sleep/uptime validation, browser access while the owner's PC is off, and local-to-hosted worker relocation acceptance.
 
 ## Explicit non-claims
 
