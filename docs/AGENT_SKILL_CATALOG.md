@@ -27,6 +27,22 @@ Every agent must learn:
 | Quality Assurance | Editorial, factual, language, audio, visual, subtitle, encoding, accessibility and rights checks | Automated tests, media probes, checksums, acceptance gates, defect tracking |
 | Publishing & Analytics | Metadata, descriptions, tags, thumbnails, playlists, scheduling, analytics, policy checks | YouTube Data API concepts, OAuth scopes, resumable upload, quota/error handling, analytics data models; approval gate |
 
+
+
+## Open-source Skill Library
+
+The platform must provide a central, searchable catalogue of reusable open-source skill packages for newsroom agents. Each skill entry must carry repository/source URL, exact version or commit, verified license, maintainer, agent compatibility, prerequisites, dependencies, last-reviewed date, security status, tests, and local patch history. Agents may discover and request skills; installation/activation must follow policy and validation, not happen blindly.
+
+## Open-source Tool Library
+
+The platform must provide a separate searchable catalogue of open-source tools, SDKs, CLI utilities, libraries, and self-hostable services. Track exact versions, license and notices, platform/runtime requirements, dependency tree, security advisories, permissions, network/data behavior, maintenance status, integration test results, and fallback. Distinguish truly open-source projects from source-available, freeware, and hosted commercial APIs.
+
+The two libraries are intentionally separate:
+- **Skills teach an agent how to perform a task.**
+- **Tools provide the software or executable capability used to perform the task.**
+
+Both catalogues must support search, compatibility filtering, version pinning, review status, and deprecation tracking.
+
 ## Creative software and provider literacy
 
 Agents should learn transferable concepts first, then vendor-specific workflows. They must not claim to operate a paid desktop application or cloud service unless the integration and account access are actually available.
