@@ -321,3 +321,19 @@ def test_personal_kit_assignment_rejects_noncanonical_agent():
         catalog.assign_personal_kit(
             agent_id="unknown_agent", entry_id=skill_id, kind="SKILL",
         )
+
+
+def test_list_personal_kit_rejects_noncanonical_agent_ids():
+    import pytest
+
+    catalog = make_catalog()
+    for agent_id in ("unknown_agent", ""):
+        with pytest.raises(ValueError, match="ten canonical newsroom agents"):
+            catalog.list_personal_kit(agent_id=agent_id)
+    with pytest.raises(ValueError, match="ten canonical newsroom agents"):
+        catalog.list_personal_kit(agent_id=None)
+
+
+def test_list_personal_kit_returns_empty_for_known_agent_without_assignments():
+    catalog = make_catalog()
+    assert catalog.list_personal_kit(agent_id="news_research") == []
