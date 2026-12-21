@@ -159,7 +159,13 @@ def register_default_agents(supervisor) -> tuple[AgentDefinition, ...]:
 
     _ensure_contract_schema(supervisor.connection)
     canonical = {
-        agent_id: json.dumps(contract, ensure_ascii=False, sort_keys=True)
+        agent_id: json.dumps(
+            {**contract,
+             "memory_scopes": ["AGENT", "WORKFLOW", "TEAM", "TIMELINE"],
+             "private_memory_isolation": True,
+             "shared_memory_requires_owner_grant": True},
+            ensure_ascii=False, sort_keys=True,
+        )
         for agent_id, contract in ROLE_CONTRACTS.items()
     }
     for agent_id, contract_json in canonical.items():
