@@ -21,6 +21,9 @@ services:
       PLANET_TODAY_OUTPUT_DIR: /data/outputs
       PLANET_TODAY_ACCESS_PASSWORD: ${PLANET_TODAY_ACCESS_PASSWORD:?Set a private access password in the host environment}
       PLANET_TODAY_LLM_API_KEY: ${PLANET_TODAY_LLM_API_KEY:-}
+      PLANET_TODAY_TTS_IMPORT_DIR: /data/tts_imports
+      PLANET_TODAY_TTS_VOICE_EN: ${PLANET_TODAY_TTS_VOICE_EN:-Siddhant}
+      PLANET_TODAY_TTS_VOICE_BN: ${PLANET_TODAY_TTS_VOICE_BN:-Siddhant}
       HOME: /tmp
     volumes:
       - newsroom_data:/data
@@ -51,6 +54,9 @@ services:
       PLANET_TODAY_LLM_API_KEY: ${PLANET_TODAY_LLM_API_KEY:-}
       PLANET_TODAY_LLM_BASE_URL: ${PLANET_TODAY_LLM_BASE_URL:-https://api.groq.com/openai/v1}
       PLANET_TODAY_LLM_MODEL: ${PLANET_TODAY_LLM_MODEL:-openai/gpt-oss-20b}
+      PLANET_TODAY_TTS_IMPORT_DIR: /data/tts_imports
+      PLANET_TODAY_TTS_VOICE_EN: ${PLANET_TODAY_TTS_VOICE_EN:-Siddhant}
+      PLANET_TODAY_TTS_VOICE_BN: ${PLANET_TODAY_TTS_VOICE_BN:-Siddhant}
       HOME: /tmp
       PLANET_TODAY_WORKER_HEARTBEAT: /tmp/runtime-worker-heartbeat.json
     volumes:
