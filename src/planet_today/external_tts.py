@@ -151,7 +151,13 @@ def load_imported_maya_audio(*, text: str, language: str, voice: str,
     if not manifest_path.is_file() or not audio_path.is_file():
         raise FileNotFoundError("A complete imported bilingual Maya voice bundle is not available")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if manifest.get("sample_rate_hz") != 24000 or manifest.get("channels") != 1:
+        raise ValueError("Imported voice manifest must declare 24 kHz mono audio")
+    if manifest.get("review_status") != "AWAITING_OWNER_LISTENING_REVIEW":
+        raise ValueError("Imported voice bundle is not awaiting owner listening review")
     item = manifest.get("outputs", {}).get(language, {})
+    if item.get("file") != f"{language}.wav":
+        raise ValueError(f"Imported {language} manifest filename is invalid")
     audio_data = audio_path.read_bytes()
     expected_hash = hashlib.sha256(text.encode("utf-8")).hexdigest()
     if item.get("script_sha256") != expected_hash:
