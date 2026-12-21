@@ -130,3 +130,42 @@ def test_library_entries_are_append_only_versioned_records():
     )
     assert catalog.get(first, kind="SKILL")["version"] == "1.0.0"
     assert catalog.get(second, kind="SKILL")["supersedes_id"] == first
+
+
+def test_personal_agent_kits_pin_reviewed_skill_and_tool_versions():
+    catalog = make_catalog()
+    skill_id = catalog.add_skill(
+        name="Bilingual editorial parity",
+        source_url="https://example.org/parity-skill",
+        version="1.0.0", license_id="MIT",
+        license_status="VERIFIED_OPEN_SOURCE",
+        license_evidence_url="https://example.org/parity-skill/LICENSE",
+        maintainer="Newsroom Engineering", compatible_roles=["language_editor"],
+        prerequisites=[], dependencies=[], last_reviewed="2026-12-21",
+        security_status="REVIEWED", tests_status="PASSED",
+    )
+    catalog.activate(skill_id, kind="SKILL")
+    catalog.assign_personal_kit(agent_id="language_editor", entry_id=skill_id, kind="SKILL")
+    kit = catalog.list_personal_kit(agent_id="language_editor", kind="SKILL")
+    assert len(kit) == 1
+    assert kit[0]["pinned_version"] == "1.0.0"
+    assert kit[0]["entry_id"] == skill_id
+
+
+def test_agents_cannot_assign_their_own_personal_kit_entries():
+    catalog = make_catalog()
+    skill_id = catalog.add_skill(
+        name="Editorial skill", source_url="https://example.org/editorial",
+        version="1.0.0", license_id="MIT",
+        license_status="VERIFIED_OPEN_SOURCE",
+        license_evidence_url="https://example.org/editorial/LICENSE",
+        maintainer="Newsroom Engineering", compatible_roles=["scriptwriter"],
+        prerequisites=[], dependencies=[], last_reviewed="2026-12-21",
+        security_status="REVIEWED", tests_status="PASSED",
+    )
+    catalog.activate(skill_id, kind="SKILL")
+    with pytest.raises(PermissionError):
+        catalog.assign_personal_kit(
+            agent_id="scriptwriter", entry_id=skill_id, kind="SKILL",
+            assigned_by="scriptwriter",
+        )
