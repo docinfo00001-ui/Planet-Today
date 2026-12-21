@@ -270,9 +270,16 @@ class MemoryStore:
                     (item["record_id"],item["scope"],item["namespace"],
                      item["payload_json"],item["provenance_json"],item["trust_status"],
                      item["schema_version"],item["created_at"],item["created_by"],
-                     item.get("supersedes_id")),
+                     None),
                 )
                 restored += 1
+            # Link superseding records only after every referenced record exists.
+            for item in records:
+                if item.get("supersedes_id"):
+                    self.connection.execute(
+                        "UPDATE memory_records SET supersedes_id=? WHERE record_id=?",
+                        (item["supersedes_id"], item["record_id"]),
+                    )
             for grant in grants:
                 if grant.get("scope") not in {"WORKFLOW","TEAM","TIMELINE"}:
                     raise ValueError("Invalid shared-memory grant scope")
