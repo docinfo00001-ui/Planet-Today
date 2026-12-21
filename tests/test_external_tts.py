@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 import soundfile as sf
 
-from planet_today.external_tts import import_maya_review_bundle
+from planet_today.external_tts import import_maya_review_bundle, load_imported_maya_audio
 
 
 def make_bundle(tmp_path, *, en_text="English narration.", bn_text="বাংলা বর্ণনা।",
@@ -89,4 +89,25 @@ def test_import_rejects_zip_path_traversal(tmp_path):
             archive.getvalue(), tmp_path / "imported",
             expected_scripts={"en": "English narration.", "bn": "বাংলা বর্ণনা।"},
             expected_voices={"en": "Siddhant", "bn": "Siddhant"},
+        )
+
+
+
+def test_pipeline_loader_rechecks_imported_audio_against_exact_script_and_voice(tmp_path):
+    archive = make_bundle(tmp_path)
+    imported_dir = tmp_path / "imported"
+    import_maya_review_bundle(
+        archive, imported_dir,
+        expected_scripts={"en": "English narration.", "bn": "বাংলা বর্ণনা।"},
+        expected_voices={"en": "Siddhant", "bn": "Siddhant"},
+    )
+    item = load_imported_maya_audio(
+        text="বাংলা বর্ণনা।", language="bn", voice="Siddhant",
+        directory=imported_dir,
+    )
+    assert item["provider"] == "Maya 2 Native (free Colab)"
+    with pytest.raises(ValueError, match="does not match the current approved script"):
+        load_imported_maya_audio(
+            text="Changed narration.", language="bn", voice="Siddhant",
+            directory=imported_dir,
         )
