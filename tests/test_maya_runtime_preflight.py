@@ -45,7 +45,7 @@ def test_runtime_preflight_runs_bilingual_inference_and_writes_valid_wavs(tmp_pa
             assert lang in {"en", "bn"}
             assert voice
             assert normalize is True
-            return np.zeros(2400, dtype="float32")
+            return np.full(2400, 0.05, dtype="float32")
 
     monkeypatch.setattr(verifier, "inspect_runtime", lambda: {
         "maya_module_available": True,
