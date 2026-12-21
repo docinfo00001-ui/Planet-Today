@@ -229,3 +229,22 @@ def test_evaluation_suite_version_cannot_be_replayed_for_same_agent():
     evaluator.evaluate("news_research", suite_version="immutable-v1", cases=cases)
     with pytest.raises(ValueError, match="already been evaluated"):
         evaluator.evaluate("news_research", suite_version="immutable-v1", cases=cases)
+
+
+def test_evaluation_rejects_non_string_suite_version_with_clear_validation_error():
+    import pytest
+
+    connection = connect_database(":memory:")
+    register_default_agents(Supervisor(connection))
+
+    class NeverExecute:
+        def execute(self, *args):
+            raise AssertionError("Invalid suite metadata must not execute")
+
+    evaluator = AgentEvaluator(connection, NeverExecute())
+    with pytest.raises(ValueError, match="suite_version and at least one evaluation case are required"):
+        evaluator.evaluate("news_research", suite_version=None, cases=[
+            {"case_id": "case-1", "input": {"story_question": "Q"},
+             "expected_fields": {"sources": []}}
+        ])
+    assert evaluator.history("news_research") == []
