@@ -28,7 +28,7 @@ def test_memory_schema_rejects_modified_applied_migration_checksum():
     )
     connection.commit()
 
-    with pytest.raises(RuntimeError, match="memory migration checksum mismatch"):
+    with pytest.raises(RuntimeError, match="[Mm]emory migration checksum mismatch"):
         initialize_memory_schema(connection)
     connection.close()
 
