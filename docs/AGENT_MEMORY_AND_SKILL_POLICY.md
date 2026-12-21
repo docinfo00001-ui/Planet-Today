@@ -138,3 +138,30 @@ The policy is not implemented until tests prove:
 - Publishing remains blocked without explicit approval for the exact final package.
 
 **Current status:** This document defines the target. It does not claim that persistent memory storage, synchronization, or agent training has already been implemented.
+
+
+## 2C. Personal capability kits and universal shared-library access (owner requirement — mandatory)
+
+Every agent must have its own maintained **Personal Skill Kit** and **Personal Tool Kit**, provisioned for its role and stored as versioned references in that agent's private profile/memory. These are not merely lists of names: each kit must include validated skill instructions, tested workflows, tool adapters/schemas, usage examples, prerequisites, permission declarations, known limits, fallback procedures, and role-specific evaluation fixtures. The kit must be sufficient for the agent to carry out its normal responsibilities without repeatedly waiting for a human to assemble basic tools or explain routine procedures.
+
+Personal kits are a role-specific starting capability, not a ceiling. All agents must also have discover/search access to the **entire shared Open-source Skill Library and Open-source Tool Library**. An agent may identify, compare, request, and—when policy permits—use any compatible approved skill or tool from either shared library, even when it is not listed in that agent's initial personal kit. The platform must not impose a permanent hard-coded role-name allow-list as the only way an agent can discover capabilities.
+
+### Capability acquisition and execution lifecycle
+
+1. Agent identifies the task and missing capability.
+2. Agent searches its personal kit and the shared skill/tool catalogues.
+3. Agent checks compatibility, license, provenance, maintainer, version, dependencies, platform, data/network behavior, and current security/test status.
+4. Agent requests the minimum capability scope needed for the task.
+5. A central policy broker evaluates agent identity, task context, tool risk, data classification, permission scope, quota, and side-effect class.
+6. New or changed executable tools are installed only in an isolated sandbox, scanned, tested against fixtures, and pinned to an exact version/commit before activation.
+7. Approved execution is bounded by timeout, retry/backoff, idempotency, cancellation, resource limits, audit logging, and revocation controls.
+8. The agent records the exact skill/tool versions, run evidence, outcomes, failures, and validated lessons in its own memory; reusable non-sensitive improvements may be proposed for reviewed promotion to team memory/shared catalogue.
+9. Updates are versioned, regression-tested, staged, and rollback-capable. No silent replacement of a known-good production version.
+
+### Advanced-work capability standard
+
+Agents must be able to combine multiple validated skills and tools into complete, multi-step role workflows: plan subtasks, select suitable capabilities, execute bounded steps, validate intermediate artifacts, recover from supported failures, coordinate handoffs, and deliver a complete output package with provenance and QA evidence. Complex work must be decomposed into traceable tasks rather than treated as one opaque model response. Professional/Expert proficiency is granted only after role-specific end-to-end scenario tests demonstrate this behavior.
+
+### Non-negotiable permission boundaries
+
+Universal discovery is not universal unrestricted authority. Agents may freely search catalogue metadata, but execution is subject to least privilege and the central broker. Unreviewed or incompatible entries remain candidates only and cannot execute. Secrets are supplied through scoped secret references and never exposed to agent memory or logs. External writes, account mutations, uploads, scheduling, payments, deletion, and publication require the corresponding explicit authorization. Public publication remains blocked until the owner approves the exact immutable final artifact hash; any material change invalidates approval. No agent may approve its own work or elevate its own permissions.
