@@ -1,0 +1,132 @@
+import sqlite3
+import pytest
+
+from planet_today.library_catalog import LibraryCatalog
+
+
+def make_catalog():
+    connection = sqlite3.connect(":memory:")
+    connection.row_factory = sqlite3.Row
+    return LibraryCatalog(connection)
+
+
+def test_skill_and_tool_libraries_are_separate_and_searchable():
+    catalog = make_catalog()
+    skill_id = catalog.add_skill(
+        name="News verification",
+        source_url="https://example.org/skills/news-verification",
+        version="1.2.0", license_id="Apache-2.0",
+        license_status="VERIFIED_OPEN_SOURCE",
+        license_evidence_url="https://example.org/skills/news-verification/LICENSE",
+        maintainer="Editorial Engineering",
+        compatible_roles=["news_research", "quality_assurance"],
+        prerequisites=["source evaluation"],
+        dependencies=["claim-evidence schema"],
+        last_reviewed="2026-12-21",
+        security_status="REVIEWED",
+    )
+    tool_id = catalog.add_tool(
+        name="FFmpeg",
+        source_url="https://ffmpeg.org/",
+        version="7.1",
+        license_id="LGPL-2.1-or-later",
+        license_status="VERIFIED_OPEN_SOURCE",
+        license_evidence_url="https://ffmpeg.org/legal.html",
+        maintainer="FFmpeg Project",
+        compatible_roles=["video_editor", "quality_assurance"],
+        prerequisites=["supported OS"],
+        dependencies=["system codecs"],
+        last_reviewed="2026-12-21",
+        security_status="REVIEWED",
+        platform_runtime=["Linux", "Windows", "macOS"],
+        permission_scope=["read approved media", "write generated media"],
+        network_behavior="No network required for local processing",
+        data_behavior="Processes supplied media files locally",
+        fallback="CPU software codec",
+    )
+    assert catalog.search(kind="SKILL", query="verification")[0]["entry_id"] == skill_id
+    assert catalog.search(kind="TOOL", query="FFmpeg")[0]["entry_id"] == tool_id
+    assert catalog.search(kind="SKILL", query="FFmpeg") == []
+
+
+def test_unverified_or_source_available_entry_cannot_be_activated():
+    catalog = make_catalog()
+    entry_id = catalog.add_skill(
+        name="Unreviewed skill",
+        source_url="https://example.org/source",
+        version="main", license_id="UNKNOWN",
+        license_status="UNVERIFIED",
+        license_evidence_url=None,
+        maintainer="Unknown",
+        compatible_roles=["scriptwriter"],
+        prerequisites=[], dependencies=[],
+        last_reviewed="2026-12-21",
+        security_status="PENDING",
+    )
+    with pytest.raises(PermissionError):
+        catalog.activate(entry_id, kind="SKILL")
+
+
+def test_activation_requires_verified_license_security_and_tests():
+    catalog = make_catalog()
+    entry_id = catalog.add_tool(
+        name="Reviewed tool",
+        source_url="https://example.org/tool",
+        version="1.0.0", license_id="MIT",
+        license_status="VERIFIED_OPEN_SOURCE",
+        license_evidence_url="https://example.org/tool/LICENSE",
+        maintainer="Maintainer",
+        compatible_roles=["chief_editor"],
+        prerequisites=[], dependencies=[],
+        last_reviewed="2026-12-21",
+        security_status="REVIEWED",
+        platform_runtime=["Linux"],
+        permission_scope=["local read/write"],
+        network_behavior="none",
+        data_behavior="local files only",
+        fallback="manual process",
+        tests_status="PASSED",
+    )
+    catalog.activate(entry_id, kind="TOOL")
+    assert catalog.get(entry_id, kind="TOOL")["activation_status"] == "ACTIVE"
+
+
+def test_tool_requires_runtime_permissions_and_data_behavior():
+    catalog = make_catalog()
+    with pytest.raises(ValueError):
+        catalog.add_tool(
+            name="Incomplete tool", source_url="https://example.org",
+            version="1", license_id="MIT",
+            license_status="VERIFIED_OPEN_SOURCE",
+            license_evidence_url="https://example.org/LICENSE",
+            maintainer="Maintainer", compatible_roles=["chief_editor"],
+            prerequisites=[], dependencies=[], last_reviewed="2026-12-21",
+            security_status="REVIEWED", platform_runtime=[],
+            permission_scope=[], network_behavior="", data_behavior="",
+            fallback="manual",
+        )
+
+
+def test_library_entries_are_append_only_versioned_records():
+    catalog = make_catalog()
+    first = catalog.add_skill(
+        name="Fact check", source_url="https://example.org/fact-check",
+        version="1.0.0", license_id="MIT",
+        license_status="VERIFIED_OPEN_SOURCE",
+        license_evidence_url="https://example.org/LICENSE",
+        maintainer="Team", compatible_roles=["news_research"],
+        prerequisites=[], dependencies=[], last_reviewed="2026-12-21",
+        security_status="REVIEWED", tests_status="PASSED",
+    )
+    second = catalog.add_skill(
+        name="Fact check", source_url="https://example.org/fact-check",
+        version="2.0.0", license_id="MIT",
+        license_status="VERIFIED_OPEN_SOURCE",
+        license_evidence_url="https://example.org/LICENSE",
+        maintainer="Team", compatible_roles=["news_research"],
+        prerequisites=[], dependencies=[], last_reviewed="2026-12-21",
+        security_status="REVIEWED", tests_status="PASSED",
+        supersedes_id=first,
+    )
+    assert catalog.get(first, kind="SKILL")["version"] == "1.0.0"
+    assert catalog.get(second, kind="SKILL")["supersedes_id"] == first
