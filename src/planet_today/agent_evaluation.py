@@ -43,7 +43,8 @@ class AgentEvaluator:
 
     def evaluate(self, agent_id: str, *, suite_version: str,
                  cases: list[dict[str, Any]]) -> dict[str, Any]:
-        if not suite_version.strip() or not isinstance(cases, list) or not cases:
+        if (not isinstance(suite_version, str) or not suite_version.strip()
+                or not isinstance(cases, list) or not cases):
             raise ValueError("suite_version and at least one evaluation case are required")
         contract = self.connection.execute(
             "SELECT contract_version FROM agent_contracts WHERE agent_id=?",
