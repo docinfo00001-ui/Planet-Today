@@ -296,11 +296,14 @@ class LibraryCatalog:
         """Pin a reviewed shared-library version into one agent's personal kit."""
         if assigned_by != "owner":
             raise PermissionError("Only the owner may assign personal kit entries")
-        if not isinstance(agent_id, str) or not agent_id.strip():
-            raise ValueError("agent_id is required")
+        known_agents = {role.agent_id for role in AGENT_ROLES}
+        if not isinstance(agent_id, str) or agent_id not in known_agents:
+            raise ValueError("agent_id must identify one of the ten canonical newsroom agents")
         item = self.get(entry_id, kind=kind)
         if item["activation_status"] != "ACTIVE":
             raise PermissionError("Only active, reviewed library entries may enter a personal kit")
+        if agent_id not in item["compatible_roles"]:
+            raise ValueError("Library entry is not compatible with the target agent role")
         self.connection.execute("""
             INSERT INTO personal_agent_kits
               (agent_id,kind,entry_id,pinned_version,assigned_by,assigned_at,status)
