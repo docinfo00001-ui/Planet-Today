@@ -136,7 +136,7 @@ def prepare_production_preview(connection, draft_id: str, output_dir: str | Path
             if import_dir:
                 audio_item = load_imported_maya_audio(
                     text=version["narration"], language=lang, voice=voice_map[lang],
-                    directory=import_dir,
+                    directory=import_dir, expected_story_id=draft_id,
                 )
             else:
                 audio_item = generate_maya_preview(
