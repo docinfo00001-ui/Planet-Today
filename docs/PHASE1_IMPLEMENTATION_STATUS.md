@@ -15,7 +15,7 @@
 | Workflow/team/timeline memory | `memory_store.py` | Separate durable SQLite namespaces; shared reads require explicit owner-granted role access |
 | Memory provenance and history | `memory_records` | Stable IDs, UTC timestamps, creator, provenance, trust status, schema version and append-only superseding records |
 | Memory secret safeguards | `memory_store.py` | Rejects sensitive field names and common token/private-key-shaped values; this is defense-in-depth, not a substitute for secret scanning |
-| Memory snapshot | `export_snapshot` / `restore_snapshot` | Canonical JSON checksum detects accidental/tampered snapshot changes; checksum is not a cryptographic signature or identity proof |
+| Memory snapshot | `export_snapshot` / `restore_snapshot` | Canonical JSON checksum detects accidental corruption; it is not a cryptographic signature or identity proof |
 | Separate Skill Library | `src/planet_today/library_catalog.py` | Searchable metadata-only SKILL registry, version, source, license state/evidence, role compatibility, prerequisites, dependencies, review/security/test status |
 | Separate Tool Library | `library_catalog.py` | Separate TOOL kind with platform/runtime, permission scope, network/data behavior and fallback fields |
 | Activation gate | `LibraryCatalog.activate` | Requires open-source status, license evidence, security review and passed tests; catalogue never downloads or executes packages |
