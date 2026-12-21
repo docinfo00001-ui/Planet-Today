@@ -110,3 +110,18 @@ Manual actions must be listed precisely with the exact device, screen/setting, a
 - A regression test covers Foundation → Professional → Expert promotion across separate suite versions.
 - Source and test changes are committed on `feat/agent-memory-skill-foundation`; the branch contents were re-fetched and confirmed.
 - **Verification status: PENDING.** No workflow run was returned for the newest commit during this check. Do not mark this change complete until the focused and full test workflows report success.
+
+
+## Incremental engineering update — owner-reviewed Personal Kit requests (2026-12-21)
+
+`src/planet_today/library_catalog.py` now includes a durable request queue for the two separate shared catalogues:
+
+- Any agent can submit a SKILL or TOOL request with a query and rationale; this creates a persisted `REQUESTED` record and does not grant execution.
+- The owner can inspect requests, fulfill one only with an active catalogue entry compatible with the requesting role, and pin the exact entry version into that agent's Personal Skill/Tool Kit.
+- The owner can reject a request while retaining its rationale and review history.
+- Request states are `REQUESTED`, `FULFILLED` and `REJECTED`; duplicate fulfillment is rejected.
+- Fulfillment writes the pinned kit record and request decision in one SQLite savepoint/transaction.
+
+Tests in `tests/test_library_catalog.py` cover fulfillment, version pinning, non-owner rejection, role mismatch, inactive entries, repeat fulfillment, owner rejection, history retention and input validation.
+
+**Status: IMPLEMENTED; CI acceptance for latest commit `0bf1256f43306ada0ce633b9151b368f9ce99db9` is pending.** This request queue does not populate the ten agents' kits, independently verify library entries, or execute skills/tools. Those remain separate acceptance items.
