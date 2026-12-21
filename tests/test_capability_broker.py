@@ -60,14 +60,14 @@ def test_execution_requires_an_explicit_scoped_capability_grant():
 
 def test_unreviewed_or_inactive_tools_cannot_be_executed_even_with_grant():
     _, catalog, _, broker, tool_id = setup_broker()
-    catalog.connection.execute("UPDATE library_entries SET activation_status=? WHERE entry_id=?", ("REVOKED", tool_id))
-    catalog.connection.commit()
     broker.grant_capability(
         agent_id="news_research",
         tool_name="Universal research fetcher",
         permission_scopes=["network:read"],
         granted_by="owner",
     )
+    catalog.connection.execute("UPDATE library_entries SET activation_status=? WHERE entry_id=?", ("REVOKED", tool_id))
+    catalog.connection.commit()
     with pytest.raises(PermissionError):
         broker.execute("news_research", "Universal research fetcher",
                        {"query": "test"}, task_context={"task_id": "t-2"})
