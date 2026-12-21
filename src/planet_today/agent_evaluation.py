@@ -47,6 +47,20 @@ class AgentEvaluator:
         ).fetchone()
         if contract is None:
             raise KeyError(f"No agent contract: {agent_id}")
+        # Validate the entire suite before executing any case. Duplicate IDs
+        # would otherwise inflate proficiency counts and make evidence ambiguous.
+        seen_ids = set()
+        for case in cases:
+            if not isinstance(case, dict):
+                raise ValueError("Every evaluation case must be an object")
+            case_id = case.get("case_id")
+            if not isinstance(case_id, str) or not case_id.strip():
+                raise ValueError("Every evaluation case requires a stable case_id")
+            if case_id in seen_ids:
+                raise ValueError(f"Duplicate evaluation case_id: {case_id}")
+            seen_ids.add(case_id)
+            if not isinstance(case.get("input"), dict) or not isinstance(case.get("expected_fields"), dict) or not case["expected_fields"]:
+                raise ValueError(f"Invalid evaluation case: {case_id}")
         results = []
         passed = 0
         for case in cases:
