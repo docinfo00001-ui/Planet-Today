@@ -64,3 +64,18 @@ Acceptance tests must prove:
 5. Approved tools run sandboxed with least privilege, resource limits, timeouts, retry/idempotency/cancellation behavior and revocation.
 6. Multi-skill/tool plans complete representative advanced role scenarios with intermediate artifact validation and evidence-backed handoffs.
 7. Owner approval remains exact-artifact-bound for external writes and publication; no agent can self-approve or elevate privileges.
+
+
+## Incremental engineering update — 2026-12-21
+
+The following implementation foundations have now been added on
+`feat/agent-memory-skill-foundation`:
+
+- `src/planet_today/capability_broker.py`: shared Tool Library discovery across role boundaries, owner-granted permission scopes, fail-closed checks for inactive/unregistered tools, secret-shaped input/output rejection, and task-linked allow/deny audit events.
+- `src/planet_today/agent_runtime.py`: optional broker integration for model-requested tools outside the static role contract list. Existing role-contract tools remain supported.
+- `src/planet_today/library_catalog.py`: per-agent Personal Skill/Tool Kit records with pinned library versions and owner-only assignment.
+- Tests added for cross-role shared discovery, scoped grants, self-elevation denial, revoked tool denial, publication side-effect blocking, personal-kit version pinning, and runtime broker routing.
+
+**Status remains PARTIAL / NOT PRODUCTION READY.** Personal kits are not yet populated with a curated, verified baseline for all ten agents. Shared discovery currently exposes active tools with trusted registered adapters; the broker is not yet a complete policy decision service. Outstanding work includes exact immutable library-entry/version binding in grants, data-classification and task-risk evaluation, quotas/resource budgets, sandbox isolation, timeout/retry/idempotency/cancellation, formal grant/revocation APIs, durable migration integration, production identity/RBAC, signed audit integrity, and end-to-end multi-agent handoff tests.
+
+The CI run for the preceding broker/personal-kit revision reported the automated test step successful; deployment image validation and smoke tests were still running at the time of this update. The subsequent runtime-routing test change is awaiting its own full CI evidence. Do not promote any P1 package to COMPLETE until the full acceptance matrix passes.
