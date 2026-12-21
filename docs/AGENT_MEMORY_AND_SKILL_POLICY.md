@@ -46,6 +46,46 @@ A separate shared namespace stores common editorial policies, approved terminolo
 - Agents may propose memory updates from experience; policy changes, owner preferences, and publishing permissions require owner approval.
 - Provide per-agent export, audit history, restore, and deletion/retention controls.
 
+
+
+## 2A. Four memory scopes (mandatory)
+
+The newsroom uses four complementary memory scopes. They are separate logical namespaces with controlled cross-links, not one unstructured memory dump.
+
+1. **Individual Agent Memory** — one durable namespace per agent ID. Stores that agent's role, learned skills, validated procedures, tool knowledge, lessons, decisions, preferences relevant to its role, and evaluation history.
+2. **Workflow Memory** — durable memory for the complete newsroom workflow and each production run. Stores workflow definitions and versions, job state transitions, input/output artifact references, handoff results, dependencies, retries, failures, approvals, and final outcomes. Each run must be traceable end-to-end.
+3. **Team Memory** — shared, permission-controlled knowledge for the agent team: approved newsroom policies, shared glossary, validated cross-agent lessons, common standards, reusable patterns, and handoff agreements. Agents can propose contributions; only validated/authorized entries become shared trusted knowledge.
+4. **Time / Timeline Memory** — chronological, append-oriented event history recording what happened, when, by which agent or service, to which job/artifact, with outcome and evidence reference. It supports audits, replay/diagnosis, trend analysis, and accountability. Corrections append a superseding event; they must not silently erase the original event.
+
+### Memory scope boundaries and retrieval
+- Every record must identify its scope (agent, workflow, team, or timeline), stable record ID, timestamp, provenance, schema version, trust/status label, and access policy.
+- Workflow and timeline memory must reference artifacts by stable IDs/checksums rather than duplicating large media files.
+- Time ordering must use UTC timestamps and retain the source timezone when known; user-facing displays may localize time.
+- Agent-private memory must not become team memory automatically. Promote only reviewed, non-sensitive, reusable knowledge.
+- Shared/team memory is not a replacement for immutable audit/timeline records.
+- Workflow memory is not permission to bypass review gates. The explicit owner approval requirement remains authoritative.
+- Memory retrieval must filter by scope and role permissions before ranking or semantic retrieval.
+
+## 2B. Open-source Skill Library and Open-source Tool Library
+
+Maintain two distinct, curated registries:
+
+### Open-source Skill Library
+A discoverable catalogue of reusable, versioned skill packages and learning materials. Each entry must include source repository, maintainer, version/release or commit, license, supported agent roles, prerequisites, dependencies, last-reviewed date, security status, and local modifications. A skill is instructional/workflow knowledge; it is not automatically executable code or a trusted authority.
+
+### Open-source Tool Library
+A separate catalogue of reusable open-source software, libraries, CLI tools, SDKs, and self-hostable services that agents may use. Each entry must include source repository, license and notices, version pin, supported platforms, runtime/dependency requirements, maintenance/health signal, security/advisory scan status, permissions/capabilities, data/network behavior, and integration tests.
+
+### Governance for both libraries
+- Prefer permissive, actively maintained, well-documented open-source options when they meet quality and security requirements.
+- Verify the actual license and transitive dependency notices before use; "source available" does not necessarily mean open source.
+- Pin versions or commits for reproducible builds; track updates and deprecations.
+- Review provenance, maintainers, release history, dependency vulnerabilities, install scripts, network access, and required permissions before adoption.
+- Sandbox new tools and skills; never grant broad filesystem, browser, credential, or publishing access by default.
+- Do not auto-install or auto-execute community packages merely because they appear in a library.
+- Record a clear alternative/fallback and removal path for each production dependency.
+- Keep commercial/hosted providers in a separate provider catalogue; do not mislabel them as open source.
+
 ## 3. Skill package standard
 
 Every skill is a versioned package containing:
