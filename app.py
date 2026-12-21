@@ -499,6 +499,7 @@ with production_tab:
                         voice_bundle.getvalue(), import_dir,
                         expected_scripts=expected_scripts,
                         expected_voices=selected_voices,
+                        expected_story_id=chosen["draft_id"],
                     )
                     st.success("Both WAVs passed script-hash, voice, audio-hash, 24 kHz mono and audio-signal checks. They remain awaiting human listening review.")
                     st.json({
