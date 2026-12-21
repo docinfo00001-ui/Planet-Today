@@ -96,11 +96,27 @@ class AgentEvaluator:
                     "error_type": type(exc).__name__,
                 })
         score = passed / len(cases)
+        # Higher proficiency requires repeated, independently versioned
+        # evidence at that same bar. A single large synthetic suite cannot
+        # promote an agent directly to Professional or Expert.
+        prior = self.history(agent_id)
+        def prior_qualifying_suites(minimum_cases: int, threshold: float) -> set[str]:
+            return {
+                item["suite_version"] for item in prior
+                if item["status"] == "PASSED"
+                and item["score"] >= threshold
+                and item["score_breakdown"]["total_cases"] >= minimum_cases
+            }
+
         level = None
-        for candidate, minimum_cases, threshold in LEVEL_THRESHOLDS:
-            if len(cases) >= minimum_cases and score >= threshold:
-                level = candidate
-                break
+        if (len(cases) >= 20 and score >= 0.95
+                and len(prior_qualifying_suites(20, 0.95)) >= 2):
+            level = "EXPERT"
+        elif (len(cases) >= 10 and score >= 0.90
+                and len(prior_qualifying_suites(10, 0.90)) >= 1):
+            level = "PROFESSIONAL"
+        elif len(cases) >= 3 and score >= 0.80:
+            level = "FOUNDATION"
         status = "PASSED" if level is not None else "FAILED"
         needs = [item["case_id"] for item in results if item["status"] != "PASSED"]
         breakdown = {
