@@ -67,6 +67,7 @@ def test_import_rejects_script_hash_mismatch_without_writing_files(tmp_path):
             archive, destination,
             expected_scripts={"en": "Changed script.", "bn": "বাংলা বর্ণনা।"},
             expected_voices={"en": "Siddhant", "bn": "Siddhant"},
+            expected_story_id="story-1",
         )
     assert not destination.exists()
 
