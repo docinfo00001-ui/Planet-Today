@@ -59,3 +59,35 @@ def test_agents_cannot_grant_themselves_shared_memory_access():
     with pytest.raises(PermissionError):
         store.grant_read(scope="TEAM", requester_role="scriptwriter",
                          granted_by="scriptwriter")
+
+
+def test_agent_write_api_cannot_impersonate_another_agent_namespace():
+    connection = sqlite3.connect(":memory:")
+    connection.row_factory = sqlite3.Row
+    store = MemoryStore(connection)
+    with pytest.raises(PermissionError):
+        store.put_agent_memory(
+            agent_id="news_research", created_by="scriptwriter",
+            payload={"note": "forged"},
+            provenance={"source": "test"},
+        )
+    record_id = store.put_agent_memory(
+        agent_id="news_research", created_by="news_research",
+        payload={"note": "private"},
+        provenance={"source": "test"},
+    )
+    assert store.get_agent_memory(
+        agent_id="news_research", requester_agent_id="news_research")[0]["record_id"] == record_id
+
+
+def test_agent_cannot_supersede_another_agents_private_memory():
+    connection = sqlite3.connect(":memory:")
+    connection.row_factory = sqlite3.Row
+    store = MemoryStore(connection)
+    record_id = store.put(scope="AGENT", owner_id="news_research",
+                          payload={"note": "original"},
+                          provenance={"source": "test"},
+                          created_by="news_research")
+    with pytest.raises(PermissionError):
+        store.supersede(record_id=record_id, payload={"note": "tampered"},
+                        provenance={"source": "test"}, created_by="scriptwriter")
