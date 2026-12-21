@@ -91,3 +91,14 @@ def test_agent_cannot_supersede_another_agents_private_memory():
     with pytest.raises(PermissionError):
         store.supersede(record_id=record_id, payload={"note": "tampered"},
                         provenance={"source": "test"}, created_by="scriptwriter")
+
+
+def test_unprivileged_caller_cannot_use_admin_scope_listing():
+    connection = sqlite3.connect(":memory:")
+    connection.row_factory = sqlite3.Row
+    store = MemoryStore(connection)
+    store.put(scope="TEAM", payload={"policy": "private"},
+              provenance={"decision": "owner"}, created_by="owner")
+    with pytest.raises(PermissionError):
+        store.list_scope(scope="TEAM")
+    assert store.list_scope(scope="TEAM", actor="owner")[0]["payload"]["policy"] == "private"
