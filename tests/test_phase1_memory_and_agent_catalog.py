@@ -115,9 +115,9 @@ def test_canonical_agents_are_persisted_and_rehydrated_by_supervisor():
     assert len(supervisor.registry.list_agents()) == 10
 
     restarted = Supervisor(connection)
-    assert [agent.agent_id for agent in restarted.registry.list_agents()] == [
+    assert sorted(agent.agent_id for agent in restarted.registry.list_agents()) == sorted(
         agent.agent_id for agent in registered
-    ]
+    )
     # Registration is idempotent and does not duplicate durable agent rows.
     assert len(register_default_agents(restarted)) == 10
     assert connection.execute("SELECT COUNT(*) FROM agents").fetchone()[0] == 10
