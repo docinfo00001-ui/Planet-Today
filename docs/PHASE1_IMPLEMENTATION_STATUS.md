@@ -8,11 +8,12 @@
 
 | Capability | Implementation | Evidence / boundary |
 |---|---|---|
+| Core database migration ledger | `src/planet_today/database.py` | Baseline schema migration has a version, SHA-256 checksum and applied timestamp; changed migration content is rejected |
 | Ten canonical newsroom roles | `src/planet_today/agent_catalog.py` | Stable IDs, mandates and canonical definitions for all ten roles |
 | Durable role registration | Existing Supervisor + `agent_catalog.py` | Persists through the existing SQLite `agents` table; registration is idempotent and rejects role drift |
 | Ten execution contracts | `agent_contracts` table | Versioned JSON contracts define input/output expectations, allowed tool capability names, forbidden actions, memory scopes and mandatory gates |
 | Agent private memory | `src/planet_today/memory_store.py` | Namespace bound to agent ID; agent-facing write/read methods bind identity to its own namespace |
-| Workflow/team/timeline memory | `memory_store.py` | Separate durable SQLite namespaces; shared reads require explicit owner-granted role access |
+| Workflow/team/timeline memory | `memory_store.py` | Separate durable SQLite namespaces; shared reads require explicit owner-granted role access; administrative scope listing requires owner/service identity |
 | Memory provenance and history | `memory_records` | Stable IDs, UTC timestamps, creator, provenance, trust status, schema version and append-only superseding records |
 | Memory secret safeguards | `memory_store.py` | Rejects sensitive field names and common token/private-key-shaped values; this is defense-in-depth, not a substitute for secret scanning |
 | Memory snapshot | `export_snapshot` / `restore_snapshot` | Canonical JSON checksum detects accidental corruption; it is not a cryptographic signature or identity proof |
