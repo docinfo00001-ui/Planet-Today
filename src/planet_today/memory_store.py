@@ -47,7 +47,7 @@ def _reject_secrets(value: Any, path: str = "payload") -> None:
 def initialize_memory_schema(connection: sqlite3.Connection) -> None:
     """Create versioned memory storage and indexes without altering newsroom tables."""
     connection.execute("PRAGMA foreign_keys = ON")
-    connection.executescript("""
+    schema_sql = """
     CREATE TABLE IF NOT EXISTS memory_records (
         record_id TEXT PRIMARY KEY,
         scope TEXT NOT NULL CHECK (scope IN ('AGENT','WORKFLOW','TEAM','TIMELINE')),
@@ -74,7 +74,32 @@ def initialize_memory_schema(connection: sqlite3.Connection) -> None:
         granted_at TEXT NOT NULL,
         PRIMARY KEY(scope, namespace, requester_role)
     );
+    """
+    connection.execute("""
+        CREATE TABLE IF NOT EXISTS memory_schema_migrations (
+            component TEXT NOT NULL,
+            version INTEGER NOT NULL CHECK(version > 0),
+            migration_name TEXT NOT NULL,
+            checksum TEXT NOT NULL,
+            applied_at TEXT NOT NULL,
+            PRIMARY KEY(component, version)
+        )
     """)
+    checksum = hashlib.sha256(schema_sql.encode("utf-8")).hexdigest()
+    existing = connection.execute(
+        "SELECT checksum FROM memory_schema_migrations "
+        "WHERE component='planet_today_memory' AND version=1"
+    ).fetchone()
+    if existing and existing["checksum"] != checksum:
+        raise RuntimeError("Memory migration checksum mismatch: planet_today_memory v1")
+    connection.executescript(schema_sql)
+    if existing is None:
+        connection.execute(
+            """INSERT INTO memory_schema_migrations
+               (component,version,migration_name,checksum,applied_at)
+               VALUES ('planet_today_memory',1,'four_scope_memory_baseline',?,?)""",
+            (checksum, _utc_now()),
+        )
     connection.commit()
 
 
