@@ -42,7 +42,9 @@ def _validate_wav(data: bytes, language: str) -> dict:
 
 
 def _validate_manifest(manifest: dict, expected_scripts: dict, expected_voices: dict,
-                       audio_files: dict[str, bytes]) -> dict:
+                       audio_files: dict[str, bytes], expected_story_id: str) -> dict:
+    if manifest.get("story_id") != expected_story_id:
+        raise ValueError("Voice bundle story/draft ID does not match the selected draft")
     if manifest.get("sample_rate_hz") != 24000 or manifest.get("channels") != 1:
         raise ValueError("Voice bundle manifest must declare 24 kHz mono audio")
     if manifest.get("review_status") != "AWAITING_OWNER_LISTENING_REVIEW":
@@ -85,7 +87,8 @@ def _validate_manifest(manifest: dict, expected_scripts: dict, expected_voices: 
 
 def import_maya_review_bundle(bundle_bytes: bytes, destination: str | Path, *,
                               expected_scripts: dict[str, str],
-                              expected_voices: dict[str, str]) -> dict:
+                              expected_voices: dict[str, str],
+                              expected_story_id: str) -> dict:
     """Safely validate and atomically import the three-file Colab review ZIP."""
     if not isinstance(bundle_bytes, (bytes, bytearray)) or not bundle_bytes:
         raise ValueError("Voice bundle upload is empty")
@@ -109,7 +112,7 @@ def import_maya_review_bundle(bundle_bytes: bytes, destination: str | Path, *,
     except Exception as exc:
         raise ValueError(f"Voice bundle manifest is invalid: {type(exc).__name__}: {exc}") from exc
     audio_files = {"en": raw["en.wav"], "bn": raw["bn.wav"]}
-    validated = _validate_manifest(manifest, expected_scripts, expected_voices, audio_files)
+    validated = _validate_manifest(manifest, expected_scripts, expected_voices, audio_files, expected_story_id)
 
     target = Path(destination)
     target.mkdir(parents=True, exist_ok=True)
@@ -141,7 +144,7 @@ def import_maya_review_bundle(bundle_bytes: bytes, destination: str | Path, *,
 
 
 def load_imported_maya_audio(*, text: str, language: str, voice: str,
-                             directory: str | Path) -> dict:
+                             directory: str | Path, expected_story_id: str) -> dict:
     """Re-verify a previously imported WAV against the current exact script and voice."""
     if language not in {"en", "bn"}:
         raise ValueError("language must be en or bn")
@@ -151,6 +154,8 @@ def load_imported_maya_audio(*, text: str, language: str, voice: str,
     if not manifest_path.is_file() or not audio_path.is_file():
         raise FileNotFoundError("A complete imported bilingual Maya voice bundle is not available")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if manifest.get("story_id") != expected_story_id:
+        raise ValueError("Imported voice bundle belongs to a different draft")
     if manifest.get("sample_rate_hz") != 24000 or manifest.get("channels") != 1:
         raise ValueError("Imported voice manifest must declare 24 kHz mono audio")
     if manifest.get("review_status") != "AWAITING_OWNER_LISTENING_REVIEW":
