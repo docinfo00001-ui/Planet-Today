@@ -1,6 +1,6 @@
 # Agent Memory & Professional Skill Policy
 
-**Status:** Architecture specification; runtime implementation and acceptance tests are pending.
+**Status:** Partially implemented foundation; production runtime, multi-worker persistence and full acceptance remain pending. See `docs/PHASE1_IMPLEMENTATION_STATUS.md` for evidence and limitations.
 **Applies to:** Every Planet Today newsroom agent and future channel agents.
 **Owner rule:** No agent may publish publicly or bypass the owner's explicit final approval.
 
