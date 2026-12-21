@@ -48,3 +48,19 @@
 - SQLite single-node persistence does not prove multi-worker/cloud durability.
 - A checksummed JSON snapshot does not provide encryption, off-site storage, signing or disaster recovery by itself.
 - No PR merge, production deployment, cloud provisioning, YouTube upload or public publication is implied.
+
+
+## New owner requirement recorded — personal kits + universal library discovery
+
+**Requirement:** Every agent must have its own role-specific Personal Skill Kit and Personal Tool Kit sufficient for routine end-to-end responsibilities. Every agent must additionally be able to discover/search the full shared Open-source Skill Library and Open-source Tool Library, request compatible capabilities as needed, and compose multiple approved skills/tools to complete advanced multi-step work. The central policy broker—not a permanent role-name allow-list—governs execution using least privilege, risk, data/network scope, sandbox/test/license/security gates, quotas, timeouts, retries, idempotency, cancellation, audit, revocation and rollback.
+
+**Implementation status: NOT YET IMPLEMENTED / acceptance pending.** The current LibraryCatalog is metadata-only and the current AgentExecutor enforces static role-contract tool-name allow-lists. This does not yet satisfy universal shared-library discovery, per-agent executable kits, dynamic capability requests, sandbox installation/execution, or advanced multi-step composition. The new policy and curriculum requirements are documented; do not mark them complete until implementation and tests prove each gate.
+
+Acceptance tests must prove:
+1. Each of the ten agents has a distinct versioned personal skill kit and tool kit with role-specific validated fixtures.
+2. All ten agents can search all shared catalogue entries, including entries outside their initial role mapping.
+3. Agents can request an otherwise unlisted compatible capability; the broker makes an auditable allow/deny decision using task and risk policy.
+4. Unreviewed, unlicensed, vulnerable, incompatible, or untested entries cannot execute.
+5. Approved tools run sandboxed with least privilege, resource limits, timeouts, retry/idempotency/cancellation behavior and revocation.
+6. Multi-skill/tool plans complete representative advanced role scenarios with intermediate artifact validation and evidence-backed handoffs.
+7. Owner approval remains exact-artifact-bound for external writes and publication; no agent can self-approve or elevate privileges.
