@@ -20,7 +20,7 @@ _SECRET_KEY = re.compile(
     r"client[_-]?secret|private[_-]?key|authorization|bearer)", re.I
 )
 _SECRET_VALUE = re.compile(
-    r"(?i)(?:bearer\\s+[a-z0-9._~+/=-]{12,}|"
+    r"(?i)(?:bearer\s+[a-z0-9._~+/=-]{12,}|"
     r"(?:sk|gh[pousr]_[a-z0-9]{16,})|"
     r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----)"
 )
