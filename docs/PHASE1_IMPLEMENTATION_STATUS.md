@@ -102,3 +102,11 @@ Required production behavior:
 The owner explicitly authorized MAC to create and implement the complete system, perform the required engineering and production-readiness work, and merge project changes where appropriate. This authorizes repository changes and merge after engineering checks; it does not grant permission to spend money, purchase subscriptions/hardware, expose services publicly, or publish content to YouTube. Keep all external side effects least-privilege and ask only when a genuinely owner-controlled manual action or new cost/account authorization is required.
 
 Manual actions must be listed precisely with the exact device, screen/setting, action, and verification evidence required. Do not ask the owner to perform engineering work that can be completed through the repository or automation.
+
+
+## Incremental engineering update — repeated proficiency evidence gate
+
+- Agent proficiency promotion now requires repeated evidence from distinct, versioned suites at the same tier threshold: Professional requires at least two qualifying suites (each at least 10 cases and 90%); Expert requires at least three qualifying suites (each at least 20 cases and 95%).
+- A regression test covers Foundation → Professional → Expert promotion across separate suite versions.
+- Source and test changes are committed on `feat/agent-memory-skill-foundation`; the branch contents were re-fetched and confirmed.
+- **Verification status: PENDING.** No workflow run was returned for the newest commit during this check. Do not mark this change complete until the focused and full test workflows report success.
