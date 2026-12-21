@@ -42,21 +42,24 @@ The project is handover-ready only when the software, agents, workflows, data, d
 - Bangladesh Bangla and clear international English are the initial editorial targets.
 - No stage or agent may silently drop a language or alter factual meaning.
 
-### 2.2 Device-independent control
-- One secure responsive web application/account must work from Android, laptop, desktop PC, and supported browsers anywhere.
-- An installable PWA may be provided, but it uses the same backend, account, and data.
-- Android is a control/review device, not the guaranteed 24/7 server.
-- The user can log in from any browser even when their own PC is off, provided a hosted runtime is active.
-- The UI/control plane and background worker/runtime must be separate.
+### 2.2 Device-independent control and full remote operation — OWNER-APPROVED
+- One secure, mobile-first responsive web application/account must work from the owner's Android phone, laptop, desktop PC and supported browsers from any location with internet access.
+- The Android phone is the primary remote control/review console; the user must not need to sit in front of, attach a monitor to, or physically operate the newsroom PC for routine operation.
+- From the phone/browser, the owner must be able to securely sign in and remotely inspect newsroom/agent status, queue and job progress, start/pause/resume/stop/retry approved jobs, manage workflow settings, inspect logs/health, review/download completed packages, approve/reject exact artifacts, and administer safe recovery actions.
+- Provide a secure remote-administration path for PC-level maintenance when genuinely needed; do not expose raw RDP/VNC/SSH or an unauthenticated admin panel to the public internet. Prefer a private authenticated network/tunnel and least-privilege remote access.
+- The installable PWA is optional convenience, not a separate backend; browser access must work without installation.
+- The UI/control plane and background worker/runtime must be separate, with durable state so closing the phone browser does not stop PC-side jobs.
+- Remote access is available while the newsroom PC is powered on, awake, connected to the internet and its worker/server is healthy. If the PC is shut down, newsroom processing and access to its locally hosted control plane are not expected to continue. No PC-off 24/7 service is required by this owner requirement.
 
-### 2.3 Hybrid CPU-first runtime
-- Local laptop/PC CPU workers can run while the device is powered on and connected; local processing stops when it is off or disconnected.
-- Hosted/cloud CPU workers provide PC-independent continuous operation when an active service is available.
-- The same portable job definitions, workflow state, and approval gates must work in local and hosted modes.
-- No dedicated GPU or expensive server purchase is mandatory. GPU is optional and must be justified by measured workload.
-- Free-first and low-cost options are preferred. Free-tier sleep, quotas, storage persistence, concurrency and uptime limits must be documented honestly. Never promise unlimited/free 24/7.
-- Google Colab is for development/prototyping, not a guaranteed production 24/7 host.
-- Google Drive is the preferred working/backup file store where supported; GitHub is the source of version control and project documentation. Do not claim a Drive backup unless it is verified.
+### 2.3 Local PC-powered 24/7 CPU runtime — OWNER-APPROVED
+- The owner's laptop/desktop PC is the newsroom host and may run newsroom jobs continuously while powered on, awake, connected to power and stable internet.
+- Configure OS power settings and service/container restart policies so display sleep does not stop the worker; prevent system sleep/hibernation while the owner has explicitly enabled newsroom operation. Respect explicit shutdown or stop commands.
+- The same PC hosts the durable queue/database, worker services and secure web control plane; phone and other devices connect remotely through the approved secure access layer.
+- PC shutdown stops local processing; queued durable jobs must remain recoverable and resume safely after the PC is restarted. Do not claim background work continues while the PC is off.
+- CPU-first operation is mandatory; no dedicated GPU is required for remote phone control or routine newsroom orchestration. GPU use is optional and must be justified by measured workload.
+- Free-first and low-cost components are preferred. Disclose any unavoidable subscription, network dependency, quota or license before activation; no purchase without explicit owner authorization.
+- Hosted/cloud workers are an optional future failover/expansion path, not a P1 acceptance requirement for this operating model.
+- Google Colab is for development/prototyping, not the production PC host. Google Drive is preferred for working/backup storage where supported; GitHub remains source control. Do not claim remote backup unless verified.
 
 ### 2.4 Professional agent standard
 Every agent must have role-specific industry knowledge, AI engineering and automation skills, tool/API literacy, error handling and recovery, QA/evaluation, evidence-based decisions, and documented limitations. A long prompt or a registry entry alone does not make an agent professional. Proficiency is earned through reproducible tests.
@@ -105,7 +108,7 @@ The original 18-step sequence is retained inside these three phases. Work may be
 | P1-06 | Agent runtime and ten-agent registry | Ten distinct executable agents with role contracts, tools, memory, evaluation and handoffs | **PARTIAL** — ten canonical roles, versioned fail-closed execution contracts, bounded model/tool executor and evidence-based proficiency-history framework are implemented; production tool adapters, timeout/retry/idempotency controls, role-specific qualification suites and inter-agent handoffs remain incomplete |
 | P1-07 | Secure responsive control panel/PWA | Login, role-based access, mobile/desktop browser tests, review and approval screens | **PARTIAL** — private Streamlit dashboard and password gate exist; per-user identity, RBAC, responsive device/browser acceptance and PWA remain incomplete |
 | P1-08 | Local CPU worker | Install/run/stop/health/restart instructions; laptop/PC execution test | **PARTIAL** — Docker Compose local CPU worker, durable queue, healthcheck and operations runbook exist; real host restart/soak and operator acceptance remain |
-| P1-09 | Hosted CPU worker and portable runtime | Cloud deployment, durable queue, worker health, sleep/quota disclosure, browser access with PC off | **BLOCKED** — no hosted runtime is provisioned; continuous PC-independent operation requires an owner-approved hosting account/target, secrets, network/TLS configuration and a documented cost/quota decision (free-tier 24/7 is not guaranteed) |
+| P1-09 | Secure remote control and PC administration | Android/browser remote access from an external network; authenticated control of newsroom jobs, logs, health, artifacts and approvals; private remote-admin path; PC sleep/restart recovery tests | **INCOMPLETE** — requirement newly owner-approved; current private Streamlit/password gate is not proof of secure remote reachability, mobile UX, remote administration or outside-network acceptance. Must implement and test on the actual owner PC/phone. |
 | P1-10 | Security and secrets | TLS, authentication, authorization, secret manager/references, least privilege, security tests | **PARTIAL** — environment-based secrets, password gate, loopback binding and container hardening exist; TLS, per-user RBAC, secret-manager integration and end-to-end security review remain |
 | P1-11 | Open-source Skill Library | Searchable registry, license/provenance/version checks, compatibility, tests, activation workflow | **PARTIAL** — separate metadata-only searchable registry and activation gates implemented; curated entries, independent license verification, sandbox installation and populated skill packages remain pending |
 | P1-12 | Open-source Tool Library and provider catalogue | Separate searchable registry, sandbox, permissions, security, provider cards and fallbacks | **PARTIAL** — separate tool registry and provider capability cards implemented; sandboxed installation/execution, security evidence, provider research and tested live integrations remain pending |
@@ -117,8 +120,11 @@ Phase 1 is complete only when:
 - A clean environment can install and run the platform using documented steps.
 - User authentication and role/permission boundaries pass security tests.
 - The same account and data work from Android, laptop, PC and supported browsers.
-- A local CPU worker and hosted CPU worker can run the same test job through the same durable queue/state model.
-- The system recovers correctly after process restart and worker relocation.
+- The owner's PC runs the local CPU worker continuously while powered on; jobs survive app/process restart and resume safely after PC restart.
+- The owner can operate the newsroom from Android and any supported browser over an external network without sitting at the PC; login, controls, job status, logs, artifact review and approval flows pass real-device acceptance.
+- Secure remote PC administration is available through a private authenticated access path and is tested without exposing administrative ports publicly.
+- Explicitly verify and document that PC shutdown stops processing; no hosted runtime is required for this acceptance gate.
+- Hosted/cloud worker portability may be delivered as a later optional expansion, not a blocker for this owner-approved PC-powered model.
 - Ten agent identities and execution contracts are registered; agent runtime can invoke tools safely and record results.
 - Each agent has isolated persistent memory; workflow, team and timeline scopes work with permission boundaries.
 - Skill and Tool Libraries are separate, searchable, license-reviewed, version-pinned and sandbox-governed.
