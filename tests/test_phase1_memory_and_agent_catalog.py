@@ -101,3 +101,40 @@ def test_memory_survives_database_reopen(tmp_path):
     assert len(records) == 1
     assert records[0]["payload"]["lesson"] == "Check task provenance"
     second_connection.close()
+
+
+def test_canonical_agents_are_persisted_and_rehydrated_by_supervisor():
+    from planet_today.agent_catalog import register_default_agents
+    from planet_today.database import connect_database
+    from planet_today.supervisor import Supervisor
+
+    connection = connect_database(":memory:")
+    supervisor = Supervisor(connection)
+    registered = register_default_agents(supervisor)
+    assert len(registered) == 10
+    assert len(supervisor.registry.list_agents()) == 10
+
+    restarted = Supervisor(connection)
+    assert [agent.agent_id for agent in restarted.registry.list_agents()] == [
+        agent.agent_id for agent in registered
+    ]
+    # Registration is idempotent and does not duplicate durable agent rows.
+    assert len(register_default_agents(restarted)) == 10
+    assert connection.execute("SELECT COUNT(*) FROM agents").fetchone()[0] == 10
+
+
+def test_canonical_agent_registration_rejects_role_drift_before_writing():
+    from planet_today.agent_catalog import register_default_agents
+    from planet_today.agent_registry import AgentDefinition
+    from planet_today.database import connect_database
+    from planet_today.supervisor import Supervisor
+
+    connection = connect_database(":memory:")
+    supervisor = Supervisor(connection)
+    supervisor.register_agent(AgentDefinition(
+        agent_id="quality_assurance", name="Wrong name",
+        role="Wrong role", enabled=True
+    ))
+    with pytest.raises(ValueError, match="differs from canonical"):
+        register_default_agents(supervisor)
+    assert connection.execute("SELECT COUNT(*) FROM agents").fetchone()[0] == 1
