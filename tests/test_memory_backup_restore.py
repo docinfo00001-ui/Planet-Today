@@ -22,7 +22,7 @@ def test_memory_snapshot_round_trip_and_checksum_validation():
     assert restored.read_authorized(
         scope="TEAM", requester_agent_id="chief-1",
         requester_role="chief_editor")[0]["payload"]["policy"] == "no-auto-publish"
-    assert restored.restore_snapshot(snapshot) == 1  # idempotent restore
+    assert restored.restore_snapshot(snapshot) == 0  # no new records on idempotent restore
 
     tampered = json.loads(snapshot)
     tampered["records"][0]["payload_json"] = '{"policy":"tampered"}'
