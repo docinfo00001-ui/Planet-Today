@@ -134,6 +134,8 @@ class Supervisor:
         record["payload"] = json.loads(record.pop("payload_json"))
         result_json = record.pop("result_json")
         record["result"] = json.loads(result_json) if result_json is not None else None
+        if record["status"] == "FAILED" and isinstance(record["result"], dict):
+            record["failure_reason"] = record["result"].get("failure_reason")
         return record
 
     def get_handoff(self, handoff_id: str) -> dict:
@@ -269,6 +271,54 @@ class Supervisor:
                 "INSERT INTO audit_events (actor, action, target_type, target_id, details) "
                 "VALUES (?, ?, ?, ?, ?)",
                 (agent_id,"AGENT_HANDOFF_COMPLETED","handoff",handoff_id,handoff["task_id"]),
+            )
+            self.connection.commit()
+        except Exception:
+            self.connection.rollback()
+            raise
+        return self.get_handoff(handoff_id)
+
+
+    def fail_handoff(self, handoff_id: str, *, agent_id: str,
+                     reason: str) -> dict:
+        """Record a target-agent failure and move the running task to FAILED."""
+        if not isinstance(reason, str) or not reason.strip():
+            raise ValueError("A non-empty handoff failure reason is required")
+        handoff = self.get_handoff(handoff_id)
+        if handoff["to_agent_id"] != agent_id:
+            raise PermissionError("Only the assigned target agent may fail this handoff")
+        if handoff["status"] != "ACCEPTED":
+            raise ValueError("Only ACCEPTED handoffs can be failed")
+        task = self.connection.execute(
+            "SELECT assigned_agent_id,status FROM tasks WHERE task_id=?",
+            (handoff["task_id"],),
+        ).fetchone()
+        if (task is None or task["assigned_agent_id"] != agent_id
+                or task["status"] != "RUNNING"):
+            raise ValueError("Target agent must own a running task to fail its handoff")
+        failure = json.dumps({"failure_reason": reason.strip()},
+                             ensure_ascii=False, sort_keys=True)
+        try:
+            cursor = self.connection.execute(
+                """UPDATE tasks SET status='FAILED',updated_at=CURRENT_TIMESTAMP
+                   WHERE task_id=? AND assigned_agent_id=? AND status='RUNNING'""",
+                (handoff["task_id"],agent_id),
+            )
+            if cursor.rowcount != 1:
+                raise ValueError("Task state changed before handoff failure")
+            cursor = self.connection.execute(
+                """UPDATE agent_handoffs SET status='FAILED',result_json=?,
+                   updated_at=CURRENT_TIMESTAMP
+                   WHERE handoff_id=? AND status='ACCEPTED'""",
+                (failure,handoff_id),
+            )
+            if cursor.rowcount != 1:
+                raise ValueError("Handoff state changed before failure")
+            self.connection.execute(
+                "INSERT INTO audit_events (actor, action, target_type, target_id, details) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (agent_id,"AGENT_HANDOFF_FAILED","handoff",handoff_id,
+                 reason.strip()),
             )
             self.connection.commit()
         except Exception:
