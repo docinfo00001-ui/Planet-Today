@@ -111,3 +111,44 @@ def test_publication_side_effect_remains_blocked_without_exact_owner_approval():
         broker.execute("publishing_analytics", "publisher.write",
                        {"artifact_hash": "sha256:abc"},
                        task_context={"task_id": "t-3"})
+
+
+def test_all_agents_can_discover_shared_skills_outside_their_personal_role_kit():
+    connection, catalog, _, broker, _ = setup_broker()
+    skill_id = catalog.add_skill(
+        name="Broadcast script structure",
+        source_url="https://example.org/skills/broadcast-structure",
+        version="1.0.0", license_id="MIT",
+        license_status="VERIFIED_OPEN_SOURCE",
+        license_evidence_url="https://example.org/skills/broadcast-structure/LICENSE",
+        maintainer="Editorial Engineering",
+        compatible_roles=["scriptwriter"],
+        prerequisites=["approved research brief"], dependencies=["newsroom style guide"],
+        last_reviewed="2026-12-21", security_status="REVIEWED",
+        tests_status="PASSED",
+    )
+    catalog.activate(skill_id, kind="SKILL")
+    results = broker.discover(agent_id="graphics_design", query="broadcast", kind="SKILL")
+    assert len(results) == 1
+    assert results[0]["entry_id"] == skill_id
+    assert results[0]["role_compatible"] is False
+    assert results[0]["discovery_scope"] == "SHARED_LIBRARY"
+    assert results[0]["kind"] == "SKILL"
+
+
+def test_skill_discovery_does_not_require_a_tool_execution_adapter():
+    connection, catalog, _, broker, _ = setup_broker()
+    skill_id = catalog.add_skill(
+        name="Editorial attribution",
+        source_url="https://example.org/skills/attribution",
+        version="1.0.0", license_id="MIT",
+        license_status="VERIFIED_OPEN_SOURCE",
+        license_evidence_url="https://example.org/skills/attribution/LICENSE",
+        maintainer="Editorial Engineering",
+        compatible_roles=["news_research"],
+        prerequisites=[], dependencies=[], last_reviewed="2026-12-21",
+        security_status="REVIEWED", tests_status="PASSED",
+    )
+    catalog.activate(skill_id, kind="SKILL")
+    results = broker.discover(agent_id="news_research", query="attribution", kind="SKILL")
+    assert [item["entry_id"] for item in results] == [skill_id]
