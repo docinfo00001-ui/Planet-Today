@@ -317,8 +317,9 @@ class LibraryCatalog:
 
     def list_personal_kit(self, *, agent_id: str, kind: str | None = None) -> list[dict[str, Any]]:
         """Return version-pinned personal entries; shared discovery remains separate."""
-        if not agent_id.strip():
-            raise ValueError("agent_id is required")
+        known_agents = {role.agent_id for role in AGENT_ROLES}
+        if not isinstance(agent_id, str) or agent_id not in known_agents:
+            raise ValueError("agent_id must identify one of the ten canonical newsroom agents")
         if kind is not None and kind not in KINDS:
             raise ValueError("kind must be SKILL or TOOL")
         sql = """SELECT kind,entry_id,pinned_version,assigned_by,assigned_at
