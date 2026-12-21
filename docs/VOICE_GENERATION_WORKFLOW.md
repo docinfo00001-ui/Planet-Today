@@ -65,7 +65,9 @@ In Production Studio, download **approved Maya TTS input JSON** for the selected
 - validates editorial approval markers, both script hashes and bilingual-trained voice names;
 - generates English and Bangla WAVs;
 - writes a review manifest with audio hashes and durations;
-- packages WAVs and manifest for private review only.\n\nUpload the downloaded ZIP in Production Studio under **Free Colab Maya voice handoff**. The app safely extracts only `manifest.json`, `en.wav` and `bn.wav`, rejects path traversal/oversized archives, and checks both exact script hashes, selected voice IDs, audio hashes, 24 kHz mono format, duration metadata, silence and clipping. The runtime worker rechecks the manifest and audio against the current approved script before it assembles the bilingual video. The imported bundle is stored in the persistent `/data/tts_imports` volume.
+- packages WAVs and manifest for private review only.
+
+Upload the downloaded ZIP in Production Studio under **Free Colab Maya voice handoff**. The app safely extracts only `manifest.json`, `en.wav` and `bn.wav`, rejects path traversal/oversized archives, and checks both exact script hashes, selected voice IDs, audio hashes, 24 kHz mono format, duration metadata, silence and clipping. The runtime worker rechecks the manifest and audio against the current approved script before it assembles the bilingual video. The imported bundle is stored in the persistent `/data/tts_imports` volume.
 
 The approval marker and editor identifier in a JSON file are traceability fields, not cryptographic proof of who approved the script. The actual approval remains in Planet Today's review/audit workflow.
 
