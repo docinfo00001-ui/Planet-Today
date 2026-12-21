@@ -48,3 +48,44 @@ def test_memory_snapshot_rejects_untrusted_secret_material():
     snapshot["checksum"] = hashlib.sha256(canonical.encode()).hexdigest()
     with pytest.raises(ValueError, match="Secret-like"):
         store.restore_snapshot(json.dumps(snapshot))
+
+
+def _resign_snapshot(snapshot):
+    import hashlib
+    payload = {key: value for key, value in snapshot.items() if key != "checksum"}
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+    snapshot["checksum"] = hashlib.sha256(canonical.encode()).hexdigest()
+    return json.dumps(snapshot)
+
+
+def test_restore_rejects_invalid_record_metadata_without_partial_import():
+    source = sqlite3.connect(":memory:")
+    source.row_factory = sqlite3.Row
+    source_store = MemoryStore(source)
+    source_store.put(scope="TEAM", payload={"valid": True},
+                     provenance={"source": "test"}, created_by="owner")
+    snapshot = json.loads(source_store.export_snapshot())
+    snapshot["records"][0]["trust_status"] = "UNREVIEWED"
+    target = sqlite3.connect(":memory:")
+    target.row_factory = sqlite3.Row
+    target_store = MemoryStore(target)
+
+    with pytest.raises(ValueError, match="trust status"):
+        target_store.restore_snapshot(_resign_snapshot(snapshot))
+    assert target.execute("SELECT COUNT(*) FROM memory_records").fetchone()[0] == 0
+
+
+def test_restore_rejects_noncanonical_shared_grant_namespace():
+    source = sqlite3.connect(":memory:")
+    source.row_factory = sqlite3.Row
+    source_store = MemoryStore(source)
+    source_store.grant_read(scope="TEAM", requester_role="chief_editor", granted_by="owner")
+    snapshot = json.loads(source_store.export_snapshot())
+    snapshot["grants"][0]["namespace"] = "team:other"
+    target = sqlite3.connect(":memory:")
+    target.row_factory = sqlite3.Row
+    target_store = MemoryStore(target)
+
+    with pytest.raises(ValueError, match="grant namespace"):
+        target_store.restore_snapshot(_resign_snapshot(snapshot))
+    assert target.execute("SELECT COUNT(*) FROM memory_read_grants").fetchone()[0] == 0
