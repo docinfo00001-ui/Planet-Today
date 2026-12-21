@@ -1,0 +1,50 @@
+import json
+import sqlite3
+import pytest
+
+from planet_today.memory_store import MemoryStore
+
+
+def test_memory_snapshot_round_trip_and_checksum_validation():
+    source = sqlite3.connect(":memory:")
+    source.row_factory = sqlite3.Row
+    original = MemoryStore(source)
+    original.put(scope="TEAM", payload={"policy": "no-auto-publish"},
+                 provenance={"decision": "owner-1"}, created_by="owner",
+                 trust_status="OWNER_APPROVED")
+    original.grant_read(scope="TEAM", requester_role="chief_editor", granted_by="owner")
+    snapshot = original.export_snapshot()
+
+    target = sqlite3.connect(":memory:")
+    target.row_factory = sqlite3.Row
+    restored = MemoryStore(target)
+    assert restored.restore_snapshot(snapshot) == 1
+    assert restored.read_authorized(
+        scope="TEAM", requester_agent_id="chief-1",
+        requester_role="chief_editor")[0]["payload"]["policy"] == "no-auto-publish"
+    assert restored.restore_snapshot(snapshot) == 1  # idempotent restore
+
+    tampered = json.loads(snapshot)
+    tampered["records"][0]["payload_json"] = '{"policy":"tampered"}'
+    with pytest.raises(ValueError, match="checksum"):
+        restored.restore_snapshot(json.dumps(tampered))
+
+
+def test_memory_snapshot_rejects_untrusted_secret_material():
+    source = sqlite3.connect(":memory:")
+    source.row_factory = sqlite3.Row
+    store = MemoryStore(source)
+    snapshot = json.loads(store.export_snapshot())
+    snapshot["records"] = [{
+        "record_id": "record-1", "scope": "TEAM", "namespace": "team:newsroom",
+        "payload_json": '{"api_key":"secret"}', "provenance_json": '{"source":"x"}',
+        "trust_status": "UNVERIFIED", "schema_version": 1,
+        "created_at": "2026-12-21T00:00:00+00:00", "created_by": "attacker",
+        "supersedes_id": None
+    }]
+    import hashlib
+    canonical = json.dumps({k:v for k,v in snapshot.items() if k != "checksum"},
+                           sort_keys=True, separators=(",", ":"))
+    snapshot["checksum"] = hashlib.sha256(canonical.encode()).hexdigest()
+    with pytest.raises(ValueError, match="Secret-like"):
+        store.restore_snapshot(json.dumps(snapshot))
