@@ -96,3 +96,33 @@ Do not hard-code undocumented or guessed endpoint names. Confirm each integratio
 - Expert: pass complex scenario tests, compare at least two viable tools/providers, explain trade-offs, and contribute a validated reusable improvement.
 
 Every score must include rubric version, test evidence, date, and unresolved limitations. No score or level may be fabricated.
+
+
+## Personal Skill Kits and Personal Tool Kits — required for every agent
+
+Each of the ten agents must receive a role-specific, maintained Personal Skill Kit **and** Personal Tool Kit. These kits are provisioned so the agent can perform its normal work end-to-end without waiting for a person to manually assemble routine capabilities.
+
+| Agent | Personal Skill Kit (minimum domains) | Personal Tool Kit (minimum capability domains) |
+|---|---|---|
+| Chief Editor / Orchestrator | Editorial planning, assignment/decomposition, workflow design, escalation, release governance | Task queue/state machine, agent dispatch/handoff, workflow planner, audit and status reporting |
+| News Research & Verification | OSINT, source credibility, corroboration, claim mapping, uncertainty and media verification | Search/browser/RSS readers, page extraction, document parsing, citation/evidence capture, media metadata inspection |
+| Scriptwriter | Broadcast writing, story structure, attribution, headline writing, script adaptation | Structured drafting/model adapter, style-guide/glossary retrieval, script schema and version diff |
+| Bangla-English Language Editor | Bangladesh Bangla localization, international English, transcreation, semantic parity and terminology control | Translation/model adapters, bilingual glossary, alignment/parity checker, language QA fixtures |
+| Voice & Audio Engineer | TTS, phonetics, pronunciation, prosody, audio mastering and voice-rights checks | TTS adapters, audio conversion/probing, loudness/noise/clipping analysis, pronunciation dictionary |
+| Video Producer / Editor | Visual storytelling, shot planning, editing, continuity, codecs and rights-aware assembly | FFmpeg/media pipeline, media probe, timeline/manifest tools, approved asset readers, render validation |
+| Graphics & Design | News graphics, visual hierarchy, charts, maps, typography, brand and accessibility | SVG/raster renderers, chart/diagram tools, image processing, template and export validators |
+| Subtitle & Accessibility | ASR/transcription, bilingual captioning, timing, readability and accessibility | ASR adapters, SRT/VTT parser/generator, subtitle timing/validation, media sync/probe |
+| Quality Assurance | Fact/language/rights/media/security testing, acceptance design, defect triage and regression | Test runner, schema/checksum validators, media probes, security/dependency scanners, evidence/audit reader |
+| Publishing & Analytics | Metadata, channel policy, upload readiness, quota handling, analytics and approval governance | YouTube metadata/read/analytics adapters, package verifier, upload adapter held behind owner approval, analytics/report tools |
+
+This is a minimum capability map, not a claim that all adapters are already implemented or connected. Each kit entry must point to the exact shared catalogue record/version and include its test evidence and status.
+
+### Universal shared-library access
+
+- Every agent can search and inspect every entry in both shared catalogues; role compatibility is a recommendation/filter, not a discovery wall.
+- Agents can request any compatible shared skill/tool needed for a task. The central broker grants execution by capability and risk policy, not by a static list of role-specific tool names alone.
+- A personal kit may reference shared entries; avoid duplicating package binaries or creating divergent copies.
+- New skills/tools can be proposed by any agent, but activation requires license/provenance/security/dependency review, sandbox tests, exact version pinning, and authorized approval.
+- Shared upgrades are continuously maintained through versioned proposals, regression tests, staged rollout, audit history, deprecation notices, and rollback.
+- Complex work can compose multiple approved skills/tools into traceable multi-step plans, validate intermediate outputs, retry/recover within policy, and hand off complete artifacts to other agents.
+- No agent receives unrestricted shell, filesystem, browser, network, credential, or external-write access merely because it can discover a catalogue entry.
