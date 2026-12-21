@@ -93,8 +93,8 @@ def test_agent_execution_is_recorded_in_workflow_and_timeline_memory():
     )
     result = executor.execute("news_research", {"story_question": "Test"})
     memory = MemoryStore(connection)
-    workflow = memory.list_scope(scope="WORKFLOW", owner_id=result["run_id"])
-    timeline = memory.list_scope(scope="TIMELINE")
+    workflow = memory.list_scope(actor="owner", scope="WORKFLOW", owner_id=result["run_id"])
+    timeline = memory.list_scope(actor="owner", scope="TIMELINE")
     assert workflow[-1]["payload"]["status"] == "COMPLETED"
     assert timeline[-1]["payload"]["run_id"] == result["run_id"]
 
