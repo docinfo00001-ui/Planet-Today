@@ -35,6 +35,10 @@ class AgentEvaluator:
               FOREIGN KEY(agent_id) REFERENCES agents(agent_id)
             )
         """)
+        self.connection.execute("""
+            CREATE UNIQUE INDEX IF NOT EXISTS idx_agent_evaluations_agent_suite_version
+            ON agent_evaluations(agent_id, suite_version)
+        """)
         self.connection.commit()
 
     def evaluate(self, agent_id: str, *, suite_version: str,
