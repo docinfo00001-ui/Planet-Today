@@ -104,6 +104,7 @@ Automation must not publish unverified or unchecked material. A human approval g
 - Final 18-stage production audit: `docs/FINAL_PRODUCTION_HANDOVER_AUDIT.md`
 - Owner/operator manual handover: `docs/OWNER_OPERATOR_MANUAL_HANDOVER.md`
 - Production operations runbook: `docs/PRODUCTION_OPERATIONS_RUNBOOK.md`
+- Bilingual voice generation workflow: `docs/VOICE_GENERATION_WORKFLOW.md`
 - Days 8–10 integration limits: `docs/DAY_08_10_INTEGRATION_PLAN.md`
 - Day 15–18 acceptance matrix: `docs/DAY_15_18_ACCEPTANCE_MATRIX.md`
 - Deployment guide: `docs/STREAMLIT_DEPLOYMENT.md`
