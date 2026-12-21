@@ -163,12 +163,12 @@ def test_professional_and_expert_require_repeated_distinct_suite_evidence():
 
     first = evaluator.evaluate(
         "news_research", suite_version="professional-a-v1",
-        cases=suite("a", 10))
+        cases=suite("a", 20))
     assert first["proficiency_level"] == "FOUNDATION"
 
     second = evaluator.evaluate(
         "news_research", suite_version="professional-b-v1",
-        cases=suite("b", 10))
+        cases=suite("b", 20))
     assert second["proficiency_level"] == "PROFESSIONAL"
 
     third = evaluator.evaluate(
