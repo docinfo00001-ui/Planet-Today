@@ -71,6 +71,22 @@ def initialize_library_schema(connection: sqlite3.Connection) -> None:
     );
     CREATE INDEX IF NOT EXISTS idx_personal_agent_kits
       ON personal_agent_kits(agent_id,kind,status);
+    CREATE TABLE IF NOT EXISTS personal_kit_requests (
+        request_id TEXT PRIMARY KEY,
+        agent_id TEXT NOT NULL,
+        kind TEXT NOT NULL CHECK(kind IN ('SKILL','TOOL')),
+        query TEXT NOT NULL,
+        rationale TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'REQUESTED'
+          CHECK(status IN ('REQUESTED','FULFILLED','REJECTED')),
+        entry_id TEXT,
+        reviewed_by TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        FOREIGN KEY(entry_id) REFERENCES library_entries(entry_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_personal_kit_requests
+      ON personal_kit_requests(status,created_at);
     """)
     connection.commit()
 
@@ -168,6 +184,107 @@ class LibraryCatalog:
             (kind,f"%{query.lower()}%",f"%{query.lower()}%"),
         ).fetchall()
         return [self.get(row["entry_id"],kind=kind) for row in rows]
+
+    def request_kit_entry(self, *, agent_id: str, kind: str,
+                          query: str, rationale: str) -> str:
+        """Let an agent request a shared-library item without granting execution."""
+        if kind not in KINDS:
+            raise ValueError("kind must be SKILL or TOOL")
+        values = (agent_id, query, rationale)
+        if any(not isinstance(value, str) or not value.strip() for value in values):
+            raise ValueError("agent_id, query and rationale are required")
+        request_id = str(uuid.uuid4())
+        now = _now()
+        self.connection.execute(
+            """INSERT INTO personal_kit_requests
+               (request_id,agent_id,kind,query,rationale,status,created_at,updated_at)
+               VALUES (?,?,?,?,?,'REQUESTED',?,?)""",
+            (request_id,agent_id.strip(),kind,query.strip(),rationale.strip(),now,now),
+        )
+        self.connection.commit()
+        return request_id
+
+    def get_kit_request(self, request_id: str) -> dict[str, Any]:
+        row = self.connection.execute(
+            "SELECT * FROM personal_kit_requests WHERE request_id=?", (request_id,)
+        ).fetchone()
+        if row is None:
+            raise KeyError(f"Unknown personal kit request: {request_id}")
+        return dict(row)
+
+    def list_kit_requests(self, *, status: str = "REQUESTED") -> list[dict[str, Any]]:
+        if status not in {"REQUESTED", "FULFILLED", "REJECTED", "ALL"}:
+            raise ValueError("Invalid request status")
+        if status == "ALL":
+            rows = self.connection.execute(
+                "SELECT * FROM personal_kit_requests ORDER BY created_at,request_id"
+            ).fetchall()
+        else:
+            rows = self.connection.execute(
+                "SELECT * FROM personal_kit_requests WHERE status=? ORDER BY created_at,request_id",
+                (status,),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def fulfill_kit_request(self, request_id: str, *, entry_id: str,
+                            reviewed_by: str = "owner") -> dict[str, Any]:
+        """Owner approves a compatible active catalogue version into an agent kit."""
+        if reviewed_by != "owner":
+            raise PermissionError("Only the owner may fulfill personal kit requests")
+        request = self.get_kit_request(request_id)
+        if request["status"] != "REQUESTED":
+            raise ValueError("Only REQUESTED kit requests can be fulfilled")
+        item = self.get(entry_id, kind=request["kind"])
+        if item["activation_status"] != "ACTIVE":
+            raise PermissionError("Only active catalogue entries may fulfill a kit request")
+        if request["agent_id"] not in item["compatible_roles"]:
+            raise ValueError("Catalogue entry is not compatible with the requesting agent")
+        now = _now()
+        try:
+            self.connection.execute("SAVEPOINT fulfill_kit_request")
+            self.connection.execute(
+                """INSERT INTO personal_agent_kits
+                   (agent_id,kind,entry_id,pinned_version,assigned_by,assigned_at,status)
+                   VALUES (?,?,?,?,?,?, 'ACTIVE')
+                   ON CONFLICT(agent_id,kind,entry_id) DO UPDATE SET
+                     pinned_version=excluded.pinned_version,
+                     assigned_by=excluded.assigned_by,
+                     assigned_at=excluded.assigned_at,status='ACTIVE'""",
+                (request["agent_id"],request["kind"],entry_id,item["version"],reviewed_by,now),
+            )
+            cursor = self.connection.execute(
+                """UPDATE personal_kit_requests SET status='FULFILLED',entry_id=?,
+                   reviewed_by=?,updated_at=? WHERE request_id=? AND status='REQUESTED'""",
+                (entry_id,reviewed_by,now,request_id),
+            )
+            if cursor.rowcount != 1:
+                raise ValueError("Kit request state changed before fulfillment")
+            self.connection.execute("RELEASE SAVEPOINT fulfill_kit_request")
+            self.connection.commit()
+        except Exception:
+            self.connection.execute("ROLLBACK TO SAVEPOINT fulfill_kit_request")
+            self.connection.execute("RELEASE SAVEPOINT fulfill_kit_request")
+            self.connection.rollback()
+            raise
+        return self.get_kit_request(request_id)
+
+    def reject_kit_request(self, request_id: str, *, reviewed_by: str = "owner") -> dict[str, Any]:
+        """Owner rejects a request while preserving its rationale and history."""
+        if reviewed_by != "owner":
+            raise PermissionError("Only the owner may reject personal kit requests")
+        request = self.get_kit_request(request_id)
+        if request["status"] != "REQUESTED":
+            raise ValueError("Only REQUESTED kit requests can be rejected")
+        cursor = self.connection.execute(
+            """UPDATE personal_kit_requests SET status='REJECTED',
+               reviewed_by=?,updated_at=? WHERE request_id=? AND status='REQUESTED'""",
+            (reviewed_by,_now(),request_id),
+        )
+        if cursor.rowcount != 1:
+            self.connection.rollback()
+            raise ValueError("Kit request state changed before rejection")
+        self.connection.commit()
+        return self.get_kit_request(request_id)
 
     def assign_personal_kit(self, *, agent_id: str, entry_id: str,
                             kind: str, assigned_by: str = "owner") -> None:
