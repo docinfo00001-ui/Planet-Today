@@ -336,6 +336,28 @@ class LibraryCatalog:
                  "assigned_by":row["assigned_by"],
                  "assigned_at":row["assigned_at"]} for row in rows]
 
+    def personal_kit_coverage_report(self) -> list[dict[str, Any]]:
+        """Report population coverage without implying kit quality or proficiency."""
+        report = []
+        for role in AGENT_ROLES:
+            entries = self.list_personal_kit(agent_id=role.agent_id)
+            skill_count = sum(item["kind"] == "SKILL" for item in entries)
+            tool_count = sum(item["kind"] == "TOOL" for item in entries)
+            missing = []
+            if skill_count == 0:
+                missing.append("SKILL")
+            if tool_count == 0:
+                missing.append("TOOL")
+            report.append({
+                "agent_id": role.agent_id,
+                "agent_name": role.name,
+                "skill_count": skill_count,
+                "tool_count": tool_count,
+                "missing_kinds": missing,
+                "status": "POPULATED" if not missing else "INCOMPLETE",
+            })
+        return report
+
     def activate(self, entry_id: str, *, kind: str) -> None:
         item = self.get(entry_id,kind=kind)
         if item["license_status"] != "VERIFIED_OPEN_SOURCE":
