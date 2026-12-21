@@ -153,8 +153,11 @@ class MemoryStore:
             raise PermissionError("Agents cannot read another agent's private memory")
         return self._list("AGENT", f"agent:{agent_id}")
 
-    def list_scope(self, *, scope: str, owner_id: str | None = None) -> list[dict[str, Any]]:
-        """Owner/service-level retrieval; callers must enforce application authorization."""
+    def list_scope(self, *, scope: str, owner_id: str | None = None,
+                   actor: str | None = None) -> list[dict[str, Any]]:
+        """Privileged administrative retrieval; agent callers must use read_authorized."""
+        if actor not in {"owner", "memory-service"}:
+            raise PermissionError("Administrative memory listing requires owner/service identity")
         namespace = self.namespace_for(scope, owner_id)
         return self._list(scope, namespace)
 
