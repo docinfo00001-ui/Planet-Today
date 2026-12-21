@@ -184,6 +184,7 @@ def test_pipeline_uses_verified_colab_wavs_when_import_directory_is_configured(t
             "duration_seconds": 0.1,
         }
     (import_dir / "manifest.json").write_text(json.dumps({
+        "story_id": draft_id,
         "sample_rate_hz": 24000,
         "channels": 1,
         "review_status": "AWAITING_OWNER_LISTENING_REVIEW",
