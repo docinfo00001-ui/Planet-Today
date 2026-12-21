@@ -1,116 +1,349 @@
-# Planet Today — Master Project Plan
+# Planet Today — A-to-Z Master Plan v2.0
 
-## Vision
-Build a bilingual (Bangla and English) global news operation, beginning with a YouTube channel and designed for later expansion into a website, magazine, and wider media network.
+**Plan version:** 2.0  
+**Plan date:** 2026-12-21  
+**Repository:** `docinfo00001-ui/Planet-Today`  
+**Working branch:** `feat/agent-memory-skill-foundation`  
+**Status legend:** COMPLETE = current evidence verified; PARTIAL = implementation exists but acceptance is incomplete; INCOMPLETE = not implemented or not verified; BLOCKED = requires an external/manual dependency.  
+**Important:** This is the controlling project plan. It preserves the earlier 18-step delivery sequence and the 15-day work order, while grouping all work into exactly three delivery phases. No original requirement is removed or silently skipped.
+
+---
+
+## 1. Vision and final outcome
+
+Build **Planet Today** into a professional, bilingual (Bangla + English), AI-operated global newsroom. The first public channel is Planet Today News; the platform is designed to expand later into Documentary, Entertainment, and Influencer-preparation workflows, then potentially a website, magazine, and wider media network.
 
 **Brand:** Planet Today  
 **Tagline:** The World. Today. Tomorrow.
 
-## Delivery sequence
+### Final operating model
 
-1. Foundation and repository
-2. Development environment and configuration
-3. Data, database, and memory design
-4. Central Supervisor and task orchestration
-5. Research and source collection
-6. Fact-checking and evidence management
-7. Editorial selection and review
-8. Script writing
-9. Visual asset preparation
-10. Voice and narration
-11. Video assembly
-12. Quality control
-13. YouTube API foundation
-14. YouTube channel operations and publishing workflow
-15. Analytics and monetization readiness
-16. Persistent 24/7 deployment
-17. End-to-end testing and reliability
-18. Controlled launch and improvement
+The system automatically discovers news, ranks stories, researches and verifies claims, prepares equivalent Bangla and English scripts, creates voice, graphics, video, subtitles, and performs quality checks. It then presents the complete package to the owner.
 
-The sequence is a planning baseline. Changes must be recorded in the decision log with date, reason, impact, and status.
+The owner's only routine production responsibility is:
 
-## Fixed product requirements — 2026-12-21
+1. Review the exact completed package.
+2. Select **Approve** or **Reject**.
+3. If rejected, provide feedback when needed; the system should perform the revision automatically where possible.
 
-These requirements are mandatory design constraints for all future architecture, implementation, deployment, and acceptance decisions. They do not replace or skip the existing 18-step delivery sequence.
+**No public upload, scheduling, or publication is allowed without explicit approval of the exact final package.** Approval is version/hash-bound. Any material change after approval invalidates that approval and requires a new review. There is no implied, standing, or automatic approval.
 
-### 1. Fully automated AI newsroom; owner review is the only routine human production gate
-- Automatically discover news and topic candidates from configured sources (e.g. RSS, news providers, and trend signals), rank candidates, research them, and prepare source-backed evidence and fact-check assessments.
-- Automatically prepare editorially structured scripts in both Bangla and English, preserving factual parity.
-- Automatically produce narration/voice, graphics and other visual assets, captions/subtitles, assembled video, and technical/editorial QC.
-- Deliver a complete final content package to the owner for review.
-- The owner's routine production responsibility is limited to reviewing the completed package and explicitly choosing Approve or Reject. The owner is not expected to manually write scripts, create voice, edit video, or assemble production assets.
-- Rejection returns the package to an automated revision/rework path where possible.
-- **Hard publishing gate:** no public YouTube upload or publication may occur without explicit owner approval of the exact final package. Approval must be recorded and bound to that package; changes after approval require a new review and approval. No inferred, standing, or automatic approval.
+### Final handover definition
 
-### 2. Device-independent access and hybrid runtime
-- Provide one secure, responsive web control panel/account that can be accessed from Android, laptop, desktop PC, and any supported browser. A mobile-installable PWA may be provided as a convenience; it must use the same account and backend.
-- Android is a control/review device. While the user actively has the app/browser open, session-based work may run where supported, but Android/browser lifecycle limits mean it must not be represented as a reliable 24/7 background server.
-- A local CPU-first worker must be runnable on a laptop/PC. It can continue working while that computer is powered on and connected; local execution stops when the computer is off or disconnected.
-- A cloud-hosted CPU worker/runtime option must allow the user to log in and operate the newsroom from any browser without owning or keeping a PC powered on. Continuous automation in this mode requires an active backend runtime somewhere; a browser-only dashboard cannot execute background jobs after it closes.
-- Prefer free tiers and low-cost CPU hosting first. Document sleep policies, quotas, storage persistence, and availability limits honestly. Do not promise guaranteed 24/7 operation from a free tier unless it is actually verified.
-- Use a portable worker/runtime design so the same job definitions and approval state can run in local-PC or cloud-CPU mode. Keep persistent queue/state and media storage independent of a single device where feasible.
-- Dedicated GPU hardware or an expensive GPU/server purchase is **not a prerequisite** for the newsroom's baseline workflow. Use CPU execution and external hosted AI/TTS services where appropriate; GPU acceleration is optional only when measured workload needs justify it. Provider costs, rate limits, and free-tier limits must be visible before activation.
-- Remote access to a local PC must use authenticated, encrypted access (e.g. a properly configured secure tunnel/reverse proxy); never expose an unauthenticated app or raw Streamlit port to the public internet.
+The project is handover-ready only when the software, agents, workflows, data, deployment, documentation, security, backups, monitoring, recovery, and operating instructions are delivered and independently tested. A roadmap, design document, code module, mock run, or isolated passing test is not production completion.
 
+---
 
-## Fixed agent intelligence, open-source libraries, and memory requirements — 2026-12-21
+## 2. Non-negotiable requirements carried forward
 
-These three requirements are mandatory across the newsroom workflow and all future channel agents. They extend the existing delivery sequence; they do not replace it.
+### 2.1 Bilingual system-wide operation
+- Bangla and English are first-class languages across every agent, handoff, user-facing screen, workflow, script, narration, subtitle, video package, YouTube operation, and future channel.
+- Both language versions must preserve the same facts, claims, names, numbers, attribution, and uncertainty.
+- Bangladesh Bangla and clear international English are the initial editorial targets.
+- No stage or agent may silently drop a language or alter factual meaning.
 
-### 1. Open-source Skill Library
-- Maintain a central, searchable, curated library of reusable open-source skill packages and learning materials.
-- Every skill entry must record its source repository, maintainer, exact version/release or commit, verified license, compatible agent roles, prerequisites, dependencies, tests, security/review status, and last-reviewed date.
-- Skills teach agents how to perform tasks. Keep skill instructions distinct from executable tools.
-- Review provenance, license, dependencies, security, and compatibility before enabling a skill. Do not blindly install or execute community skills.
+### 2.2 Device-independent control
+- One secure responsive web application/account must work from Android, laptop, desktop PC, and supported browsers anywhere.
+- An installable PWA may be provided, but it uses the same backend, account, and data.
+- Android is a control/review device, not the guaranteed 24/7 server.
+- The user can log in from any browser even when their own PC is off, provided a hosted runtime is active.
+- The UI/control plane and background worker/runtime must be separate.
 
-### 2. Open-source Tool Library
-- Maintain a separate searchable catalogue of open-source software, libraries, SDKs, CLI tools, and self-hostable services that agents may use.
-- Track source repository, exact version pin, license/notices, supported platforms, runtime/dependencies, maintenance status, security advisories, permissions, network/data behavior, integration-test status, and fallback/removal path.
-- Distinguish true open-source software from source-available, freeware, and hosted commercial APIs. Commercial/hosted providers belong in a separate provider catalogue.
-- New tools must be reviewed and sandbox-tested before production use; do not grant broad filesystem, browser, credential, or publishing permissions by default.
+### 2.3 Hybrid CPU-first runtime
+- Local laptop/PC CPU workers can run while the device is powered on and connected; local processing stops when it is off or disconnected.
+- Hosted/cloud CPU workers provide PC-independent continuous operation when an active service is available.
+- The same portable job definitions, workflow state, and approval gates must work in local and hosted modes.
+- No dedicated GPU or expensive server purchase is mandatory. GPU is optional and must be justified by measured workload.
+- Free-first and low-cost options are preferred. Free-tier sleep, quotas, storage persistence, concurrency and uptime limits must be documented honestly. Never promise unlimited/free 24/7.
+- Google Colab is for development/prototyping, not a guaranteed production 24/7 host.
+- Google Drive is the preferred working/backup file store where supported; GitHub is the source of version control and project documentation. Do not claim a Drive backup unless it is verified.
 
-### 3. Four-scope persistent memory system
-- **Individual Agent Memory:** a durable, isolated namespace for every agent, retaining its identity, role, approved preferences, learned skills, validated workflows, tool knowledge, lessons, decisions, and evaluation history.
-- **Workflow Memory:** durable records for the entire newsroom workflow and each production run, including workflow version, job states, dependencies, handoffs, artifacts, retries, failures, approvals, and outcomes.
-- **Team Memory:** permission-controlled shared knowledge for approved newsroom policies, terminology, standards, reusable validated lessons, and cross-agent handoff agreements.
-- **Time / Timeline Memory:** chronological, append-oriented event history recording what happened, when, by which agent/service, for which job/artifact, with outcome and evidence reference. Corrections append superseding events rather than silently erasing history.
-- All memory records must include stable IDs, timestamps, provenance, schema/version and trust/status labels. Memory must persist across process restarts and supported runtime/device changes through durable database storage and synchronization.
-- Keep agent-private memory separate from shared/team memory. Promote knowledge only after validation and permission checks. Never store passwords, API keys, OAuth tokens, or raw credentials in memory.
-- Provide migrations, backup/restore, integrity checks, auditability, retention controls, and tested recovery. Timeline records support accountability and diagnosis but cannot bypass owner approval.
+### 2.4 Professional agent standard
+Every agent must have role-specific industry knowledge, AI engineering and automation skills, tool/API literacy, error handling and recovery, QA/evaluation, evidence-based decisions, and documented limitations. A long prompt or a registry entry alone does not make an agent professional. Proficiency is earned through reproducible tests.
 
-### Implementation and acceptance gates
-- Both libraries are populated with reviewed, license-verified, version-pinned entries and searchable/filterable metadata.
-- Each agent can retrieve its own memory while access controls prevent unauthorized cross-agent writes.
-- Workflow memory can reconstruct a production run and timeline events can establish a chronological audit trail.
-- Shared team knowledge is promoted only after validation; provenance and trust status remain visible.
-- Memory survives restart and worker relocation; backup/restore and migrations pass tests.
-- Secrets are rejected from memory writes; publishing remains blocked without explicit owner approval of the exact final package.
+### 2.5 Separate open-source libraries
+- **Open-source Skill Library:** reusable instructional/workflow skill packages.
+- **Open-source Tool Library:** executable software, SDKs, libraries, CLI tools, and self-hostable services.
+- These are separate catalogues. Commercial/hosted services belong in a separate provider catalogue.
+- Verify actual license, source, maintainer, exact version/commit, dependencies, security, compatibility, permissions, data/network behavior, tests, review date, fallback and removal path. Source-available is not automatically open source. Sandbox before activation; never auto-install or grant broad access by default.
 
-**Status:** Requirements are recorded in the master plan. Library services, persistent memory runtime, synchronization, and acceptance tests remain implementation work until independently verified.
+### 2.6 Four persistent memory scopes
+1. **Individual Agent Memory:** isolated durable namespace per agent.
+2. **Workflow Memory:** durable workflow definitions, run state, dependencies, handoffs, artifacts, retries, approvals and outcomes.
+3. **Team Memory:** permission-controlled shared policies, glossary, standards and validated cross-agent lessons.
+4. **Time / Timeline Memory:** chronological append-oriented event history with actor, time, job/artifact, outcome and evidence. Corrections append superseding events rather than erasing history.
 
-## Project-wide language policy
+All memory must have stable IDs, timestamps, provenance, schema/version and trust labels; survive process restart and supported worker/device changes; support access control, migration, backup/restore, audit and retention. Never store passwords, API keys, OAuth tokens or raw secrets. Memory cannot bypass owner approval.
 
-Bangla and English are mandatory first-class languages across the entire Planet Today project: every relevant agent, user-facing surface, task handoff, content workflow, writing output, voice/narration, captions, video, YouTube operations, and future website/magazine/media expansion. Language choice must propagate across agent handoffs and preserve factual parity. This is a cross-cutting system invariant, not a Script/Voice-only feature. See `docs/PROJECT_LANGUAGE_POLICY.md` and `docs/BILINGUAL_REQUIREMENTS.md`.
+### 2.7 Safety, editorial integrity and rights
+- Never invent facts, sources, quotes, footage provenance, licenses, or tool capabilities.
+- Keep source evidence and uncertainty attached to claims.
+- Clearly label illustrative/generated visuals; never present synthetic footage as authentic event footage.
+- Use owner-provided, licensed, public-domain, or otherwise cleared assets.
+- Protect secrets, personal data, accounts, and publishing permissions.
+- Publishing remains fail-closed until exact-package approval is verified.
 
-## MVP
+---
 
-Produce one complete, fact-checked, publish-ready news video package with traceable sources and a human approval gate. Public publishing remains disabled until the workflow passes end-to-end checks and receives explicit approval.
+## 3. Three-phase delivery structure
 
-## Working constraints
+The original 18-step sequence is retained inside these three phases. Work may be parallelized only when dependencies and acceptance gates permit it; parallel work must not skip a required gate.
 
-- Mobile-first development and operation; the phone is a control surface, not a required 24/7 compute host.
-- Google Colab is for development and prototypes, not a guaranteed 24/7 production server.
-- Prefer free-first and low-cost options; do not require a dedicated GPU or expensive server.
-- Support both local CPU runtime (while the PC is on) and hosted CPU runtime (for PC-independent access/automation).
-- Google Drive is the preferred working file and backup store where supported; GitHub is the version-control and project documentation source.
-- A browser dashboard alone is not a background runtime; always identify where workers execute and where durable state/media are stored.
+# PHASE 1 — FOUNDATION, PLATFORM, AGENT CORE AND GOVERNANCE
 
-## Completion evidence
+**Outcome:** A secure, portable, observable platform foundation with persistent data, task orchestration, agent runtime foundations, memory architecture, skill/tool governance, and cross-device control.
 
-A phase is complete only when its deliverables exist, relevant checks have been run, results are recorded, and any external integrations are verified. A plan, code draft, or successful isolated run is not proof of production readiness.
+### Work packages and current status
 
-## Change record
+| ID | Work package | Required completion evidence | Current status |
+|---|---|---|---|
+| P1-01 | Product scope, architecture, requirements and decision log | Approved architecture, traceable requirements, recorded decisions | **PARTIAL** — plan/blueprints exist; full implementation traceability remains |
+| P1-02 | GitHub repository, branch and CI discipline | Protected working branches, reproducible build, required checks, release tags | **PARTIAL** — repository and feature branch exist; current release/branch protection not verified |
+| P1-03 | Development/runtime configuration | Reproducible setup, dependency pins, environment validation, secret references | **PARTIAL** — codebase exists; full clean-install verification pending |
+| P1-04 | Database and data model | Migrations, integrity constraints, durable shared store, backup/restore tests | **PARTIAL** — SQLite-backed foundation is present; complete production schema and cloud DB path pending |
+| P1-05 | Supervisor, task lifecycle and audit | Durable task queue, dependency planning, idempotency, retries, recovery, audit trail | **PARTIAL** — registry/Supervisor can register definitions and manage task states; full execution orchestration is not verified |
+| P1-06 | Agent runtime and ten-agent registry | Ten distinct executable agents with role contracts, tools, memory, evaluation and handoffs | **INCOMPLETE** — registry is a basic definition store; ten professional autonomous agents are not complete |
+| P1-07 | Secure responsive control panel/PWA | Login, role-based access, mobile/desktop browser tests, review and approval screens | **INCOMPLETE** — current evidence does not verify the complete cross-device application |
+| P1-08 | Local CPU worker | Install/run/stop/health/restart instructions; laptop/PC execution test | **INCOMPLETE** — design requirement recorded; production worker acceptance pending |
+| P1-09 | Hosted CPU worker and portable runtime | Cloud deployment, durable queue, worker health, sleep/quota disclosure, browser access with PC off | **INCOMPLETE** — no verified always-on hosted runtime |
+| P1-10 | Security and secrets | TLS, authentication, authorization, secret manager/references, least privilege, security tests | **INCOMPLETE** — policy requirements recorded; end-to-end security verification pending |
+| P1-11 | Open-source Skill Library | Searchable registry, license/provenance/version checks, compatibility, tests, activation workflow | **INCOMPLETE** — catalogue requirements documented; library service and populated verified entries pending |
+| P1-12 | Open-source Tool Library and provider catalogue | Separate searchable registry, sandbox, permissions, security, provider cards and fallbacks | **INCOMPLETE** — catalogue requirements documented; operational registry and integration verification pending |
+| P1-13 | Four-scope Memory Engine | Agent/workflow/team/timeline stores, access controls, persistence, migration, sync and recovery tests | **INCOMPLETE** — architecture/policy documented; durable runtime and acceptance tests pending |
+| P1-14 | Observability and operational reporting | Structured logs, metrics, traces, alerts, health dashboard, run reports | **INCOMPLETE** — full production observability not verified |
 
-- **2026-12-21 — Fixed newsroom automation and device-independent operation requirements.** Reason: owner clarified that production from topic discovery through final QC must be automated, with owner review/approval as the only routine manual production step; the same system must be accessible from Android, PC/laptop, and any browser, with local-PC and cloud-CPU runtime modes and no mandatory GPU/server purchase. Impact: architecture, worker runtime, access/security, deployment, and end-to-end acceptance must satisfy the fixed requirements above. Status: **recorded as mandatory plan requirements; implementation and production verification remain pending.**
+### Phase 1 acceptance gate
+Phase 1 is complete only when:
+- A clean environment can install and run the platform using documented steps.
+- User authentication and role/permission boundaries pass security tests.
+- The same account and data work from Android, laptop, PC and supported browsers.
+- A local CPU worker and hosted CPU worker can run the same test job through the same durable queue/state model.
+- The system recovers correctly after process restart and worker relocation.
+- Ten agent identities and execution contracts are registered; agent runtime can invoke tools safely and record results.
+- Each agent has isolated persistent memory; workflow, team and timeline scopes work with permission boundaries.
+- Skill and Tool Libraries are separate, searchable, license-reviewed, version-pinned and sandbox-governed.
+- Backup/restore, migrations, audit, secret rejection and failure recovery pass tests.
+- All acceptance evidence is linked from the repository.
 
-- **2026-12-21 — Added open-source skill/tool libraries and four-scope memory requirements.** Reason: owner requires reusable open-source skills and tools, plus persistent memory for each agent, the complete workflow, the agent team, and chronological timeline. Impact: skill/tool governance, agent runtime, database schema, access controls, audit events, synchronization, backup/restore, and acceptance tests must implement these requirements. Status: **recorded as mandatory plan requirements; runtime implementation and verification remain pending.**
+**Phase 1 status: NOT COMPLETE.** Documentation exists, and some foundation code exists, but production acceptance is still pending.
+
+---
+
+# PHASE 2 — COMPLETE BILINGUAL NEWSROOM AND MEDIA PRODUCTION
+
+**Outcome:** From topic discovery to two language-specific, fully produced and quality-checked review packages, with no routine manual production work by the owner.
+
+### Original sequence retained
+- Step 5: Research and source collection
+- Step 6: Fact-checking and evidence management
+- Step 7: Editorial selection and review
+- Step 8: Script writing
+- Step 9: Visual asset preparation
+- Step 10: Voice and narration
+- Step 11: Video assembly
+- Step 12: Quality control
+
+### Work packages and current status
+
+| ID | Work package | Required completion evidence | Current status |
+|---|---|---|---|
+| P2-01 | News/topic discovery | Scheduled collectors, RSS/news/trend connectors, deduplication, source registry | **PARTIAL / RE-VERIFY** — research components exist; continuous production-grade coverage not verified |
+| P2-02 | Research and evidence collection | Claim-level evidence, source quality, citations, timestamps and provenance | **PARTIAL / RE-VERIFY** — research modules exist; end-to-end evidence coverage needs acceptance tests |
+| P2-03 | Fact-check and uncertainty assessment | Corroboration, conflicting-source handling, confidence/uncertainty, escalation | **PARTIAL / RE-VERIFY** — fact-check components exist; full independent validation not verified |
+| P2-04 | Editorial selection and assignment | Ranking, newsworthiness, duplicate control, editorial queue and decision history | **PARTIAL / RE-VERIFY** — workflow foundation exists; autonomous editorial operation not verified |
+| P2-05 | English scriptwriting | Broadcast-ready script with attribution, structure and source links | **PARTIAL / RE-VERIFY** — script-generation code exists; professional quality gate pending |
+| P2-06 | Bangla scriptwriting and language parity | Natural Bangladesh Bangla, equivalent facts/claims/numbers, parity report | **PARTIAL / RE-VERIFY** — bilingual processing exists; full parity acceptance pending |
+| P2-07 | Graphics and visual assets | Brand-safe lower thirds, maps/charts/cards/thumbnails, rights/provenance metadata | **PARTIAL** — graphics/visual modules exist; complete automated design QA and rights validation pending |
+| P2-08 | Voice and audio | Natural Bangla and English narration, pronunciation dictionary, audio QA, provider fallback | **PARTIAL** — TTS adapter/production preview exists; provider, voice quality and full reliability gates need verification |
+| P2-09 | Captions/subtitles | Accurate timed Bangla/English SRT/VTT, readability and synchronization checks | **PARTIAL** — caption generation exists; full linguistic/accessibility acceptance pending |
+| P2-10 | Video assembly | CPU-capable MP4 assembly, audio sync, visuals, captions, metadata and deterministic outputs | **PARTIAL** — assembly module and workflow function exist; full production-scale reliability pending |
+| P2-11 | Technical and editorial QC | Factual, language, audio, visual, subtitle, codec, accessibility and rights gates | **PARTIAL** — technical QC module exists; complete newsroom-wide QA and regression suite pending |
+| P2-12 | End-to-end bilingual newsroom run | One input story produces two equivalent complete review packages and evidence manifest | **PARTIAL / NOT ACCEPTANCE-VERIFIED** — a Day 1–12 workflow function exists for approved scripts through preview, captions, MP4 and technical QC; automatic discovery-to-final-package integration and full acceptance remain pending |
+| P2-13 | Owner review and rejection/rework loop | Mobile review, version-bound Approve/Reject, comments, automated revision, immutable approval evidence | **PARTIAL** — review manifest records artifact hashes and approval requirement; full UI and approval/rework integration not verified |
+
+### Mandatory production sequence and parallelism
+The earlier day plan is preserved:
+- Days 1–6: foundation, database/Supervisor, news collection, fact-checking, research/AI analyst, editorial selection/review. Earlier reports marked these complete, but they must be re-audited against current code and acceptance evidence before being called production-complete.
+- Day 7: real AI response generation and integration/PR work must be verified; configured secrets alone do not prove working model calls.
+- Day 8: visual/graphics production.
+- Day 9: English and Bangla voice/TTS, including naturalness and pronunciation tests.
+- Day 10: captions/subtitles, video assembly and QC; these may run in parallel where dependencies allow, but the final package gate waits for all required outputs.
+- Days 11–15 and the later Day 15–18 work requests remain part of the retained delivery scope; they are mapped to the remaining YouTube operations, deployment, reliability, launch and handover packages in Phase 3. No task is dropped because the plan is reorganized into three phases.
+
+### Ten required professional agents
+
+| # | Agent | Main responsibility | Current implementation status |
+|---|---|---|---|
+| 1 | Chief Editor / Orchestrator | Planning, assignments, editorial gates, orchestration and escalation | **PARTIAL** — Supervisor/registry foundation exists; autonomous orchestration not verified |
+| 2 | News Research & Verification | Discover, research, corroborate and map claims to evidence | **PARTIAL** — research/fact-check modules exist; distinct evaluated agent not verified |
+| 3 | Scriptwriter | Produce broadcast-ready scripts and headlines | **PARTIAL** — script-generation module exists; distinct evaluated agent not verified |
+| 4 | Bangla-English Language Editor | Translation/transcreation, terminology and semantic parity | **PARTIAL** — bilingual modules exist; distinct evaluated agent not verified |
+| 5 | Voice & Audio Engineer | TTS, pronunciation, prosody, audio processing and QA | **PARTIAL** — TTS adapter exists; distinct evaluated agent not verified |
+| 6 | Video Producer / Editor | Shot planning, editing, timeline, assembly and continuity | **PARTIAL** — assembly modules exist; distinct evaluated agent not verified |
+| 7 | Graphics & Design | News graphics, charts, maps, thumbnails and brand consistency | **PARTIAL** — graphics modules exist; distinct evaluated agent not verified |
+| 8 | Subtitle & Accessibility | Timed captions, readability, accessibility and bilingual QA | **PARTIAL** — caption modules exist; distinct evaluated agent not verified |
+| 9 | Quality Assurance | Editorial, factual, media, rights and technical validation | **PARTIAL** — QC module exists; distinct evaluated agent not verified |
+| 10 | Publishing & Analytics | YouTube metadata, upload, scheduling, policy and analytics | **INCOMPLETE / RE-VERIFY** — publishing-related code may exist; complete evaluated agent and safe live workflow not verified |
+
+### Professional training curriculum
+Every agent must complete:
+- Global curriculum: newsroom ethics, source provenance, copyright, privacy, misinformation safeguards, AI/tool calling, structured outputs, API/auth concepts, rate limits, retries, idempotency, file formats, observability, QA, recovery, untrusted-content handling, secret references, CPU-first execution and cost awareness.
+- Role-specific training and repeatable sandbox exercises.
+- Foundation → Professional → Expert evaluations. Levels are earned only through recorded test evidence.
+- Permanent per-agent memory for validated skills, workflows, tool knowledge, lessons, decisions and evaluation history.
+
+### Required software/provider literacy
+- **Canva:** pages, layers, frames, grids, typography, brand kits, templates, animation, exports; Canva Apps SDK/Connect API concepts, OAuth, permissions, assets and rate limits.
+- **Adobe Premiere Pro:** projects, bins, sequences, tracks, cuts, transitions, keyframes, audio, captions, proxies and rendering; only use version-supported automation/interchange interfaces. Do not assume it is installed, licensed or automatable. Keep FFmpeg CPU fallback.
+- **AI video tools:** Runway, Adobe Firefly Video and comparable platforms; prompt structure, shot duration, aspect ratio, camera/motion language, references, consistency, model limits, watermark/provenance and commercial rights.
+- **Voice platforms:** ElevenLabs and comparable TTS; Azure AI Speech, Google Cloud TTS and open-source alternatives. Verify current official documentation, Bengali quality, language support, terms, pricing, quotas, model IDs, pronunciation features and output alignment before choosing.
+- Maintain provider cards with official docs/last-checked date, API/auth pattern, schemas, languages/file limits, models, prices/quotas, licensing, retries/timeouts/idempotency, privacy, tested fixtures and integration status.
+- Do not claim paid software or provider access unless account access and integration are actually verified.
+
+### Phase 2 acceptance gate
+A representative story must pass from discovery through owner review without manual scriptwriting, voice creation, graphics work, subtitle editing or video editing by the owner. The package must include:
+- Traceable source list and claim/evidence map.
+- Bangla and English scripts with semantic parity report.
+- Two language versions of narration, visuals, subtitles and video.
+- Media metadata, checksums, rights/provenance records and QC results.
+- Review manifest with artifact hashes and clear NOT_PUBLISHED status.
+- Mobile-accessible review, explicit approve/reject, and automated rework path.
+- Repeated clean runs and failure/recovery tests, not just one successful demonstration.
+
+**Phase 2 status: NOT COMPLETE.** A partial production chain exists, but discovery-to-final bilingual automation and the complete acceptance gate are not verified.
+
+---
+
+# PHASE 3 — YOUTUBE OPERATIONS, 24/7 RELIABILITY, LAUNCH AND HANDOVER
+
+**Outcome:** A secure, monitored, recoverable newsroom that can operate continuously on an active local or hosted CPU runtime, publish only after owner approval, measure performance, and be handed over with complete operating documentation.
+
+### Original sequence retained
+- Step 13: YouTube API foundation
+- Step 14: YouTube channel operations and publishing workflow
+- Step 15: Analytics and monetization readiness
+- Step 16: Persistent 24/7 deployment
+- Step 17: End-to-end testing and reliability
+- Step 18: Controlled launch and improvement
+
+### Work packages and current status
+
+| ID | Work package | Required completion evidence | Current status |
+|---|---|---|---|
+| P3-01 | YouTube API foundation | OAuth setup, least-privilege scopes, quota model, token refresh and test account | **INCOMPLETE / RE-VERIFY** |
+| P3-02 | Channel configuration and operations | Planet Today channel identity, metadata, playlists, thumbnails, descriptions and policy checklist | **INCOMPLETE / RE-VERIFY** — brand/channel availability and configuration must be checked, not assumed |
+| P3-03 | Upload and scheduling | Resumable uploads, retry/idempotency, draft/private staging, exact-package approval check | **INCOMPLETE** |
+| P3-04 | Immutable approval and publish gate | Approval tied to exact package hash/version; changed artifact invalidates approval; no bypass tests | **PARTIAL** — review manifest and approval requirement exist; end-to-end publishing enforcement not verified |
+| P3-05 | Analytics | Views, retention, CTR, watch time, audience and content performance dashboards/reports | **INCOMPLETE / RE-VERIFY** |
+| P3-06 | Monetization readiness | Eligibility/policy tracking, rights, channel compliance and transparent readiness report | **INCOMPLETE** — monetization is not guaranteed and must follow current YouTube rules |
+| P3-07 | Local 24/7 operating mode | PC startup/service manager, health checks, restart policy, storage and safe shutdown | **INCOMPLETE** |
+| P3-08 | Hosted 24/7 operating mode | Cloud deployment, worker scaling, durable DB/queue/storage, uptime monitoring and cost controls | **INCOMPLETE** |
+| P3-09 | Hybrid mode and failover | Local/cloud worker handoff without duplicate jobs or approval loss | **INCOMPLETE** |
+| P3-10 | Reliability, security and disaster recovery | Load/retry/failure tests, backup restore drill, incident runbooks, secret rotation, access review | **INCOMPLETE** |
+| P3-11 | Controlled pilot launch | Owner-approved test content, private/unlisted test, measured defects and sign-off | **INCOMPLETE** |
+| P3-12 | Production launch | All critical gates pass, owner authorizes launch, rollback plan exists | **INCOMPLETE** |
+| P3-13 | Handover package | Architecture, setup, operations, recovery, admin, agent, provider, cost and troubleshooting docs | **INCOMPLETE** |
+| P3-14 | Final acceptance and maintenance | Signed checklist, known limitations, versioned release, maintenance/update schedule | **INCOMPLETE** |
+
+### 24/7 and continuity requirements
+- Background processing must be performed by a real local or hosted worker, not by an open browser tab.
+- The user can control and review the system from any supported browser when the hosted backend is running.
+- Worker health, queue depth, stuck jobs, failures, quota limits, storage, cost and publication status must be visible.
+- Use retries with backoff, idempotency keys, dead-letter/retry queues, safe cancellation and resumable jobs.
+- A restart or device change must not lose workflow state, memory, timeline, artifacts or approval records.
+- Local/cloud failover must not duplicate uploads, lose work, or treat an old approval as valid for a changed package.
+- Provide a documented degraded mode if a provider/API is unavailable.
+
+### Final handover deliverables
+1. Source repository with tagged release, clean build instructions and CI evidence.
+2. Architecture and data-flow diagrams, threat model and permission matrix.
+3. Installation and configuration guide for Android/browser access, local PC/laptop CPU runtime and hosted CPU runtime.
+4. Database schema/migrations, memory model, backup/restore and recovery instructions.
+5. Ten agent role cards, prompts/contracts, tool permissions, skill mappings, memory namespaces and evaluation results.
+6. Separate Skill Library and Tool Library catalogues, plus commercial/hosted provider catalogue.
+7. End-to-end newsroom operating guide from topic discovery to review package.
+8. YouTube OAuth, upload, approval, rollback and analytics runbooks.
+9. Monitoring dashboard, alert rules, troubleshooting guide and incident response procedure.
+10. Security checklist, secret rotation guidance, asset-rights checklist and privacy/retention policy.
+11. Test reports: unit, integration, bilingual parity, media QC, security, load, restart, recovery, cross-device and end-to-end acceptance.
+12. Cost/quota report, free-tier limitations, provider alternatives and known limitations.
+13. Versioned release notes, unresolved issue list, maintenance schedule and owner sign-off.
+
+### Phase 3 acceptance gate
+- Full end-to-end bilingual production runs repeatedly and reliably.
+- Owner can review and approve/reject from Android or any supported browser.
+- No publishing path can proceed without exact-package approval; automated negative tests prove the gate cannot be bypassed.
+- Local and hosted CPU modes work; hosted mode remains accessible with the user's PC off.
+- Backup/restore, restart, worker migration, duplicate prevention, rollback and incident recovery pass.
+- Monitoring, cost/quota reporting and operational alerts work.
+- Documentation enables another competent operator to install, operate, troubleshoot and recover the system without undocumented assistance.
+- Owner signs off on the release and the exact handover package.
+
+**Phase 3 status: NOT COMPLETE.** YouTube operations, production hosting, reliability, launch and handover remain unverified/incomplete.
+
+---
+
+## 4. Consolidated current status
+
+| Area | Current evidence-based status |
+|---|---|
+| Master plan, agent memory policy, professional skill catalog | **COMPLETE as documentation** — present on the feature branch; not runtime implementation |
+| Supervisor and agent registry foundation | **PARTIAL** — registration/task state/audit foundation exists; no verified ten-agent execution runtime |
+| Ten professional agents | **INCOMPLETE** — role map exists; ten distinct trained/evaluated agents are not complete |
+| Four-scope persistent memory | **INCOMPLETE** — specification exists; durable memory engine, sync, access control and recovery tests pending |
+| Open-source Skill Library | **INCOMPLETE** — requirements/catalogue design exists; searchable operational service and reviewed entries pending |
+| Open-source Tool Library | **INCOMPLETE** — requirements/catalogue design exists; searchable operational service and sandbox governance pending |
+| Bilingual newsroom production | **PARTIAL** — modules and a review-gated production workflow exist; full automatic end-to-end acceptance pending |
+| Device-independent web/PWA control | **INCOMPLETE** — requirement recorded; complete verified application not established |
+| Local CPU worker | **INCOMPLETE** — no verified production acceptance |
+| Hosted CPU worker / true 24/7 runtime | **INCOMPLETE** — no verified production deployment |
+| YouTube publish and analytics operations | **INCOMPLETE / RE-VERIFY** — safe live workflow not verified |
+| Final launch and handover | **INCOMPLETE** |
+
+**Evidence caution:** Prior progress reports recorded Days 1–6 as complete and reported a historical CI run with 70 tests. Those historical claims are retained as history, not treated as proof that the current branch or full product passes today's acceptance criteria. Re-run the current test suite and verify the exact branch/commit before changing any status to COMPLETE.
+
+---
+
+## 5. Work order, dependencies and change control
+
+1. Do not discard or replace the original 18-step sequence. It is mapped into the three phases above.
+2. Keep the prior 15-day work order and later Day 15–18 continuation in the project history. The day labels are scheduling aids, not permission to skip acceptance gates.
+3. Day 8 visual work, Day 9 bilingual voice work, and Day 10 captions/video/QC may be developed in parallel only where inputs are ready. Final review waits for all required outputs.
+4. Foundation dependencies (identity, durable state, permissions, workflow contracts, memory interfaces and observability) must be established before production agents depend on them.
+5. A module existing is PARTIAL until integrated, tested, and evidenced in the full workflow.
+6. Documentation/specification completion must be reported separately from implementation completion.
+7. Any scope or architecture change must be entered in the decision log with date, reason, impact, alternatives considered and owner approval where it changes a fixed requirement.
+8. No merge, production deployment, live channel publishing, paid subscription or purchase is implied by this plan. Keep free-first and request explicit approval for consequential external changes.
+9. Report only real blockers that require owner action. Continue autonomous engineering and verification where permissions and tools allow; do not wait unnecessarily.
+10. Before closing a work session, record commit/PR references, tests run, results, unresolved issues, and the next executable task.
+
+---
+
+## 6. Definition of done — A to Z
+
+The project is **FINISHED / HANDOVER READY** only when every item below is verified:
+
+- [ ] All three phases and all 18 original delivery steps pass their acceptance gates.
+- [ ] Ten distinct professional agents are implemented, trained, evaluated and operational.
+- [ ] Each agent has isolated persistent memory; workflow, team and timeline memory are operational.
+- [ ] Open-source Skill Library and Open-source Tool Library are separate, searchable, curated and governed.
+- [ ] Commercial/hosted provider integrations are separately documented and tested.
+- [ ] News discovery, research, fact-check, editorial selection, bilingual scripting, graphics, voice, subtitles, video and QC work as one automated pipeline.
+- [ ] The owner only performs final package review and explicit approval/rejection as the routine production gate.
+- [ ] Approval is immutable/hash-bound and publishing cannot bypass it.
+- [ ] Responsive web/PWA control works from Android, laptop, PC and supported browsers.
+- [ ] Local CPU and hosted CPU execution modes work with persistent shared state.
+- [ ] Real 24/7 operation is demonstrated on an active hosted runtime, with uptime/limits accurately reported.
+- [ ] YouTube upload, scheduling, analytics and policy workflows pass controlled tests.
+- [ ] Security, privacy, rights, backups, restore, monitoring, failure recovery and rollback pass.
+- [ ] Complete technical and operator documentation is delivered.
+- [ ] Final test evidence, release tag, known limitations, cost report and owner sign-off are recorded.
+
+Until all checks pass, the project status must remain **IN PROGRESS** and the remaining items must be shown explicitly. No claim of full completion or handover readiness may be made early.
+
+---
+
+## 7. Change record
+
+- **2026-12-21 — v2.0 consolidated master plan:** reorganized the retained 18-step project and previous 15-day work order into exactly three delivery phases; added explicit complete/partial/incomplete/blocked status reporting; carried forward bilingual newsroom automation, final owner approval, Android/laptop/PC/browser access, local and hosted CPU runtime, free-first/no mandatory GPU, ten professional agents, role training, separate open-source Skill and Tool Libraries, provider literacy, and four persistent memory scopes. Added phase acceptance gates, operational reliability, YouTube operations, launch and handover checklist.
+- **2026-12-21 — Prior requirements retained:** no public publishing without explicit approval of the exact final package; no assumption that documentation equals implementation; no mandatory GPU/expensive server; user-facing bilingual operation; owner review as the only routine manual production gate.
