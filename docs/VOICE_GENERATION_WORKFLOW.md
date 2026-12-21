@@ -59,7 +59,7 @@ The preflight reports Maya/PyTorch/CUDA availability, GPU identity/memory when a
 
 ## 5. Colab notebook
 
-Use `notebooks/Planet_Today_Free_Bilingual_TTS_Colab.ipynb`. It requires an approved bilingual script JSON with exact UTF-8 SHA-256 fingerprints and selected named voices. The notebook:
+In Production Studio, download **approved Maya TTS input JSON** for the selected approved draft, then open `notebooks/Planet_Today_Free_Bilingual_TTS_Colab.ipynb` and upload that JSON. The app-generated input contains the exact approved English/Bangla narration, SHA-256 fingerprints, voice selections, draft ID and approval traceability fields. The notebook:
 - refuses to run without a free CUDA GPU;
 - checks Python and GPU memory before model loading;
 - validates editorial approval markers, both script hashes and bilingual-trained voice names;
