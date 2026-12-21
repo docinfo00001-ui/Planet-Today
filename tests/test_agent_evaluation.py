@@ -204,3 +204,28 @@ def test_proficiency_requires_distinct_case_sets_not_relabelled_replays():
         "news_research", suite_version="relabel-b-v1", cases=suite("b"))
     assert first["proficiency_level"] == "FOUNDATION"
     assert second["proficiency_level"] == "FOUNDATION"
+
+
+def test_evaluation_suite_version_cannot_be_replayed_for_same_agent():
+    import pytest
+
+    connection = connect_database(":memory:")
+    register_default_agents(Supervisor(connection))
+    executor = AgentExecutor(
+        connection, ToolRegistry(),
+        model_call=lambda prompt: json.dumps({
+            "sources": [], "claim_evidence_map": [], "uncertainties": []
+        }),
+    )
+    evaluator = AgentEvaluator(connection, executor)
+    cases = [
+        {"case_id": f"unique-{i}",
+         "input": {"story_question": f"Question {i}"},
+         "expected_fields": {
+             "sources": [], "claim_evidence_map": [], "uncertainties": []
+         }}
+        for i in range(3)
+    ]
+    evaluator.evaluate("news_research", suite_version="immutable-v1", cases=cases)
+    with pytest.raises(ValueError, match="already been evaluated"):
+        evaluator.evaluate("news_research", suite_version="immutable-v1", cases=cases)
