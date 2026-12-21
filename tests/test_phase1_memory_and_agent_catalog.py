@@ -80,3 +80,24 @@ def test_provenance_is_required_and_corrections_are_append_only():
     assert records[1]["record_id"] == revised
     assert records[1]["supersedes_id"] == original
     assert records[0]["payload"] == {"policy": "v1"}
+
+
+def test_memory_survives_database_reopen(tmp_path):
+    database_path = tmp_path / "newsroom-memory.sqlite3"
+    first_connection = sqlite3.connect(database_path)
+    first_connection.row_factory = sqlite3.Row
+    first_store = MemoryStore(first_connection)
+    first_store.put(scope="AGENT", owner_id="news_research",
+                    payload={"lesson": "Check task provenance"},
+                    provenance={"evaluation": "restart-test"},
+                    created_by="news_research", trust_status="VALIDATED")
+    first_connection.close()
+
+    second_connection = sqlite3.connect(database_path)
+    second_connection.row_factory = sqlite3.Row
+    second_store = MemoryStore(second_connection)
+    records = second_store.get_agent_memory(
+        agent_id="news_research", requester_agent_id="news_research")
+    assert len(records) == 1
+    assert records[0]["payload"]["lesson"] == "Check task provenance"
+    second_connection.close()
