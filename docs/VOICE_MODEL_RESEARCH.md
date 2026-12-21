@@ -25,5 +25,9 @@ Date: 2026-12-14
 5. Human listening review must score intelligibility, pronunciation, naturalness, pace, names, and script fidelity.
 6. Rejected samples must be remade; no publication without owner approval.
 
-## Status
-Research candidate only. No model downloaded, no GPU consumed, no audio generated, and no provider approved yet.
+## Engineering decision and current status
+- Maya 2 Native is the selected free-first self-hosted candidate for both English and Bangla. Its official roster documents ten named voices with training data in both languages.
+- Planet Today defaults to `Siddhant` for both languages to preserve one named voice identity; `Jahnavi` is a female bilingual alternative. Voice choice is configurable through `PLANET_TODAY_TTS_VOICE_EN` and `PLANET_TODAY_TTS_VOICE_BN`.
+- Repository voice-profile validation, pipeline integration, a free-GPU Colab notebook, runtime preflight, secure WAV-bundle import in Production Studio, and worker-side script/audio revalidation are implemented in PR #31.
+- No real GPU inference or human listening acceptance has yet been evidenced. Do not treat the default voice or model-reported language support as an accent/quality pass.
+- Maya requires Linux, Python 3.10–3.12, CUDA 12.8 and an NVIDIA GPU (upstream minimum 8 GiB; Planet Today recommends 10 GiB for a safer single-seat attempt). CPU inference is not supported by this engine.
