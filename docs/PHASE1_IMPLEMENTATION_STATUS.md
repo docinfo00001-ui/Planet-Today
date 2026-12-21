@@ -125,3 +125,16 @@ Manual actions must be listed precisely with the exact device, screen/setting, a
 Tests in `tests/test_library_catalog.py` cover fulfillment, version pinning, non-owner rejection, role mismatch, inactive entries, repeat fulfillment, owner rejection, history retention and input validation.
 
 **Status: IMPLEMENTED; CI acceptance for latest commit `0bf1256f43306ada0ce633b9151b368f9ce99db9` is pending.** This request queue does not populate the ten agents' kits, independently verify library entries, or execute skills/tools. Those remain separate acceptance items.
+
+
+## Incremental engineering update — agent-originated Personal Kit requests (2026-12-21)
+
+`src/planet_today/agent_runtime.py` now exposes the owner-reviewed Personal Kit request queue to model-driven agents through `shared_library.request`:
+
+- An agent submits exactly `kind`, `query` and `rationale`; the runtime binds the request to the executing canonical agent identity.
+- The runtime records a durable `REQUESTED` item in the existing LibraryCatalog request queue and returns the request ID.
+- A request is not an activation, capability grant, kit assignment, or permission to execute. Only the owner can later fulfill/reject it using the catalog's existing owner-only methods.
+- The request tool rejects unexpected arguments, requires the capability broker, and applies the runtime secret-shaped-value guard before persistence.
+- Regression tests cover request creation, identity binding, no automatic kit assignment, missing-broker denial and strict argument validation.
+
+**Verification status: IMPLEMENTED IN SOURCE; CI for runtime-request commit `79f763a80b580579bb4795a6c8d5020aed9c3e30` has not yet returned a workflow run in the current check.** Do not mark this incremental change CI-accepted until the exact-head Python Tests and Parallel Audit Team checks complete.
