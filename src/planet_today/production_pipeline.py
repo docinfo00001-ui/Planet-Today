@@ -3,12 +3,14 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import os
 from pathlib import Path
 
 from planet_today.maya_tts import generate_maya_preview
 from planet_today.script_acceptance import validate_bilingual_script_package
 from planet_today.visual_assets import create_story_fact_card, create_story_title_card
 from planet_today.voice_profiles import resolve_voice_map
+from planet_today.external_tts import load_imported_maya_audio
 
 
 def _opening_and_closing(narration: str) -> tuple[str, str]:
@@ -130,11 +132,18 @@ def prepare_production_preview(connection, draft_id: str, output_dir: str | Path
             ))
         visuals[lang] = {**title_card, "scene_cards": scene_cards}
         try:
-            audio_item = generate_maya_preview(
-                text=version["narration"], language=lang, voice=voice_map[lang],
-                output_path=root / f"{draft_id}-{lang}-voice.wav",
-                script_editorially_approved=True, engine=tts_engine,
-            )
+            import_dir = os.environ.get("PLANET_TODAY_TTS_IMPORT_DIR", "").strip()
+            if import_dir:
+                audio_item = load_imported_maya_audio(
+                    text=version["narration"], language=lang, voice=voice_map[lang],
+                    directory=import_dir,
+                )
+            else:
+                audio_item = generate_maya_preview(
+                    text=version["narration"], language=lang, voice=voice_map[lang],
+                    output_path=root / f"{draft_id}-{lang}-voice.wav",
+                    script_editorially_approved=True, engine=tts_engine,
+                )
             audio_item.update({
                 "script_draft_id": draft_id,
                 "script_sha256": script_sha256,
