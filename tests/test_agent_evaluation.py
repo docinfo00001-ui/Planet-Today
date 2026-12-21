@@ -137,3 +137,41 @@ def test_failed_cases_are_retained_in_evidence_and_training_needs():
     assert result["next_training_needs"] == ["case-0", "case-1", "case-2"]
     assert len(result["evidence"]["case_results"]) == 3
     assert all(case["status"] == "FAILED" for case in result["evidence"]["case_results"])
+
+
+
+def test_professional_and_expert_require_repeated_distinct_suite_evidence():
+    connection = connect_database(":memory:")
+    register_default_agents(Supervisor(connection))
+    executor = AgentExecutor(
+        connection, ToolRegistry(),
+        model_call=lambda prompt: json.dumps({
+            "sources": [], "claim_evidence_map": [], "uncertainties": []
+        }),
+    )
+    evaluator = AgentEvaluator(connection, executor)
+
+    def suite(prefix, count):
+        return [
+            {"case_id": f"{prefix}-{i}",
+             "input": {"story_question": f"Question {prefix}-{i}"},
+             "expected_fields": {
+                 "sources": [], "claim_evidence_map": [], "uncertainties": []
+             }}
+            for i in range(count)
+        ]
+
+    first = evaluator.evaluate(
+        "news_research", suite_version="professional-a-v1",
+        cases=suite("a", 10))
+    assert first["proficiency_level"] == "FOUNDATION"
+
+    second = evaluator.evaluate(
+        "news_research", suite_version="professional-b-v1",
+        cases=suite("b", 10))
+    assert second["proficiency_level"] == "PROFESSIONAL"
+
+    third = evaluator.evaluate(
+        "news_research", suite_version="expert-c-v1",
+        cases=suite("c", 20))
+    assert third["proficiency_level"] == "EXPERT"
