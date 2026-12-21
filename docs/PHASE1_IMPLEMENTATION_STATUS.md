@@ -6,15 +6,17 @@
 
 ## Implemented foundations
 
+| Capability | Implementation | Evidence / boundary |
+|---|---|---|
 | Private control panel foundation | `app.py` | Streamlit dashboard has a password gate and private review/production surfaces; this is not multi-user RBAC or a completed PWA |
 | Local CPU worker foundation | `docker-compose.yml`, `scripts/runtime_worker.py`, `docs/PRODUCTION_OPERATIONS_RUNBOOK.md` | Local worker, durable SQLite queue, healthcheck, heartbeat and operator start/stop guidance exist; a real PC restart/soak test remains external |
 | Runtime observability foundation | `runtime_queue.py`, worker healthcheck and runbook | Queue status, failed/expired lease counts, worker heartbeat, container health and operational logs exist; central metrics/tracing/alert delivery are not complete |
-| Capability | Implementation | Evidence / boundary |
-|---|---|---|
 | Core database migration ledger | `src/planet_today/database.py` | Baseline schema migration has a version, SHA-256 checksum and applied timestamp; changed migration content is rejected |
 | Ten canonical newsroom roles | `src/planet_today/agent_catalog.py` | Stable IDs, mandates and canonical definitions for all ten roles |
 | Durable role registration | Existing Supervisor + `agent_catalog.py` | Persists through the existing SQLite `agents` table; registration is idempotent and rejects role drift |
 | Ten execution contracts | `agent_contracts` table | Versioned JSON contracts define input/output expectations, allowed tool capability names, forbidden actions, memory scopes and mandatory gates |
+| Bounded agent executor | `src/planet_today/agent_runtime.py` | Validates contract inputs/outputs, enforces tool allow-lists and a bounded single tool round, blocks external/publication side effects, and records hashes/status rather than raw prompts/results |
+| Evidence-based proficiency evaluation | `src/planet_today/agent_evaluation.py` | Appends versioned case-level evidence, score breakdown, next training needs and earned Foundation/Professional/Expert levels; role-specific production suites still need to be authored and passed |
 | Agent private memory | `src/planet_today/memory_store.py` | Namespace bound to agent ID; agent-facing write/read methods bind identity to its own namespace |
 | Workflow/team/timeline memory | `memory_store.py` | Separate durable SQLite namespaces; shared reads require explicit owner-granted role access; administrative scope listing requires owner/service identity |
 | Memory provenance and history | `memory_records` | Stable IDs, UTC timestamps, creator, provenance, trust status, schema version and append-only superseding records |
