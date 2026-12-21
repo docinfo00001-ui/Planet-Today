@@ -280,3 +280,44 @@ def test_kit_request_must_target_one_of_the_ten_canonical_agents():
             agent_id="unknown_agent", kind="SKILL",
             query="research", rationale="Unknown agent should not receive a kit request",
         )
+
+
+def test_personal_kit_assignment_rejects_incompatible_agent_role():
+    catalog = make_catalog()
+    skill_id = catalog.add_skill(
+        name="Bilingual editorial parity",
+        source_url="https://example.org/parity",
+        version="1.0.0", license_id="MIT",
+        license_status="VERIFIED_OPEN_SOURCE",
+        license_evidence_url="https://example.org/parity/LICENSE",
+        maintainer="Newsroom Engineering",
+        compatible_roles=["language_editor"],
+        prerequisites=[], dependencies=[], last_reviewed="2026-12-21",
+        security_status="REVIEWED", tests_status="PASSED",
+    )
+    catalog.activate(skill_id, kind="SKILL")
+    with pytest.raises(ValueError, match="not compatible"):
+        catalog.assign_personal_kit(
+            agent_id="news_research", entry_id=skill_id, kind="SKILL",
+        )
+    assert catalog.list_personal_kit(agent_id="news_research") == []
+
+
+def test_personal_kit_assignment_rejects_noncanonical_agent():
+    catalog = make_catalog()
+    skill_id = catalog.add_skill(
+        name="General newsroom skill",
+        source_url="https://example.org/general",
+        version="1.0.0", license_id="MIT",
+        license_status="VERIFIED_OPEN_SOURCE",
+        license_evidence_url="https://example.org/general/LICENSE",
+        maintainer="Newsroom Engineering",
+        compatible_roles=["chief_editor"],
+        prerequisites=[], dependencies=[], last_reviewed="2026-12-21",
+        security_status="REVIEWED", tests_status="PASSED",
+    )
+    catalog.activate(skill_id, kind="SKILL")
+    with pytest.raises(ValueError, match="canonical newsroom agent"):
+        catalog.assign_personal_kit(
+            agent_id="unknown_agent", entry_id=skill_id, kind="SKILL",
+        )
