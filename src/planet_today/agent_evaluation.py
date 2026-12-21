@@ -47,6 +47,9 @@ class AgentEvaluator:
         ).fetchone()
         if contract is None:
             raise KeyError(f"No agent contract: {agent_id}")
+        if any(item["suite_version"] == suite_version
+               for item in self.history(agent_id)):
+            raise ValueError("suite_version has already been evaluated for this agent")
         # Validate the entire suite before executing any case. Duplicate IDs
         # would otherwise inflate proficiency counts and make evidence ambiguous.
         seen_ids = set()
@@ -100,20 +103,48 @@ class AgentEvaluator:
         # evidence at that same bar. A single large synthetic suite cannot
         # promote an agent directly to Professional or Expert.
         prior = self.history(agent_id)
-        def prior_qualifying_suites(minimum_cases: int, threshold: float) -> set[str]:
-            return {
-                item["suite_version"] for item in prior
-                if item["status"] == "PASSED"
-                and item["score"] >= threshold
-                and item["score_breakdown"]["total_cases"] >= minimum_cases
-            }
+        current_case_ids = {case["case_id"] for case in cases}
+
+        def independent_prior_suite_count(
+            minimum_cases: int, threshold: float
+        ) -> int:
+            candidates = []
+            seen_versions = set()
+            for item in prior:
+                if (item["status"] != "PASSED"
+                        or item["score"] < threshold
+                        or item["score_breakdown"]["total_cases"] < minimum_cases
+                        or item["suite_version"] in seen_versions):
+                    continue
+                seen_versions.add(item["suite_version"])
+                prior_ids = {
+                    result["case_id"]
+                    for result in item["evidence"]["case_results"]
+                    if result.get("case_id")
+                }
+                # Replayed or relabelled cases are not independent evidence.
+                if prior_ids and prior_ids.isdisjoint(current_case_ids):
+                    candidates.append(prior_ids)
+
+            # Find the maximum number of pairwise-disjoint prior suites.
+            def max_disjoint(remaining: list[set[str]], used: set[str]) -> int:
+                if not remaining:
+                    return 0
+                best = max_disjoint(remaining[1:], used)
+                if remaining[0].isdisjoint(used):
+                    best = max(best, 1 + max_disjoint(
+                        remaining[1:], used | remaining[0]
+                    ))
+                return best
+
+            return max_disjoint(candidates, set())
 
         level = None
         if (len(cases) >= 20 and score >= 0.95
-                and len(prior_qualifying_suites(20, 0.95)) >= 2):
+                and independent_prior_suite_count(20, 0.95) >= 2):
             level = "EXPERT"
         elif (len(cases) >= 10 and score >= 0.90
-                and len(prior_qualifying_suites(10, 0.90)) >= 1):
+                and independent_prior_suite_count(10, 0.90) >= 1):
             level = "PROFESSIONAL"
         elif len(cases) >= 3 and score >= 0.80:
             level = "FOUNDATION"
