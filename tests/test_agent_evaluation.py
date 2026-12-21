@@ -248,3 +248,32 @@ def test_evaluation_rejects_non_string_suite_version_with_clear_validation_error
              "expected_fields": {"sources": []}}
         ])
     assert evaluator.history("news_research") == []
+
+
+def test_proficiency_rejects_relabelled_cases_with_identical_content():
+    connection = connect_database(":memory:")
+    register_default_agents(Supervisor(connection))
+    executor = AgentExecutor(
+        connection, ToolRegistry(),
+        model_call=lambda prompt: json.dumps({
+            "sources": [], "claim_evidence_map": [], "uncertainties": []
+        }),
+    )
+    evaluator = AgentEvaluator(connection, executor)
+
+    def suite(version, prefix):
+        return [
+            {"case_id": f"{prefix}-{i}",
+             "input": {"story_question": f"Same question {i}"},
+             "expected_fields": {
+                 "sources": [], "claim_evidence_map": [], "uncertainties": []
+             }}
+            for i in range(10)
+        ]
+
+    first = evaluator.evaluate(
+        "news_research", suite_version="content-a-v1", cases=suite("content-a-v1", "a"))
+    second = evaluator.evaluate(
+        "news_research", suite_version="content-b-v1", cases=suite("content-b-v1", "b"))
+    assert first["proficiency_level"] == "FOUNDATION"
+    assert second["proficiency_level"] == "FOUNDATION"
