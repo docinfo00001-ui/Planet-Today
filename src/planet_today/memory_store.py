@@ -65,6 +65,14 @@ def initialize_memory_schema(connection: sqlite3.Connection) -> None:
       ON memory_records(scope, namespace, created_at);
     CREATE INDEX IF NOT EXISTS idx_memory_supersedes
       ON memory_records(supersedes_id);
+    CREATE TABLE IF NOT EXISTS memory_read_grants (
+        scope TEXT NOT NULL CHECK (scope IN ('WORKFLOW','TEAM','TIMELINE')),
+        namespace TEXT NOT NULL,
+        requester_role TEXT NOT NULL,
+        granted_by TEXT NOT NULL,
+        granted_at TEXT NOT NULL,
+        PRIMARY KEY(scope, namespace, requester_role)
+    );
     """)
     connection.commit()
 
@@ -133,6 +141,51 @@ class MemoryStore:
     def list_scope(self, *, scope: str, owner_id: str | None = None) -> list[dict[str, Any]]:
         """Owner/service-level retrieval; callers must enforce application authorization."""
         namespace = self.namespace_for(scope, owner_id)
+        return self._list(scope, namespace)
+
+    def grant_read(
+        self, *, scope: str, requester_role: str, granted_by: str,
+        owner_id: str | None = None,
+    ) -> None:
+        """Owner-authorized role grant for shared scopes; never grants private agent memory."""
+        if scope == "AGENT":
+            raise PermissionError("Private agent memory cannot be shared through role grants")
+        if scope not in {"WORKFLOW", "TEAM", "TIMELINE"}:
+            raise ValueError(f"Unsupported shared scope: {scope}")
+        if granted_by != "owner":
+            raise PermissionError("Only the newsroom owner may grant shared memory access")
+        if not requester_role or not requester_role.strip():
+            raise ValueError("requester_role is required")
+        namespace = self.namespace_for(scope, owner_id)
+        self.connection.execute(
+            """INSERT INTO memory_read_grants
+               (scope,namespace,requester_role,granted_by,granted_at)
+               VALUES (?,?,?,?,?)
+               ON CONFLICT(scope,namespace,requester_role) DO UPDATE SET
+                 granted_by=excluded.granted_by, granted_at=excluded.granted_at""",
+            (scope, namespace, requester_role, granted_by, _utc_now()),
+        )
+        self.connection.commit()
+
+    def read_authorized(
+        self, *, scope: str, requester_agent_id: str,
+        requester_role: str, owner_id: str | None = None,
+    ) -> list[dict[str, Any]]:
+        """Apply namespace isolation and explicit role grants before retrieval."""
+        if not requester_agent_id or not requester_role:
+            raise PermissionError("Authenticated agent identity and role are required")
+        namespace = self.namespace_for(scope, owner_id)
+        if scope == "AGENT":
+            if owner_id != requester_agent_id:
+                raise PermissionError("Agents cannot read another agent's private memory")
+            return self._list(scope, namespace)
+        grant = self.connection.execute(
+            """SELECT 1 FROM memory_read_grants
+               WHERE scope=? AND namespace=? AND requester_role=?""",
+            (scope, namespace, requester_role),
+        ).fetchone()
+        if grant is None:
+            raise PermissionError("No owner-approved memory read grant for this role")
         return self._list(scope, namespace)
 
     def _list(self, scope: str, namespace: str) -> list[dict[str, Any]]:
