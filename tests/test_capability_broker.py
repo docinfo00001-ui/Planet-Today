@@ -60,7 +60,8 @@ def test_execution_requires_an_explicit_scoped_capability_grant():
 
 def test_unreviewed_or_inactive_tools_cannot_be_executed_even_with_grant():
     _, catalog, _, broker, tool_id = setup_broker()
-    catalog.revoke(tool_id, kind="TOOL")
+    catalog.connection.execute("UPDATE library_entries SET activation_status=? WHERE entry_id=?", ("REVOKED", tool_id))
+    catalog.connection.commit()
     broker.grant_capability(
         agent_id="news_research",
         tool_name="Universal research fetcher",
