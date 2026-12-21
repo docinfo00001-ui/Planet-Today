@@ -4,6 +4,7 @@ import hashlib
 import json
 import re
 import os
+import shutil
 from pathlib import Path
 
 from planet_today.maya_tts import generate_maya_preview
@@ -138,6 +139,11 @@ def prepare_production_preview(connection, draft_id: str, output_dir: str | Path
                     text=version["narration"], language=lang, voice=voice_map[lang],
                     directory=import_dir, expected_story_id=draft_id,
                 )
+                # Snapshot the verified import into this draft's output folder so a later
+                # upload for another story cannot mutate an existing review package.
+                snapshot_path = root / f"{draft_id}-{lang}-voice.wav"
+                shutil.copyfile(audio_item["path"], snapshot_path)
+                audio_item["path"] = str(snapshot_path)
             else:
                 audio_item = generate_maya_preview(
                     text=version["narration"], language=lang, voice=voice_map[lang],
