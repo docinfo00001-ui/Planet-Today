@@ -138,3 +138,24 @@ def test_canonical_agent_registration_rejects_role_drift_before_writing():
     with pytest.raises(ValueError, match="differs from canonical"):
         register_default_agents(supervisor)
     assert connection.execute("SELECT COUNT(*) FROM agents").fetchone()[0] == 1
+
+
+def test_ten_agent_execution_contracts_are_persisted_and_fail_closed():
+    from planet_today.agent_catalog import register_default_agents
+    from planet_today.database import connect_database
+    from planet_today.supervisor import Supervisor
+    import json
+
+    connection = connect_database(":memory:")
+    supervisor = Supervisor(connection)
+    register_default_agents(supervisor)
+    rows = connection.execute(
+        "SELECT agent_id, contract_json, contract_version FROM agent_contracts"
+    ).fetchall()
+    assert len(rows) == 10
+    contracts = {row["agent_id"]: json.loads(row["contract_json"]) for row in rows}
+    assert contracts["news_research"]["allowed_tools"]
+    assert "youtube.publish" not in contracts["publishing_analytics"]["allowed_tools"]
+    assert "owner_exact_artifact_approval" in contracts["publishing_analytics"]["mandatory_gates"]
+    assert "AGENT" in contracts["news_research"]["memory_scopes"]
+    assert contracts["publishing_analytics"]["forbidden_actions"]
