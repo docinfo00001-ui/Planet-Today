@@ -133,6 +133,20 @@ class MemoryStore:
         self.connection.commit()
         return record_id
 
+    def put_agent_memory(
+        self, *, agent_id: str, created_by: str,
+        payload: dict[str, Any], provenance: dict[str, Any],
+        trust_status: str = "UNVERIFIED", schema_version: int = 1,
+    ) -> str:
+        """Agent-facing write API: identity is bound to its own private namespace."""
+        if not agent_id or created_by != agent_id:
+            raise PermissionError("An agent may write only to its own private memory")
+        return self.put(
+            scope="AGENT", owner_id=agent_id, payload=payload,
+            provenance=provenance, created_by=created_by,
+            trust_status=trust_status, schema_version=schema_version,
+        )
+
     def get_agent_memory(self, *, agent_id: str, requester_agent_id: str) -> list[dict[str, Any]]:
         """An agent can read only its own private namespace via this API."""
         if agent_id != requester_agent_id:
@@ -324,8 +338,14 @@ class MemoryStore:
             raise KeyError(f"Unknown memory record: {record_id}")
         _reject_secrets(payload)
         _reject_secrets(provenance, "provenance")
-        if not provenance or not created_by.strip():
+        if not isinstance(payload, dict) or not isinstance(provenance, dict):
+            raise TypeError("payload and provenance must be objects")
+        if not provenance or not isinstance(created_by, str) or not created_by.strip():
             raise ValueError("provenance and created_by are required")
+        if row["scope"] == "AGENT" and created_by != row["namespace"][6:]:
+            raise PermissionError("Agents cannot correct another agent's private memory")
+        if row["scope"] == "TEAM" and created_by != "owner":
+            raise PermissionError("Only the owner may correct shared team memory")
         if trust_status not in TRUST_STATUSES:
             raise ValueError(f"Unsupported trust status: {trust_status}")
         new_id = str(uuid.uuid4())
