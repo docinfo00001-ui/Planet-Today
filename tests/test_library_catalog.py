@@ -169,3 +169,77 @@ def test_agents_cannot_assign_their_own_personal_kit_entries():
             agent_id="scriptwriter", entry_id=skill_id, kind="SKILL",
             assigned_by="scriptwriter",
         )
+
+
+def test_agents_can_request_shared_skill_or_tool_and_owner_can_fulfill_request():
+    catalog = make_catalog()
+    skill_id = catalog.add_skill(
+        name="Bangla-English parity",
+        source_url="https://example.org/parity",
+        version="2.1.0", license_id="MIT",
+        license_status="VERIFIED_OPEN_SOURCE",
+        license_evidence_url="https://example.org/parity/LICENSE",
+        maintainer="Editorial Engineering", compatible_roles=["language_editor"],
+        prerequisites=["approved source script"], dependencies=["language glossary"],
+        last_reviewed="2026-12-21", security_status="REVIEWED",
+        tests_status="PASSED",
+    )
+    catalog.activate(skill_id, kind="SKILL")
+    request_id = catalog.request_kit_entry(
+        agent_id="language_editor", kind="SKILL",
+        query="bilingual semantic parity", rationale="Need parity checks for every paired script",
+    )
+    request = catalog.get_kit_request(request_id)
+    assert request["status"] == "REQUESTED"
+    assert request["agent_id"] == "language_editor"
+
+    fulfilled = catalog.fulfill_kit_request(
+        request_id, entry_id=skill_id, reviewed_by="owner"
+    )
+    assert fulfilled["status"] == "FULFILLED"
+    kit = catalog.list_personal_kit(agent_id="language_editor", kind="SKILL")
+    assert [(item["entry_id"], item["pinned_version"]) for item in kit] == [(skill_id, "2.1.0")]
+
+
+def test_kit_request_rejects_non_owner_fulfillment_and_incompatible_entry():
+    catalog = make_catalog()
+    skill_id = catalog.add_skill(
+        name="Audio mastering", source_url="https://example.org/audio",
+        version="1.0", license_id="MIT", license_status="VERIFIED_OPEN_SOURCE",
+        license_evidence_url="https://example.org/audio/LICENSE",
+        maintainer="Audio Team", compatible_roles=["voice_audio"],
+        prerequisites=[], dependencies=[], last_reviewed="2026-12-21",
+        security_status="REVIEWED", tests_status="PASSED",
+    )
+    catalog.activate(skill_id, kind="SKILL")
+    request_id = catalog.request_kit_entry(
+        agent_id="scriptwriter", kind="SKILL",
+        query="audio mastering", rationale="Potential later use",
+    )
+    with pytest.raises(PermissionError, match="Only the owner"):
+        catalog.fulfill_kit_request(request_id, entry_id=skill_id, reviewed_by="scriptwriter")
+    with pytest.raises(ValueError, match="not compatible"):
+        catalog.fulfill_kit_request(request_id, entry_id=skill_id, reviewed_by="owner")
+    assert catalog.get_kit_request(request_id)["status"] == "REQUESTED"
+
+
+def test_kit_request_cannot_be_fulfilled_twice_or_with_inactive_entry():
+    catalog = make_catalog()
+    skill_id = catalog.add_skill(
+        name="Editorial style", source_url="https://example.org/style",
+        version="1.0", license_id="MIT", license_status="VERIFIED_OPEN_SOURCE",
+        license_evidence_url="https://example.org/style/LICENSE",
+        maintainer="Editorial Team", compatible_roles=["scriptwriter"],
+        prerequisites=[], dependencies=[], last_reviewed="2026-12-21",
+        security_status="REVIEWED", tests_status="PASSED",
+    )
+    request_id = catalog.request_kit_entry(
+        agent_id="scriptwriter", kind="SKILL", query="style guide",
+        rationale="Need consistent scripts",
+    )
+    with pytest.raises(PermissionError, match="active"):
+        catalog.fulfill_kit_request(request_id, entry_id=skill_id, reviewed_by="owner")
+    catalog.activate(skill_id, kind="SKILL")
+    catalog.fulfill_kit_request(request_id, entry_id=skill_id, reviewed_by="owner")
+    with pytest.raises(ValueError, match="REQUESTED"):
+        catalog.fulfill_kit_request(request_id, entry_id=skill_id, reviewed_by="owner")
