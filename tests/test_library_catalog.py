@@ -271,3 +271,12 @@ def test_kit_request_input_and_kind_are_validated():
             agent_id="news_research", kind="TOOL", query=" ",
             rationale="Need source pages",
         )
+
+
+def test_kit_request_must_target_one_of_the_ten_canonical_agents():
+    catalog = make_catalog()
+    with pytest.raises(ValueError, match="ten canonical newsroom agents"):
+        catalog.request_kit_entry(
+            agent_id="unknown_agent", kind="SKILL",
+            query="research", rationale="Unknown agent should not receive a kit request",
+        )
