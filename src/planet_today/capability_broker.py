@@ -1,20 +1,26 @@
-"""Central policy broker for agent access to shared newsroom capabilities.
+"""Central policy broker for shared newsroom skill and tool discovery.
 
-Discovery is universal; execution is separately authorized, audited and fail-closed.
+Discovery is universal; tool execution is separately authorized, audited and
+fail-closed. Skill records are guidance metadata and are never executed here.
 Third-party code is never loaded by this module. Only trusted registered adapters run.
 """
 from __future__ import annotations
+
 import json
 import sqlite3
 from datetime import datetime, timezone
 from typing import Any
+
 from planet_today.memory_store import _reject_secrets
+
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
+
 class CapabilityBroker:
-    """Discover shared tools and enforce owner-granted, scoped execution."""
+    """Discover both shared libraries and enforce scoped tool execution."""
+
     def __init__(self, connection: sqlite3.Connection, catalog, registry):
         self.connection = connection
         self.catalog = catalog
@@ -35,21 +41,30 @@ class CapabilityBroker:
         """)
         self.connection.commit()
 
-    def discover(self, *, agent_id: str, query: str = "") -> list[dict[str, Any]]:
-        """Search all active shared tools; role compatibility is informational only."""
+    def discover(self, *, agent_id: str, query: str = "",
+                 kind: str = "TOOL") -> list[dict[str, Any]]:
+        """Search either shared library; compatibility is descriptive, not a filter.
+
+        SKILL records are descriptive workflow guidance and need no tool adapter.
+        TOOL records are discoverable only when a trusted adapter is registered.
+        """
         if not isinstance(agent_id, str) or not agent_id.strip():
             raise ValueError("agent_id is required")
+        if kind not in {"SKILL", "TOOL"}:
+            raise ValueError("kind must be SKILL or TOOL")
         results = []
-        for item in self.catalog.search(kind="TOOL", query=query):
+        for item in self.catalog.search(kind=kind, query=query):
             if item["activation_status"] != "ACTIVE":
                 continue
-            try:
-                self.registry.resolve(item["name"])
-            except KeyError:
-                continue
+            if kind == "TOOL":
+                try:
+                    self.registry.resolve(item["name"])
+                except KeyError:
+                    continue
             results.append({
-                "entry_id": item["entry_id"], "name": item["name"],
-                "version": item["version"], "permission_scope": item["permission_scope"],
+                "entry_id": item["entry_id"], "kind": kind,
+                "name": item["name"], "version": item["version"],
+                "permission_scope": item["permission_scope"],
                 "role_compatible": agent_id in item["compatible_roles"],
                 "discovery_scope": "SHARED_LIBRARY",
             })
