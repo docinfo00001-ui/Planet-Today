@@ -84,3 +84,36 @@ def test_all_ten_roles_can_earn_foundation_only_from_three_contract_fixtures_eac
                                     cases=cases)
         assert result["status"] == "PASSED"
         assert result["proficiency_level"] == "FOUNDATION"
+
+
+def test_duplicate_case_ids_rejected_before_any_execution():
+    import pytest
+
+    class NeverExecute:
+        def execute(self, *args):
+            raise AssertionError("Invalid suites must not execute")
+
+    connection = connect_database(":memory:")
+    register_default_agents(Supervisor(connection))
+    evaluator = AgentEvaluator(connection, NeverExecute())
+    case = {"case_id": "duplicate", "input": {"story_question": "Q"},
+            "expected_fields": {"sources": []}}
+    with pytest.raises(ValueError, match="Duplicate evaluation case_id"):
+        evaluator.evaluate("news_research", suite_version="v1", cases=[case, case])
+    assert evaluator.history("news_research") == []
+
+
+def test_invalid_later_case_does_not_execute_earlier_cases():
+    import pytest
+
+    class NeverExecute:
+        def execute(self, *args):
+            raise AssertionError("Invalid suites must not execute")
+
+    connection = connect_database(":memory:")
+    register_default_agents(Supervisor(connection))
+    evaluator = AgentEvaluator(connection, NeverExecute())
+    valid = {"case_id": "first", "input": {}, "expected_fields": {"sources": []}}
+    with pytest.raises(ValueError, match="Every evaluation case must be an object"):
+        evaluator.evaluate("news_research", suite_version="v1", cases=[valid, None])
+    assert evaluator.history("news_research") == []
