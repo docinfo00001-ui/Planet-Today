@@ -47,10 +47,10 @@ def test_four_memory_scopes_have_separate_namespaces():
                   created_by="supervisor", trust_status="SYSTEM"),
     ]
     assert len(set(ids)) == 4
-    assert store.list_scope(scope="AGENT", owner_id="a")[0]["namespace"] == "agent:a"
-    assert store.list_scope(scope="WORKFLOW", owner_id="run-1")[0]["namespace"] == "workflow:run-1"
-    assert store.list_scope(scope="TEAM")[0]["namespace"] == "team:newsroom"
-    assert store.list_scope(scope="TIMELINE")[0]["namespace"] == "timeline:global"
+    assert store.list_scope(actor="owner", scope="AGENT", owner_id="a")[0]["namespace"] == "agent:a"
+    assert store.list_scope(actor="owner", scope="WORKFLOW", owner_id="run-1")[0]["namespace"] == "workflow:run-1"
+    assert store.list_scope(actor="owner", scope="TEAM")[0]["namespace"] == "team:newsroom"
+    assert store.list_scope(actor="owner", scope="TIMELINE")[0]["namespace"] == "timeline:global"
 
 
 def test_memory_rejects_secret_fields_and_secret_values():
@@ -74,7 +74,7 @@ def test_provenance_is_required_and_corrections_are_append_only():
     revised = store.supersede(record_id=original, payload={"policy": "v2"},
                               provenance={"decision": "D-2"}, created_by="owner",
                               trust_status="OWNER_APPROVED")
-    records = store.list_scope(scope="TEAM")
+    records = store.list_scope(actor="owner", scope="TEAM")
     assert len(records) == 2
     assert records[0]["record_id"] == original
     assert records[1]["record_id"] == revised
