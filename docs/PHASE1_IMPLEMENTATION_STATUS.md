@@ -25,7 +25,7 @@
 
 1. Independent verification of every library license, maintainer, version/commit and security status; populate curated entries.
 2. Sandboxed dependency installation, malware/dependency scanning, runtime permissions and rollback for tool activation.
-3. Real per-agent executor adapters, safe tool broker, bounded task execution, retries, idempotency, cancellation and handoff contracts.
+3. Production tool-handler adapters with explicit permission scopes, bounded timeouts, retries, idempotency, cancellation, inter-agent handoffs and owner-gated write actions.
 4. Role-specific training fixtures, proficiency evaluations, score history and fail-closed deployment gates.
 5. PostgreSQL-backed multi-worker memory/queue service, migrations, local/cloud synchronization and conflict recovery.
 6. Operational backup/restore drills, retention/deletion administration, audit export and recovery after worker relocation.
