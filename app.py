@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hmac
+import hashlib
 import json
 import os
 from uuid import uuid4
@@ -445,6 +446,36 @@ with production_tab:
         with st.expander("Free Colab Maya voice handoff", expanded=False):
             st.caption("If this host has no compatible CUDA GPU, generate the bilingual WAV bundle in the free Colab notebook, then upload its ZIP here. The bundle is checked against this exact approved script and selected voice pair before the production worker can use it.")
             st.markdown("[Open the Planet Today free bilingual TTS Colab notebook](https://github.com/docinfo00001-ui/Planet-Today/blob/feat/bilingual-voice-workflow/notebooks/Planet_Today_Free_Bilingual_TTS_Colab.ipynb)")
+            script_package = json.loads(chosen["script_json"])
+            selected_voices = resolve_voice_map()
+            colab_input = {
+                "story_id": chosen["draft_id"],
+                "draft_id": chosen["draft_id"],
+                "editorially_approved": chosen["status"] == "APPROVED_FOR_PRODUCTION",
+                "approved_by": chosen.get("reviewed_by") or "",
+                "approved_at_utc": chosen.get("reviewed_at") or "",
+                "scripts": {
+                    language: {
+                        "text": script_package["languages"][language]["narration"],
+                        "sha256": hashlib.sha256(
+                            script_package["languages"][language]["narration"].encode("utf-8")
+                        ).hexdigest(),
+                        "voice": selected_voices[language],
+                    }
+                    for language in ("en", "bn")
+                },
+            }
+            st.download_button(
+                "Download approved Maya TTS input JSON",
+                data=json.dumps(colab_input, ensure_ascii=False, indent=2),
+                file_name=f"planet-today-{chosen['draft_id']}-maya-tts-input.json",
+                mime="application/json",
+                key=f"maya_input_{chosen['draft_id']}",
+            )
+            st.caption(
+                f"Selected voice pair: English {selected_voices['en']} · Bangla {selected_voices['bn']}. "
+                "Change PLANET_TODAY_TTS_VOICE_EN / PLANET_TODAY_TTS_VOICE_BN on the host to select another bilingual-trained pair."
+            )
             voice_bundle = st.file_uploader(
                 "Upload Colab bilingual voice bundle (.zip)",
                 type=["zip"], key=f"voice_bundle_{chosen['draft_id']}",
