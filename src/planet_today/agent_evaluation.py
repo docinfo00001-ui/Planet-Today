@@ -58,6 +58,7 @@ class AgentEvaluator:
         # Validate the entire suite before executing any case. Duplicate IDs
         # would otherwise inflate proficiency counts and make evidence ambiguous.
         seen_ids = set()
+        case_fingerprints = {}
         for case in cases:
             if not isinstance(case, dict):
                 raise ValueError("Every evaluation case must be an object")
@@ -69,6 +70,13 @@ class AgentEvaluator:
             seen_ids.add(case_id)
             if not isinstance(case.get("input"), dict) or not isinstance(case.get("expected_fields"), dict) or not case["expected_fields"]:
                 raise ValueError(f"Invalid evaluation case: {case_id}")
+            canonical_case = json.dumps(
+                {"input": case["input"], "expected_fields": case["expected_fields"]},
+                sort_keys=True, ensure_ascii=False, separators=(",", ":"),
+            )
+            case_fingerprints[case_id] = hashlib.sha256(
+                canonical_case.encode("utf-8")
+            ).hexdigest()
         results = []
         passed = 0
         for case in cases:
@@ -95,12 +103,16 @@ class AgentEvaluator:
                 if ok:
                     passed += 1
                 results.append({
-                    "case_id": case_id, "status": "PASSED" if ok else "FAILED",
+                    "case_id": case_id,
+                    "case_fingerprint": case_fingerprints[case_id],
+                    "status": "PASSED" if ok else "FAILED",
                     "run_id": execution["run_id"], "mismatches": mismatches,
                 })
             except Exception as exc:
                 results.append({
-                    "case_id": case_id, "status": "FAILED",
+                    "case_id": case_id,
+                    "case_fingerprint": case_fingerprints[case_id],
+                    "status": "FAILED",
                     "error_type": type(exc).__name__,
                 })
         score = passed / len(cases)
@@ -108,7 +120,7 @@ class AgentEvaluator:
         # evidence at that same bar. A single large synthetic suite cannot
         # promote an agent directly to Professional or Expert.
         prior = self.history(agent_id)
-        current_case_ids = {case["case_id"] for case in cases}
+        current_case_fingerprints = set(case_fingerprints.values())
 
         def has_independent_prior_suites(
             minimum_cases: int, threshold: float, required_count: int
@@ -122,14 +134,16 @@ class AgentEvaluator:
                         or item["suite_version"] in seen_versions):
                     continue
                 seen_versions.add(item["suite_version"])
-                prior_ids = {
-                    result["case_id"]
+                prior_fingerprints = {
+                    result["case_fingerprint"]
                     for result in item["evidence"]["case_results"]
-                    if result.get("case_id")
+                    if result.get("case_fingerprint")
                 }
-                # Replayed or relabelled cases are not independent evidence.
-                if prior_ids and prior_ids.isdisjoint(current_case_ids):
-                    candidates.append(prior_ids)
+                # Legacy evidence without fingerprints cannot establish
+                # independence. Relabelled copies of the same fixture are rejected.
+                if (prior_fingerprints
+                        and prior_fingerprints.isdisjoint(current_case_fingerprints)):
+                    candidates.append(prior_fingerprints)
 
             # Search only until the tier's small evidence-count target is met.
             # This bounds work even when an agent has a long evaluation history.
