@@ -162,3 +162,59 @@ def test_agent_executor_routes_non_role_tool_requests_through_policy_broker():
     )
     assert result["status"] == "COMPLETED"
     assert result["tool_results"][0]["result"] == {"source_id": "source-1"}
+
+
+def test_agent_runtime_can_discover_shared_skills_through_broker():
+    from planet_today.capability_broker import CapabilityBroker
+    from planet_today.library_catalog import LibraryCatalog
+
+    calls = {"count": 0}
+    def model(prompt):
+        calls["count"] += 1
+        if calls["count"] == 1:
+            return json.dumps({"tool_calls": [{
+                "name": "shared_library.search",
+                "arguments": {"kind": "SKILL", "query": "editorial attribution"},
+            }]})
+        return json.dumps({
+            "graphics": [], "asset_manifest": [], "legibility_report": [],
+        })
+
+    connection, executor, tools = setup_executor(model)
+    catalog = LibraryCatalog(connection)
+    skill_id = catalog.add_skill(
+        name="Editorial attribution practice",
+        source_url="https://example.org/skills/editorial-attribution",
+        version="1.0.0", license_id="MIT",
+        license_status="VERIFIED_OPEN_SOURCE",
+        license_evidence_url="https://example.org/skills/editorial-attribution/LICENSE",
+        maintainer="Newsroom Engineering", compatible_roles=["news_research"],
+        prerequisites=[], dependencies=[], last_reviewed="2026-12-21",
+        security_status="REVIEWED", tests_status="PASSED",
+    )
+    catalog.activate(skill_id, kind="SKILL")
+    broker = CapabilityBroker(connection, catalog, tools)
+    executor.capability_broker = broker
+
+    result = executor.execute(
+        "graphics_design",
+        {"approved_story_facts": {"headline": "Example"}, "brand_specification": {"theme": "news"}},
+    )
+    discovered = result["tool_results"][0]["result"]
+    assert result["status"] == "COMPLETED"
+    assert len(discovered) == 1
+    assert discovered[0]["entry_id"] == skill_id
+    assert discovered[0]["role_compatible"] is False
+
+
+def test_agent_runtime_rejects_shared_library_search_without_broker():
+    connection, executor, tools = setup_executor(
+        lambda prompt: json.dumps({"tool_calls": [{
+            "name": "shared_library.search", "arguments": {"kind": "SKILL", "query": "research"},
+        }]})
+    )
+    with pytest.raises(PermissionError, match="broker"):
+        executor.execute(
+            "news_research",
+            {"story_question": "Find research skills"},
+        )
