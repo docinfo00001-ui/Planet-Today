@@ -17,7 +17,7 @@ class FakeEngine:
         assert lang in {"en", "bn"}
         assert voice
         assert normalize is True
-        return [0.0] * 24000
+        return [0.05] * 24000
 
 
 def setup_approved_draft():
