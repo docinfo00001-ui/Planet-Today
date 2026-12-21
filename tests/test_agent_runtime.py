@@ -218,3 +218,88 @@ def test_agent_runtime_rejects_shared_library_search_without_broker():
             "news_research",
             {"story_question": "Find research skills"},
         )
+
+
+def test_agent_runtime_can_submit_owner_reviewed_personal_kit_request():
+    from planet_today.capability_broker import CapabilityBroker
+    from planet_today.library_catalog import LibraryCatalog
+
+    calls = {"count": 0}
+    def model(prompt):
+        calls["count"] += 1
+        if calls["count"] == 1:
+            return json.dumps({"tool_calls": [{
+                "name": "shared_library.request",
+                "arguments": {
+                    "kind": "SKILL",
+                    "query": "broadcast fact-checking",
+                    "rationale": "Need a repeatable source-to-claim verification method.",
+                },
+            }]})
+        return json.dumps({
+            "script": "Draft awaiting review.",
+            "attributions": ["source-1"],
+            "source_references": ["source-1"],
+        })
+
+    connection, executor, tools = setup_executor(model)
+    catalog = LibraryCatalog(connection)
+    broker = CapabilityBroker(connection, catalog, tools)
+    executor.capability_broker = broker
+
+    result = executor.execute(
+        "scriptwriter",
+        {"approved_research_brief": {"source": "source-1"},
+         "editorial_decision": "approved"},
+    )
+    request = catalog.list_kit_requests(status="REQUESTED")[0]
+    assert result["status"] == "COMPLETED"
+    assert result["tool_results"][0]["result"]["status"] == "REQUESTED"
+    assert request["agent_id"] == "scriptwriter"
+    assert request["kind"] == "SKILL"
+    assert request["query"] == "broadcast fact-checking"
+    assert request["rationale"] == "Need a repeatable source-to-claim verification method."
+    assert connection.execute(
+        "SELECT COUNT(*) FROM personal_agent_kits WHERE agent_id='scriptwriter'"
+    ).fetchone()[0] == 0
+
+
+def test_agent_runtime_rejects_personal_kit_request_without_broker():
+    connection, executor, tools = setup_executor(
+        lambda prompt: json.dumps({"tool_calls": [{
+            "name": "shared_library.request",
+            "arguments": {
+                "kind": "TOOL", "query": "transcription",
+                "rationale": "Need audio transcription support.",
+            },
+        }]})
+    )
+    with pytest.raises(PermissionError, match="broker"):
+        executor.execute(
+            "voice_audio",
+            {"approved_script": "Test", "language": "en", "voice_profile": "approved"},
+        )
+
+
+def test_agent_runtime_validates_personal_kit_request_arguments():
+    from planet_today.capability_broker import CapabilityBroker
+    from planet_today.library_catalog import LibraryCatalog
+
+    connection, executor, tools = setup_executor(
+        lambda prompt: json.dumps({"tool_calls": [{
+            "name": "shared_library.request",
+            "arguments": {
+                "kind": "TOOL", "query": "transcription",
+                "rationale": "Need audio transcription support.",
+                "unexpected": "must be rejected",
+            },
+        }]})
+    )
+    executor.capability_broker = CapabilityBroker(
+        connection, LibraryCatalog(connection), tools
+    )
+    with pytest.raises(ValueError, match="accepts only kind, query and rationale"):
+        executor.execute(
+            "voice_audio",
+            {"approved_script": "Test", "language": "en", "voice_profile": "approved"},
+        )
