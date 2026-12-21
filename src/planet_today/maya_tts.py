@@ -59,6 +59,13 @@ def generate_maya_preview(*, text: str, language: str, voice: str,
         raise RuntimeError("Maya 2 Native must return a mono audio waveform")
     if not np.issubdtype(waveform.dtype, np.number) or not np.isfinite(waveform).all():
         raise RuntimeError("Maya 2 Native returned non-finite or non-numeric audio samples")
+    waveform = waveform.astype(np.float64, copy=False)
+    peak_amplitude = float(np.max(np.abs(waveform)))
+    rms_amplitude = float(np.sqrt(np.mean(np.square(waveform))))
+    if rms_amplitude < 1e-5:
+        raise RuntimeError("Maya 2 Native returned silent or near-silent audio")
+    if peak_amplitude > 1.0 + 1e-6:
+        raise RuntimeError("Maya 2 Native returned audio with clipping-range samples")
     target = Path(output_path)
     target.parent.mkdir(parents=True, exist_ok=True)
     try:
@@ -73,6 +80,8 @@ def generate_maya_preview(*, text: str, language: str, voice: str,
     return {
         "path": str(target), "format": "wav", "sample_rate": 24000,
         "channels": 1, "language": language, "voice": voice, "provider": "Maya 2 Native",
+        "peak_amplitude": round(peak_amplitude, 6),
+        "rms_amplitude": round(rms_amplitude, 6),
         "script_sha256": hashlib.sha256(text.encode("utf-8")).hexdigest(),
         "review_status": "AWAITING_OWNER_REVIEW", "publication_status": "NOT_PUBLISHED",
         "human_review_required": True,
