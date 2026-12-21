@@ -58,6 +58,19 @@ def initialize_library_schema(connection: sqlite3.Connection) -> None:
       ON library_entries(kind,name,version);
     CREATE INDEX IF NOT EXISTS idx_library_activation
       ON library_entries(kind,activation_status,security_status);
+    CREATE TABLE IF NOT EXISTS personal_agent_kits (
+        agent_id TEXT NOT NULL,
+        kind TEXT NOT NULL CHECK(kind IN ('SKILL','TOOL')),
+        entry_id TEXT NOT NULL,
+        pinned_version TEXT NOT NULL,
+        assigned_by TEXT NOT NULL,
+        assigned_at TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'ACTIVE' CHECK(status IN ('ACTIVE','REVOKED')),
+        PRIMARY KEY(agent_id,kind,entry_id),
+        FOREIGN KEY(entry_id) REFERENCES library_entries(entry_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_personal_agent_kits
+      ON personal_agent_kits(agent_id,kind,status);
     """)
     connection.commit()
 
@@ -155,6 +168,47 @@ class LibraryCatalog:
             (kind,f"%{query.lower()}%",f"%{query.lower()}%"),
         ).fetchall()
         return [self.get(row["entry_id"],kind=kind) for row in rows]
+
+    def assign_personal_kit(self, *, agent_id: str, entry_id: str,
+                            kind: str, assigned_by: str = "owner") -> None:
+        """Pin a reviewed shared-library version into one agent's personal kit."""
+        if assigned_by != "owner":
+            raise PermissionError("Only the owner may assign personal kit entries")
+        if not isinstance(agent_id, str) or not agent_id.strip():
+            raise ValueError("agent_id is required")
+        item = self.get(entry_id, kind=kind)
+        if item["activation_status"] != "ACTIVE":
+            raise PermissionError("Only active, reviewed library entries may enter a personal kit")
+        self.connection.execute("""
+            INSERT INTO personal_agent_kits
+              (agent_id,kind,entry_id,pinned_version,assigned_by,assigned_at,status)
+            VALUES (?,?,?,?,?,?, 'ACTIVE')
+            ON CONFLICT(agent_id,kind,entry_id) DO UPDATE SET
+              pinned_version=excluded.pinned_version,
+              assigned_by=excluded.assigned_by, assigned_at=excluded.assigned_at,
+              status='ACTIVE'
+        """, (agent_id,kind,entry_id,item["version"],assigned_by,_now()))
+        self.connection.commit()
+
+    def list_personal_kit(self, *, agent_id: str, kind: str | None = None) -> list[dict[str, Any]]:
+        """Return version-pinned personal entries; shared discovery remains separate."""
+        if not agent_id.strip():
+            raise ValueError("agent_id is required")
+        if kind is not None and kind not in KINDS:
+            raise ValueError("kind must be SKILL or TOOL")
+        sql = """SELECT kind,entry_id,pinned_version,assigned_by,assigned_at
+                 FROM personal_agent_kits
+                 WHERE agent_id=? AND status='ACTIVE'"""
+        params: list[Any] = [agent_id]
+        if kind:
+            sql += " AND kind=?"
+            params.append(kind)
+        sql += " ORDER BY kind,entry_id"
+        rows = self.connection.execute(sql,params).fetchall()
+        return [{**self.get(row["entry_id"],kind=row["kind"]),
+                 "pinned_version":row["pinned_version"],
+                 "assigned_by":row["assigned_by"],
+                 "assigned_at":row["assigned_at"]} for row in rows]
 
     def activate(self, entry_id: str, *, kind: str) -> None:
         item = self.get(entry_id,kind=kind)
