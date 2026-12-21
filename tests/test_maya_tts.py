@@ -39,6 +39,8 @@ def test_maya_preview_uses_selected_voice_and_normalizes_text(tmp_path):
     assert sf.info(result["path"]).samplerate == 24000
     import hashlib
     assert result["script_sha256"] == hashlib.sha256(b"Hello newsroom").hexdigest()
+    assert result["rms_amplitude"] > 0
+    assert result["peak_amplitude"] <= 1.0
 
 
 def test_default_maya_model_is_loaded_once_for_both_languages(tmp_path, monkeypatch):
