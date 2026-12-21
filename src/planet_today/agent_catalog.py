@@ -50,17 +50,20 @@ def default_agent_definitions() -> tuple[AgentDefinition, ...]:
 
 def register_default_agents(supervisor) -> tuple[AgentDefinition, ...]:
     """Persist the canonical ten roles through Supervisor, rejecting drift."""
-    registered: list[AgentDefinition] = []
-    for definition in default_agent_definitions():
+    definitions = default_agent_definitions()
+    existing_by_id = {}
+    for definition in definitions:
         try:
             existing = supervisor.registry.get(definition.agent_id)
         except KeyError:
-            supervisor.register_agent(definition)
-            registered.append(definition)
-            continue
-        if existing != definition:
+            existing = None
+        if existing is not None and existing != definition:
             raise ValueError(
                 f"Registered agent differs from canonical role: {definition.agent_id}"
             )
-        registered.append(existing)
-    return tuple(registered)
+        existing_by_id[definition.agent_id] = existing
+
+    for definition in definitions:
+        if existing_by_id[definition.agent_id] is None:
+            supervisor.register_agent(definition)
+    return definitions
