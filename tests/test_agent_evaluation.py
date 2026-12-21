@@ -175,3 +175,32 @@ def test_professional_and_expert_require_repeated_distinct_suite_evidence():
         "news_research", suite_version="expert-c-v1",
         cases=suite("c", 20))
     assert third["proficiency_level"] == "EXPERT"
+
+
+def test_proficiency_requires_distinct_case_sets_not_relabelled_replays():
+    connection = connect_database(":memory:")
+    register_default_agents(Supervisor(connection))
+    executor = AgentExecutor(
+        connection, ToolRegistry(),
+        model_call=lambda prompt: json.dumps({
+            "sources": [], "claim_evidence_map": [], "uncertainties": []
+        }),
+    )
+    evaluator = AgentEvaluator(connection, executor)
+
+    def suite(prefix):
+        return [
+            {"case_id": f"shared-{i}",
+             "input": {"story_question": f"Question {i}"},
+             "expected_fields": {
+                 "sources": [], "claim_evidence_map": [], "uncertainties": []
+             }}
+            for i in range(10)
+        ]
+
+    first = evaluator.evaluate(
+        "news_research", suite_version="relabel-a-v1", cases=suite("a"))
+    second = evaluator.evaluate(
+        "news_research", suite_version="relabel-b-v1", cases=suite("b"))
+    assert first["proficiency_level"] == "FOUNDATION"
+    assert second["proficiency_level"] == "FOUNDATION"
