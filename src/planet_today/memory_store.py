@@ -289,8 +289,26 @@ class MemoryStore:
                     item["scope"], item.get("namespace")
                 ):
                     raise ValueError("Invalid memory namespace in snapshot")
+                required_fields = (
+                    "record_id", "payload_json", "provenance_json", "trust_status",
+                    "schema_version", "created_at", "created_by",
+                )
+                if any(field not in item for field in required_fields):
+                    raise ValueError("Memory record is missing required metadata")
+                if not isinstance(item["record_id"], str) or not item["record_id"].strip():
+                    raise ValueError("Memory record id is required")
+                if item["trust_status"] not in TRUST_STATUSES:
+                    raise ValueError("Invalid memory record trust status")
+                if not isinstance(item["schema_version"], int) or item["schema_version"] < 1:
+                    raise ValueError("Invalid memory record schema version")
+                if not isinstance(item["created_at"], str) or not item["created_at"].strip():
+                    raise ValueError("Memory record created_at is required")
+                if not isinstance(item["created_by"], str) or not item["created_by"].strip():
+                    raise ValueError("Memory record created_by is required")
                 record_payload = json.loads(item["payload_json"])
                 provenance = json.loads(item["provenance_json"])
+                if not isinstance(record_payload, dict) or not isinstance(provenance, dict):
+                    raise ValueError("Memory record payload and provenance must be objects")
                 _reject_secrets(record_payload)
                 _reject_secrets(provenance, "provenance")
                 if not provenance:
@@ -327,6 +345,15 @@ class MemoryStore:
                     raise ValueError("Invalid shared-memory grant scope")
                 if grant.get("granted_by") != "owner":
                     raise ValueError("Snapshot contains a non-owner memory grant")
+                expected_namespace = self.namespace_for_snapshot(
+                    grant["scope"], grant.get("namespace")
+                )
+                if grant.get("namespace") != expected_namespace:
+                    raise ValueError("Invalid memory grant namespace")
+                if not isinstance(grant.get("requester_role"), str) or not grant["requester_role"].strip():
+                    raise ValueError("Memory grant requester_role is required")
+                if not isinstance(grant.get("granted_at"), str) or not grant["granted_at"].strip():
+                    raise ValueError("Memory grant granted_at is required")
                 self.connection.execute(
                     """INSERT OR IGNORE INTO memory_read_grants
                     (scope,namespace,requester_role,granted_by,granted_at)
