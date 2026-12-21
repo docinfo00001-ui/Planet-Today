@@ -252,3 +252,62 @@ def test_only_target_agent_can_accept_or_complete_handoff():
         )
     assert supervisor.get_handoff(handoff["handoff_id"])["status"] == "ACCEPTED"
     connection.close()
+
+
+
+def test_agent_handoff_failure_marks_task_failed_for_durable_retry():
+    connection = connect_database()
+    supervisor = Supervisor(connection)
+    supervisor.register_agent(AgentDefinition("editor", "Editor", "Editorial"))
+    supervisor.register_agent(AgentDefinition("research", "Research", "Research"))
+    task = Task("handoff-failure", "Research a story")
+    supervisor.create_task(task, assigned_agent_id="editor")
+    for status in ("PLANNED", "READY", "RUNNING"):
+        supervisor.transition_task(task, status)
+    handoff = supervisor.create_handoff(
+        task_id=task.task_id, from_agent_id="editor", to_agent_id="research",
+        idempotency_key="research-attempt-1", payload={"brief": "Verify claims"},
+    )
+    supervisor.accept_handoff(handoff["handoff_id"], agent_id="research")
+
+    failed = supervisor.fail_handoff(
+        handoff["handoff_id"], agent_id="research",
+        reason="Required source material was unavailable",
+    )
+
+    assert failed["status"] == "FAILED"
+    assert failed["failure_reason"] == "Required source material was unavailable"
+    assert supervisor.get_task_status(task.task_id) == "FAILED"
+    events = connection.execute(
+        "SELECT action FROM audit_events WHERE target_id=? ORDER BY event_id",
+        (handoff["handoff_id"],),
+    ).fetchall()
+    assert [row["action"] for row in events] == [
+        "AGENT_HANDOFF_REQUESTED", "AGENT_HANDOFF_ACCEPTED", "AGENT_HANDOFF_FAILED"
+    ]
+    connection.close()
+
+
+def test_only_target_agent_can_fail_an_accepted_handoff():
+    connection = connect_database()
+    supervisor = Supervisor(connection)
+    supervisor.register_agent(AgentDefinition("editor", "Editor", "Editorial"))
+    supervisor.register_agent(AgentDefinition("research", "Research", "Research"))
+    supervisor.register_agent(AgentDefinition("writer", "Writer", "Writing"))
+    task = Task("handoff-failure-owner", "Research then write")
+    supervisor.create_task(task, assigned_agent_id="editor")
+    for status in ("PLANNED", "READY", "RUNNING"):
+        supervisor.transition_task(task, status)
+    handoff = supervisor.create_handoff(
+        task_id=task.task_id, from_agent_id="editor", to_agent_id="research",
+        idempotency_key="target-failure-only", payload={"brief": "Research this"},
+    )
+    supervisor.accept_handoff(handoff["handoff_id"], agent_id="research")
+
+    with pytest.raises(PermissionError, match="target agent"):
+        supervisor.fail_handoff(
+            handoff["handoff_id"], agent_id="writer", reason="Not my handoff"
+        )
+    assert supervisor.get_handoff(handoff["handoff_id"])["status"] == "ACCEPTED"
+    assert supervisor.get_task_status(task.task_id) == "RUNNING"
+    connection.close()
