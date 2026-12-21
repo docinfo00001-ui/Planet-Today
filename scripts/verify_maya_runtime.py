@@ -13,6 +13,7 @@ if str(PROJECT_SRC) not in sys.path:
     sys.path.insert(0, str(PROJECT_SRC))
 
 from planet_today.maya_tts import _load_default_engine, generate_maya_preview
+from planet_today.voice_profiles import resolve_voice_map
 
 
 def inspect_runtime() -> dict:
@@ -29,9 +30,17 @@ def inspect_runtime() -> dict:
         torch = importlib.import_module("torch")
         torch_available = True
         cuda_available = bool(torch.cuda.is_available())
+        gpu_name = None
+        gpu_memory_gib = None
+        if cuda_available:
+            properties = torch.cuda.get_device_properties(0)
+            gpu_name = properties.name
+            gpu_memory_gib = round(properties.total_memory / (1024 ** 3), 2)
     except Exception as exc:
         torch_available = False
         cuda_available = False
+        gpu_name = None
+        gpu_memory_gib = None
         if blocker is None:
             blocker = f"PyTorch runtime unavailable: {type(exc).__name__}: {exc}"
 
@@ -39,6 +48,8 @@ def inspect_runtime() -> dict:
         "maya_module_available": maya_available,
         "torch_available": torch_available,
         "cuda_available": cuda_available,
+        "gpu_name": gpu_name,
+        "gpu_memory_gib": gpu_memory_gib,
         "blocker": blocker,
     }
 
@@ -62,12 +73,14 @@ def main(argv: list[str] | None = None, *, engine_factory: Callable | None = Non
 
     runtime = inspect_runtime()
     dependencies_ready = bool(runtime["maya_module_available"] and runtime["torch_available"])
-    inference_ready = bool(dependencies_ready and runtime["cuda_available"])
+    gpu_memory_gib = runtime.get("gpu_memory_gib")
+    inference_ready = bool(dependencies_ready and runtime["cuda_available"] and (gpu_memory_gib is None or gpu_memory_gib >= 10.0))
     report = {
         **runtime,
         "dependencies_ready": dependencies_ready,
         "ready": inference_ready,
         "model_loaded": False,
+        "voice_map": resolve_voice_map(),
         "samples": {},
     }
     if not dependencies_ready:
@@ -79,7 +92,10 @@ def main(argv: list[str] | None = None, *, engine_factory: Callable | None = Non
         return 0
 
     if not inference_ready:
-        report["blocker"] = report.get("blocker") or "CUDA GPU is unavailable; Maya inference requires a supported NVIDIA CUDA runtime."
+        if runtime["cuda_available"] and gpu_memory_gib is not None and gpu_memory_gib < 10.0:
+            report["blocker"] = f"GPU has {gpu_memory_gib} GiB; at least 10 GiB is recommended for Maya single-seat inference."
+        else:
+            report["blocker"] = report.get("blocker") or "CUDA GPU is unavailable; Maya inference requires a supported NVIDIA CUDA runtime."
         print(json.dumps(report, ensure_ascii=False, indent=2))
         return 2
 
@@ -88,10 +104,11 @@ def main(argv: list[str] | None = None, *, engine_factory: Callable | None = Non
         report["model_loaded"] = True
         args.output_dir.mkdir(parents=True, exist_ok=True)
         samples = {
-            "en": ("Planet Today voice runtime verification.", "Siddhant"),
-            "bn": ("এটি প্ল্যানেট টুডে কণ্ঠস্বর পরীক্ষার নমুনা।", "Jahnavi"),
+            "en": "Planet Today voice runtime verification.",
+            "bn": "এটি প্ল্যানেট টুডে কণ্ঠস্বর পরীক্ষার নমুনা।",
         }
-        for language, (sample_text, voice) in samples.items():
+        for language, sample_text in samples.items():
+            voice = report["voice_map"][language]
             result = generate_maya_preview(
                 text=sample_text,
                 language=language,
