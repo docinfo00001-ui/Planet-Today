@@ -186,3 +186,7 @@ The failed remediation attempt also showed Python Tests, Reliability and Deploym
 - Added parser tests before the helper implementation. Exact-head Python Tests and production startup smoke checks must pass before UI integration is marked verified.
 - P1-A acceptance excludes the independent Pillow CVE issue from the P1-A implementation gate; that security finding remains tracked under P1-D and must not be described as resolved.
 - Supervisor UI default pipeline intentionally runs Research only. Adding scriptwriting or later roles requires the operator to supply the relevant approval evidence and contract-valid input; the UI does not pre-fill a false editorial approval.
+
+## Pillow advisory status correction (2026-12-22)
+
+GitHub Advisory Database now lists CVE-2026-137940 as affected Pillow <=13.0.0 with **no patched package versions** published. Upstream has merged source fix commit f1d7ae17507a9131ee5f7599dd045a6ef4d40e08, but no fixed PyPI release is listed yet. A source-control pin would still report the vulnerable upstream package version and would require a custom build/release process, so no such unverified override was added. Keep this finding open under P1-D until a fixed upstream package is published and CI verifies it.
