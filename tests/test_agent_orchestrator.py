@@ -18,8 +18,11 @@ def make_orchestrator(model_call):
 
 
 def test_pipeline_executes_two_agents_with_durable_handoff_and_stops_for_review():
+    received_inputs = {}
+
     def model_call(prompt):
         request = json.loads(prompt)
+        received_inputs[request["agent_id"]] = request["input"]
         if request["agent_id"] == "news_research":
             return json.dumps({
                 "sources": ["source-1"],
@@ -38,8 +41,9 @@ def test_pipeline_executes_two_agents_with_durable_handoff_and_stops_for_review(
         steps=[
             {"agent_id": "news_research", "input": {"story_question": "What happened?"}},
             {"agent_id": "scriptwriter", "input": {
-                "approved_research_brief": {"source": "source-1"},
                 "editorial_decision": "approved",
+            }, "input_from_previous": {
+                "approved_research_brief": "sources",
             }},
         ],
         task_id="p1a-success",
@@ -55,6 +59,7 @@ def test_pipeline_executes_two_agents_with_durable_handoff_and_stops_for_review(
     assert handoff["from_agent_id"] == "news_research"
     assert handoff["to_agent_id"] == "scriptwriter"
     assert supervisor.get_task_status("p1a-success") == "REVIEW_REQUIRED"
+    assert received_inputs["scriptwriter"]["approved_research_brief"] == ["source-1"]
     connection.close()
 
 
