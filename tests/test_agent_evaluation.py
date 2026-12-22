@@ -277,3 +277,62 @@ def test_proficiency_rejects_relabelled_cases_with_identical_content():
         "news_research", suite_version="content-b-v1", cases=suite("content-b-v1", "b"))
     assert first["proficiency_level"] == "FOUNDATION"
     assert second["proficiency_level"] == "FOUNDATION"
+
+def test_all_ten_roles_can_earn_each_proficiency_tier_from_independent_suites():
+    from planet_today.agent_catalog import AGENT_ROLES, ROLE_CONTRACTS
+
+    connection = connect_database(":memory:")
+    supervisor = Supervisor(connection)
+    register_default_agents(supervisor)
+
+    class ContractFixtureExecutor:
+        def __init__(self):
+            self.counter = 0
+            self.outputs = {
+                agent_id: {key: [] for key in contract["output_schema"]["required"]}
+                for agent_id, contract in ROLE_CONTRACTS.items()
+            }
+
+        def execute(self, agent_id, input_payload):
+            self.counter += 1
+            return {"run_id": f"fixture-run-{self.counter}",
+                    "output": self.outputs[agent_id]}
+
+    evaluator = AgentEvaluator(connection, ContractFixtureExecutor())
+    for role in AGENT_ROLES:
+        required_inputs = ROLE_CONTRACTS[role.agent_id]["input_schema"]["required"]
+        expected = {
+            key: [] for key in ROLE_CONTRACTS[role.agent_id]["output_schema"]["required"]
+        }
+
+        def suite(version):
+            return [
+                {
+                    "case_id": f"{role.agent_id}-{version}-{i}",
+                    "input": {
+                        key: f"{role.agent_id}-{version}-input-{i}"
+                        for key in required_inputs
+                    },
+                    "expected_fields": expected,
+                }
+                for i in range(20)
+            ]
+
+        foundation = evaluator.evaluate(
+            role.agent_id, suite_version=f"{role.agent_id}-foundation-v1",
+            cases=suite("foundation"),
+        )
+        professional = evaluator.evaluate(
+            role.agent_id, suite_version=f"{role.agent_id}-professional-v1",
+            cases=suite("professional"),
+        )
+        expert = evaluator.evaluate(
+            role.agent_id, suite_version=f"{role.agent_id}-expert-v1",
+            cases=suite("expert"),
+        )
+
+        assert foundation["proficiency_level"] == "FOUNDATION"
+        assert professional["proficiency_level"] == "PROFESSIONAL"
+        assert expert["proficiency_level"] == "EXPERT"
+
+    connection.close()
