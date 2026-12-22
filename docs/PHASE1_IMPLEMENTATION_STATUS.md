@@ -160,3 +160,11 @@ Acceptance tests were added in `tests/test_agent_orchestrator.py` for successful
 - Remediation committed on this branch: `requirements.txt` now explicitly requires `Pillow>=13.1.0,<14.0`, the first upstream fixed version for CVE-2026-137940.
 - Remediation head: `277131754eb5f818c07eb0e5248bd673fc3af61b`. Exact-head CI and parallel audit rerun are pending; do not mark the remediation verified until they complete.
 - PR #33 remains Draft and unmerged. No production deployment or external publishing is authorized by this work.
+
+## Security audit correction — Pillow upstream patch unavailable (2026-12-22)
+
+The first remediation attempt added `Pillow>=13.1.0`, based on the advisory's stated fixed version. Exact-head CI then proved that the configured package index currently exposes Pillow only through 13.0.0, so the dependency cannot be installed. The pin was reverted; no un-installable dependency constraint is retained.
+
+The Parallel Audit Team's prior security finding remains open: the transitive Pillow 13.0.0 package is flagged for CVE-2026-137940. The advisory describes a crash path involving ImageMath integer divide/modulo operations; the repository's current production pipeline does not intentionally use Pillow ImageMath. This is a compensating-control observation, not a patch or a clean audit. Do not suppress/ignore the finding or mark security PASS until an installable upstream fix is available and verified, or the owner explicitly accepts a documented exception.
+
+The failed remediation attempt also showed Python Tests, Reliability and Deployment cannot install the unavailable version constraint; the constraint has now been removed. Re-run exact-head checks after this correction. P1-A remains IN PROGRESS / acceptance incomplete until CI evidence and end-to-end integration are complete.
