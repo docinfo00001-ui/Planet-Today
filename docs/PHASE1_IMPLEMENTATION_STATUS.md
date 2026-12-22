@@ -138,3 +138,18 @@ Tests in `tests/test_library_catalog.py` cover fulfillment, version pinning, non
 - Regression tests cover request creation, identity binding, no automatic kit assignment, missing-broker denial and strict argument validation.
 
 **Verification status: IMPLEMENTED IN SOURCE; CI for runtime-request commit `79f763a80b580579bb4795a6c8d5020aed9c3e30` has not yet returned a workflow run in the current check.** Do not mark this incremental change CI-accepted until the exact-head Python Tests and Parallel Audit Team checks complete.
+
+
+## P1-A incremental implementation — supervised pipeline orchestration (2026-12-22)
+
+A new `src/planet_today/agent_orchestrator.py` module now provides an explicit bounded sequence runner over the existing canonical AgentExecutor and Supervisor:
+- Validates the complete step list and all agent identities/enabled states before task creation.
+- Creates and advances a durable task through `REQUESTED → PLANNED → READY → RUNNING`.
+- Executes each step only through its persisted agent contract and existing executor.
+- Creates, accepts and completes durable handoffs between consecutive agents, with idempotency keys and input/output hashes.
+- On an accepted handoff failure, records the failure and marks the task FAILED; on a first-stage failure, marks the task FAILED.
+- Successful pipelines stop at `REVIEW_REQUIRED`, explicitly require owner review, and return `publication_permitted: false`.
+
+Acceptance tests were added in `tests/test_agent_orchestrator.py` for successful two-agent execution, durable handoff and review stop, failure propagation, and invalid input rejection.
+
+**Verification boundary:** source and tests are committed on `feat/p1a-supervisor-orchestration`. The GitHub Actions API currently returns no workflow runs for this branch's exact head, so the new tests have NOT been executed in CI and this increment is NOT verified/accepted. Do not mark P1-A complete. The existing base branch's prior Python Tests and Parallel Audit Team PASS do not verify this new commit. The P1-A PR remains draft and unmerged pending exact-head tests, parallel audit, review of any findings, and end-to-end acceptance.
