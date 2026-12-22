@@ -112,3 +112,54 @@ def test_pipeline_rejects_empty_or_malformed_steps_before_creating_task():
             task_id="malformed",
         )
     connection.close()
+
+def test_pipeline_orchestrates_all_ten_canonical_agents_with_nine_handoffs():
+    outputs = {
+        "chief_editor": {"assignment_plan": [], "handoff_ids": [], "escalations": []},
+        "news_research": {"sources": [], "claim_evidence_map": [], "uncertainties": []},
+        "scriptwriter": {"script": "draft", "attributions": [], "source_references": []},
+        "language_editor": {"localized_script": "localized", "semantic_parity_report": {}},
+        "voice_audio": {"audio_artifact": {}, "audio_qc_report": {}, "voice_provenance": {}},
+        "video_editor": {"video_artifacts": [], "edit_manifest": {}, "media_metadata": {}},
+        "graphics_design": {"graphics": [], "asset_manifest": {}, "legibility_report": {}},
+        "subtitle_accessibility": {"subtitle_file": {}, "timing_report": {}, "readability_report": {}},
+        "quality_assurance": {"test_results": [], "defects": [], "release_recommendation": "REVIEW"},
+        "publishing_analytics": {"upload_readiness": "REVIEW_ONLY", "metadata_validation": {}, "analytics_report": {}},
+    }
+    inputs = {
+        "chief_editor": {"approved_research_brief_or_task": {"task": "Produce bilingual news draft"}},
+        "news_research": {"story_question": "What happened?"},
+        "scriptwriter": {"approved_research_brief": {"sources": ["source-1"]}, "editorial_decision": "approved"},
+        "language_editor": {"source_script": "Draft", "source_language": "en", "target_language": "bn"},
+        "voice_audio": {"approved_script": "Approved draft", "language": "bn", "voice_profile": "approved-bn"},
+        "video_editor": {"approved_scripts": {"en": "Draft", "bn": "খসড়া"}, "cleared_assets": [], "audio_artifacts": []},
+        "graphics_design": {"approved_story_facts": [], "brand_specification": {}},
+        "subtitle_accessibility": {"approved_script": "Approved draft", "audio_artifact": {}, "language": "bn"},
+        "quality_assurance": {"production_package": {}, "acceptance_matrix": {}},
+        "publishing_analytics": {"owner_approved_artifact_hash": "sha256:owner-review-only", "metadata_package": {}},
+    }
+
+    def model_call(prompt):
+        request = json.loads(prompt)
+        return json.dumps(outputs[request["agent_id"]])
+
+    connection, supervisor, orchestrator = make_orchestrator(model_call)
+    ordered_agents = list(inputs)
+    result = orchestrator.run_pipeline(
+        title="All ten newsroom roles",
+        steps=[
+            {"agent_id": agent_id, "input": inputs[agent_id]}
+            for agent_id in ordered_agents
+        ],
+        task_id="p1a-all-ten",
+    )
+
+    assert result["status"] == "REVIEW_REQUIRED"
+    assert [item["agent_id"] for item in result["steps"]] == ordered_agents
+    assert len(result["handoff_ids"]) == 9
+    assert all(supervisor.get_handoff(handoff_id)["status"] == "COMPLETED"
+               for handoff_id in result["handoff_ids"])
+    assert supervisor.get_task_status("p1a-all-ten") == "REVIEW_REQUIRED"
+    assert result["owner_review_required"] is True
+    assert result["publication_permitted"] is False
+    connection.close()
