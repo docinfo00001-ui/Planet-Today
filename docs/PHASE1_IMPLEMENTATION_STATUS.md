@@ -168,3 +168,11 @@ The first remediation attempt added `Pillow>=13.1.0`, based on the advisory's st
 The Parallel Audit Team's prior security finding remains open: the transitive Pillow 13.0.0 package is flagged for CVE-2026-137940. The advisory describes a crash path involving ImageMath integer divide/modulo operations; the repository's current production pipeline does not intentionally use Pillow ImageMath. This is a compensating-control observation, not a patch or a clean audit. Do not suppress/ignore the finding or mark security PASS until an installable upstream fix is available and verified, or the owner explicitly accepts a documented exception.
 
 The failed remediation attempt also showed Python Tests, Reliability and Deployment cannot install the unavailable version constraint; the constraint has now been removed. Re-run exact-head checks after this correction. P1-A remains IN PROGRESS / acceptance incomplete until CI evidence and end-to-end integration are complete.
+
+## P1-A orchestration hardening update (2026-12-22)
+
+- The pipeline now supports explicit `input_from_previous` mappings: selected fields from a completed agent's validated output are copied into the next agent's input. The final input hash is recorded in the step result and durable handoff payload; raw prompt/output content is not copied into the handoff record.
+- Added an acceptance test for actual prior-agent output transfer between Research and Scriptwriter, plus a full ten-role pipeline test that requires nine completed durable handoffs and stops at `REVIEW_REQUIRED`.
+- Existing evaluation coverage includes all ten canonical roles earning FOUNDATION only from three passing contract fixtures each; higher tiers require repeated independent suites. This is fixture-based proficiency evidence, not proof of live production skill.
+- Current integration boundary: the orchestrator is a tested Python service module; a user-facing Streamlit control to launch arbitrary agent pipelines has not yet been wired. Do not claim the newsroom UI invokes the new pipeline until that integration is implemented and verified.
+- Exact-current-head CI is required for the latest changes. The Pillow CVE finding remains an open upstream dependency blocker; do not suppress it or mark the parallel security audit PASS without an installable upstream fix or owner-accepted exception.
