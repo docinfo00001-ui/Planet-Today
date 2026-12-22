@@ -33,6 +33,10 @@ class AgentOrchestrator:
                 raise ValueError("Each pipeline step requires agent_id and input; input_from_previous is optional")
             agent_id = step["agent_id"]
             payload = step["input"]
+            if not isinstance(agent_id, str) or not agent_id.strip():
+                raise ValueError("Each pipeline step requires agent_id and input")
+            if not isinstance(payload, dict):
+                raise ValueError("Each pipeline step requires agent_id and input")
             input_from_previous = step.get("input_from_previous", {})
             if not isinstance(input_from_previous, dict):
                 raise ValueError("input_from_previous must map target input fields to previous output fields")
@@ -46,10 +50,6 @@ class AgentOrchestrator:
                 raise ValueError("input_from_previous keys and values must be non-empty field names")
             if set(payload) & set(input_from_previous):
                 raise ValueError("Static input cannot overwrite a field mapped from the previous agent")
-            if not isinstance(agent_id, str) or not agent_id.strip():
-                raise ValueError("Each pipeline step requires agent_id and input")
-            if not isinstance(payload, dict):
-                raise ValueError("Each pipeline step requires agent_id and input")
             normalized.append({
                 "agent_id": agent_id,
                 "input": payload,
@@ -67,10 +67,10 @@ class AgentOrchestrator:
     ) -> dict[str, Any]:
         """Execute the supplied agent sequence; successful runs require review.
 
-        Inputs for each stage are explicit. The orchestrator never invents a
-        transformation between agents: callers must provide each stage's
-        contract-valid input. Handoffs contain hashes and run references, not
-        unbounded copies of prompts, outputs, or media.
+        Inputs for each stage are explicit. Optional input_from_previous mappings
+        copy selected fields from the prior agent's validated output into the next
+        agent's input. Handoffs contain hashes and run references, not unbounded
+        copies of prompts, outputs, or media.
         """
         pipeline = self._validate_steps(steps)
         task_id = task_id or str(uuid.uuid4())
