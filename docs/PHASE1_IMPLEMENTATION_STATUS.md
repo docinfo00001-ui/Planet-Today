@@ -153,3 +153,10 @@ A new `src/planet_today/agent_orchestrator.py` module now provides an explicit b
 Acceptance tests were added in `tests/test_agent_orchestrator.py` for successful two-agent execution, durable handoff and review stop, failure propagation, and invalid input rejection.
 
 **Verification boundary:** source and tests are committed on `feat/p1a-supervisor-orchestration`. The GitHub Actions API currently returns no workflow runs for this branch's exact head, so the new tests have NOT been executed in CI and this increment is NOT verified/accepted. Do not mark P1-A complete. The existing base branch's prior Python Tests and Parallel Audit Team PASS do not verify this new commit. The P1-A PR remains draft and unmerged pending exact-head tests, parallel audit, review of any findings, and end-to-end acceptance.
+
+## P1-A verification update — dependency audit remediation (2026-12-22)
+
+- Exact source head `41c9ce295cd0436f44f2564dc35316d713e4e95a`: Python Tests workflow passed (including the full automated test suite, deployment manifest/image checks, and Streamlit startup smoke test). Parallel Audit Team reliability, deployment, and code-quality lanes passed; the security lane failed because the resolved transitive Pillow 13.0.0 was affected by CVE-2026-137940.
+- Remediation committed on this branch: `requirements.txt` now explicitly requires `Pillow>=13.1.0,<14.0`, the first upstream fixed version for CVE-2026-137940.
+- Remediation head: `277131754eb5f818c07eb0e5248bd673fc3af61b`. Exact-head CI and parallel audit rerun are pending; do not mark the remediation verified until they complete.
+- PR #33 remains Draft and unmerged. No production deployment or external publishing is authorized by this work.
