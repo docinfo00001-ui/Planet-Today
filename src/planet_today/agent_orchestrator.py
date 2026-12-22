@@ -72,6 +72,8 @@ class AgentOrchestrator:
         completed_steps: list[dict[str, Any]] = []
         handoff_ids: list[str] = []
         active_handoff_id: str | None = None
+        active_handoff_accepted = False
+        active_agent_id: str | None = None
         previous_agent_id: str | None = None
         previous_run_id: str | None = None
 
@@ -101,6 +103,8 @@ class AgentOrchestrator:
                     self.supervisor.accept_handoff(
                         active_handoff_id, agent_id=agent_id
                     )
+                    active_handoff_accepted = True
+                    active_agent_id = agent_id
 
                 execution = self.executor.execute(agent_id, step["input"])
                 output = execution["output"]
@@ -121,6 +125,8 @@ class AgentOrchestrator:
                         },
                     )
                     active_handoff_id = None
+                    active_handoff_accepted = False
+                    active_agent_id = None
 
                 completed_steps.append({
                     "agent_id": agent_id,
@@ -142,10 +148,10 @@ class AgentOrchestrator:
                 "publication_permitted": False,
             }
         except Exception as exc:
-            if active_handoff_id is not None:
+            if active_handoff_id is not None and active_handoff_accepted:
                 self.supervisor.fail_handoff(
                     active_handoff_id,
-                    agent_id=pipeline[len(completed_steps) + 1]["agent_id"],
+                    agent_id=active_agent_id,
                     reason=type(exc).__name__,
                 )
             else:
