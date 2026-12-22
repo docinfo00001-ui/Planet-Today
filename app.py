@@ -547,13 +547,12 @@ with supervisor_tab:
   {
     "agent_id": "news_research",
     "input": {"story_question": "Summarize the selected news story using attributable evidence."}
-  },
-  {
-    "agent_id": "scriptwriter",
-    "input": {"editorial_decision": "approved"},
-    "input_from_previous": {"approved_research_brief": "sources"}
   }
 ]"""
+    st.caption(
+        "Default is research-only. Add later roles only when their prerequisite editorial "
+        "approvals and source records have actually been completed in the Research Desk."
+    )
     with st.form("supervisor_pipeline_form"):
         pipeline_json = st.text_area(
             "Explicit agent pipeline (JSON)",
