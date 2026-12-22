@@ -28,15 +28,33 @@ class AgentOrchestrator:
         for index, step in enumerate(steps):
             if not isinstance(step, dict):
                 raise ValueError(f"Pipeline step {index} must be an object")
-            if set(step) != {"agent_id", "input"}:
-                raise ValueError("Each pipeline step requires only agent_id and input")
+            allowed_keys = {"agent_id", "input", "input_from_previous"}
+            if not {"agent_id", "input"}.issubset(step) or set(step) - allowed_keys:
+                raise ValueError("Each pipeline step requires agent_id and input; input_from_previous is optional")
             agent_id = step["agent_id"]
             payload = step["input"]
+            input_from_previous = step.get("input_from_previous", {})
+            if not isinstance(input_from_previous, dict):
+                raise ValueError("input_from_previous must map target input fields to previous output fields")
+            if index == 0 and input_from_previous:
+                raise ValueError("The first pipeline step cannot map input from a previous agent")
+            if any(
+                not isinstance(target, str) or not target.strip()
+                or not isinstance(source, str) or not source.strip()
+                for target, source in input_from_previous.items()
+            ):
+                raise ValueError("input_from_previous keys and values must be non-empty field names")
+            if set(payload) & set(input_from_previous):
+                raise ValueError("Static input cannot overwrite a field mapped from the previous agent")
             if not isinstance(agent_id, str) or not agent_id.strip():
                 raise ValueError("Each pipeline step requires agent_id and input")
             if not isinstance(payload, dict):
                 raise ValueError("Each pipeline step requires agent_id and input")
-            normalized.append({"agent_id": agent_id, "input": payload})
+            normalized.append({
+                "agent_id": agent_id,
+                "input": payload,
+                "input_from_previous": input_from_previous,
+            })
         return normalized
 
     def run_pipeline(
@@ -80,8 +98,15 @@ class AgentOrchestrator:
         try:
             for index, step in enumerate(pipeline):
                 agent_id = step["agent_id"]
+                step_input = dict(step["input"])
                 if index:
                     previous = completed_steps[-1]
+                    for target_field, source_field in step["input_from_previous"].items():
+                        if source_field not in previous["output"]:
+                            raise ValueError(
+                                f"Previous agent output is missing mapped field: {source_field}"
+                            )
+                        step_input[target_field] = previous["output"][source_field]
                     handoff = self.supervisor.create_handoff(
                         task_id=task_id,
                         from_agent_id=previous_agent_id,
@@ -93,7 +118,7 @@ class AgentOrchestrator:
                             "to_agent_id": agent_id,
                             "input_sha256": hashlib.sha256(
                                 json.dumps(
-                                    step["input"], sort_keys=True, ensure_ascii=False
+                                    step_input, sort_keys=True, ensure_ascii=False
                                 ).encode("utf-8")
                             ).hexdigest(),
                         },
@@ -106,7 +131,7 @@ class AgentOrchestrator:
                     active_handoff_accepted = True
                     active_agent_id = agent_id
 
-                execution = self.executor.execute(agent_id, step["input"])
+                execution = self.executor.execute(agent_id, step_input)
                 output = execution["output"]
                 output_hash = hashlib.sha256(
                     json.dumps(
@@ -128,8 +153,12 @@ class AgentOrchestrator:
                     active_handoff_accepted = False
                     active_agent_id = None
 
+                input_hash = hashlib.sha256(
+                    json.dumps(step_input, sort_keys=True, ensure_ascii=False).encode("utf-8")
+                ).hexdigest()
                 completed_steps.append({
                     "agent_id": agent_id,
+                    "input_sha256": input_hash,
                     "run_id": execution["run_id"],
                     "status": execution["status"],
                     "output": output,
