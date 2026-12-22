@@ -1,0 +1,155 @@
+"""Bounded multi-agent pipeline orchestration with durable Supervisor handoffs.
+
+The orchestrator coordinates already-defined agent contracts. It does not grant
+new tool permissions, approve editorial work, or perform external side effects.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import uuid
+from typing import Any
+
+from planet_today.task_manager import Task
+
+
+class AgentOrchestrator:
+    """Run an explicit sequence of agents and stop at human review."""
+
+    def __init__(self, supervisor, executor):
+        self.supervisor = supervisor
+        self.executor = executor
+
+    @staticmethod
+    def _validate_steps(steps: Any) -> list[dict[str, Any]]:
+        if not isinstance(steps, list) or not steps:
+            raise ValueError("A pipeline requires at least one agent step")
+        normalized = []
+        for index, step in enumerate(steps):
+            if not isinstance(step, dict):
+                raise ValueError(f"Pipeline step {index} must be an object")
+            if set(step) != {"agent_id", "input"}:
+                raise ValueError("Each pipeline step requires only agent_id and input")
+            agent_id = step["agent_id"]
+            payload = step["input"]
+            if not isinstance(agent_id, str) or not agent_id.strip():
+                raise ValueError("Each pipeline step requires agent_id and input")
+            if not isinstance(payload, dict):
+                raise ValueError("Each pipeline step requires agent_id and input")
+            normalized.append({"agent_id": agent_id, "input": payload})
+        return normalized
+
+    def run_pipeline(
+        self,
+        *,
+        title: str,
+        steps: list[dict[str, Any]],
+        task_id: str | None = None,
+        task_type: str = "NEWSROOM",
+    ) -> dict[str, Any]:
+        """Execute the supplied agent sequence; successful runs require review.
+
+        Inputs for each stage are explicit. The orchestrator never invents a
+        transformation between agents: callers must provide each stage's
+        contract-valid input. Handoffs contain hashes and run references, not
+        unbounded copies of prompts, outputs, or media.
+        """
+        pipeline = self._validate_steps(steps)
+        task_id = task_id or str(uuid.uuid4())
+        task = Task(task_id, title)
+        # Fail before creating a task if any requested agent is unknown/disabled.
+        for step in pipeline:
+            agent = self.supervisor.registry.get(step["agent_id"])
+            if not agent.enabled:
+                raise PermissionError(f"Pipeline agent is disabled: {step['agent_id']}")
+
+        self.supervisor.create_task(
+            task, task_type=task_type, assigned_agent_id=pipeline[0]["agent_id"]
+        )
+        for state in ("PLANNED", "READY", "RUNNING"):
+            self.supervisor.transition_task(task, state)
+
+        completed_steps: list[dict[str, Any]] = []
+        handoff_ids: list[str] = []
+        active_handoff_id: str | None = None
+        previous_agent_id: str | None = None
+        previous_run_id: str | None = None
+
+        try:
+            for index, step in enumerate(pipeline):
+                agent_id = step["agent_id"]
+                if index:
+                    previous = completed_steps[-1]
+                    handoff = self.supervisor.create_handoff(
+                        task_id=task_id,
+                        from_agent_id=previous_agent_id,
+                        to_agent_id=agent_id,
+                        idempotency_key=f"{task_id}:{index}:{previous_run_id}",
+                        payload={
+                            "from_run_id": previous_run_id,
+                            "from_output_sha256": previous["output_sha256"],
+                            "to_agent_id": agent_id,
+                            "input_sha256": hashlib.sha256(
+                                json.dumps(
+                                    step["input"], sort_keys=True, ensure_ascii=False
+                                ).encode("utf-8")
+                            ).hexdigest(),
+                        },
+                    )
+                    active_handoff_id = handoff["handoff_id"]
+                    handoff_ids.append(active_handoff_id)
+                    self.supervisor.accept_handoff(
+                        active_handoff_id, agent_id=agent_id
+                    )
+
+                execution = self.executor.execute(agent_id, step["input"])
+                output = execution["output"]
+                output_hash = hashlib.sha256(
+                    json.dumps(
+                        output, sort_keys=True, ensure_ascii=False
+                    ).encode("utf-8")
+                ).hexdigest()
+
+                if active_handoff_id is not None:
+                    self.supervisor.complete_handoff(
+                        active_handoff_id,
+                        agent_id=agent_id,
+                        result={
+                            "run_id": execution["run_id"],
+                            "output_sha256": output_hash,
+                            "status": "AGENT_STEP_COMPLETED",
+                        },
+                    )
+                    active_handoff_id = None
+
+                completed_steps.append({
+                    "agent_id": agent_id,
+                    "run_id": execution["run_id"],
+                    "status": execution["status"],
+                    "output": output,
+                    "output_sha256": output_hash,
+                })
+                previous_agent_id = agent_id
+                previous_run_id = execution["run_id"]
+
+            self.supervisor.transition_task(task, "REVIEW_REQUIRED")
+            return {
+                "task_id": task_id,
+                "status": "REVIEW_REQUIRED",
+                "steps": completed_steps,
+                "handoff_ids": handoff_ids,
+                "owner_review_required": True,
+                "publication_permitted": False,
+            }
+        except Exception as exc:
+            if active_handoff_id is not None:
+                self.supervisor.fail_handoff(
+                    active_handoff_id,
+                    agent_id=pipeline[len(completed_steps) + 1]["agent_id"],
+                    reason=type(exc).__name__,
+                )
+            else:
+                current_status = self.supervisor.get_task_status(task_id)
+                if current_status == "RUNNING":
+                    self.supervisor.transition_task(task, "FAILED")
+            raise
