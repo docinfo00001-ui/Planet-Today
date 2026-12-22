@@ -1,0 +1,58 @@
+name: Voice runtime image build
+
+on:
+  pull_request:
+    branches: [integration/production-readiness-all-stages]
+    paths:
+      - "Dockerfile.voice"
+      - "Dockerfile.voice.cpu"
+      - "requirements-voice.txt"
+      - "requirements-voice-cpu.txt"
+      - "docker-compose.yml"
+      - "src/planet_today/voice_provider.py"
+      - "src/planet_today/production_pipeline.py"
+      - "src/planet_today/newsroom_workflow.py"
+      - "scripts/runtime_worker.py"
+      - "scripts/runtime_worker_healthcheck.py"
+      - "docs/VOICE_CPU_GPU_RUNTIME.md"
+      - "requirements.txt"
+      - "pyproject.toml"
+      - ".github/workflows/voice-runtime-build.yml"
+      - "src/planet_today/maya_tts.py"
+      - "src/planet_today/voice_profiles.py"
+      - "scripts/verify_maya_runtime.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: voice-runtime-build-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  voice-runtime-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Build the pinned CUDA voice-worker image
+        run: docker build --file Dockerfile.voice --tag planet-today:voice-ci .
+      - name: Smoke-test Maya, PyTorch, WAV and FFmpeg runtime without model download
+        run: |
+          docker run --rm --entrypoint python planet-today:voice-ci -c "import maya3, maya3.hub, torch, soundfile; assert callable(maya3.hub.resolve); import planet_today.maya_tts, planet_today.voice_profiles; print('Maya package, PyTorch, soundfile and Planet Today voice adapter imports: PASS')"
+          docker run --rm --entrypoint python planet-today:voice-ci scripts/verify_maya_runtime.py
+          docker run --rm --entrypoint ffmpeg planet-today:voice-ci -version
+
+  cpu-voice-runtime-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Build CPU-only voice worker image
+        run: docker build --file Dockerfile.voice.cpu --tag planet-today:voice-cpu-ci .
+      - name: Smoke-test CPU TTS dependencies and routing
+        run: |
+          docker run --rm --entrypoint python planet-today:voice-cpu-ci -c "import torch, TTS, parler_tts, transformers, soundfile; from planet_today.voice_provider import resolve_voice_execution_mode; assert resolve_voice_execution_mode('cpu') == 'cpu'; print('CPU TTS dependencies and forced CPU routing: PASS')"

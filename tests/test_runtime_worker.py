@@ -304,8 +304,8 @@ def test_production_scheduler_enqueues_only_approved_parity_reviewed_scripts(tmp
     assert first[0]["created"] is True
     assert again[0]["created"] is False
     task = store.get(first[0]["task_id"])
-    assert task["task_type"] == "produce_approved_script"
-    assert task["payload"] == {"draft_id": draft_id}
+    assert task["task_type"] == "produce_approved_script_cpu"
+    assert task["payload"] == {"draft_id": draft_id, "voice_mode": "cpu"}
 
 
 def test_production_worker_rechecks_approval_and_never_publishes(tmp_path, monkeypatch):
@@ -364,7 +364,8 @@ def test_production_scheduler_can_target_only_the_selected_draft(tmp_path):
 
     assert len(queued) == 1
     task = store.get(queued[0]["task_id"])
-    assert task["payload"] == {"draft_id": selected_draft_id}
+    assert task["task_type"] == "produce_approved_script_cpu"
+    assert task["payload"] == {"draft_id": selected_draft_id, "voice_mode": "cpu"}
     assert store.health(now=200)["task_counts"]["PENDING"] == 1
 
 

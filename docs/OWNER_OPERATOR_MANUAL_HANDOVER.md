@@ -14,7 +14,7 @@ This checklist contains only actions that require the owner's Google/YouTube ide
 
 ## Real TTS and bilingual production
 
-- [ ] Provide a dedicated Linux runtime for the official Maya 2 Native `maya3` engine. Upstream currently documents Python 3.10–3.12, an NVIDIA GPU with CUDA 12.8-compatible driver and at least 8 GB VRAM. Start with `max_seats=1`; the published single-seat peak is about 9.2 GB plus CUDA context, so 12 GB or more is a safer target. The standard Planet Today Docker image intentionally does not download model weights or install the large GPU dependency stack. Important architecture note: the current application adapter loads Maya in-process (`Maya3TTS.from_pretrained`); a separate GPU machine/service is not yet connected to the app. Therefore install the engine in the actual GPU-enabled runtime that executes the Planet Today app, or treat a separate GPU server as blocked until a remote TTS client/endpoint adapter is implemented and tested. Installing Maya in an unrelated host environment will not make the Dockerized app able to use it.
+- [ ] Provision/authorize a dedicated Linux runtime host for the official Maya 2 Native `maya3` engine. Upstream documents Python 3.10–3.12, a CUDA 12.8-compatible NVIDIA driver, a 9.2 GB single-seat loading peak plus approximately 0.5 GB CUDA context; require at least 10 GB VRAM and prefer 12 GB or more. Repository-side integration is now implemented in `Dockerfile.voice` and the Compose `runtime-worker` GPU reservation; the actual host is still not provisioned or live-verified. The earlier note below saying a separate GPU runtime was not connected is superseded by the 2026-12-20 voice runtime update.
 - [ ] Install the official engine in a dedicated compatible environment (keep its CUDA/PyTorch stack isolated from the lightweight newsroom image):
   ```bash
   git clone https://github.com/MayaResearch/maya2-native maya3
@@ -101,3 +101,41 @@ This checklist contains only actions that require the owner's Google/YouTube ide
 - PR #23 remains OPEN/DRAFT/UNMERGED. No production deployment, OAuth consent, YouTube upload or publication has occurred.
 - These checks do not prove live Maya inference, human bilingual audio/media/rights acceptance, real-host operations, off-site restore/alerts/rollback, OAuth/channel identity, Analytics or launch approval.
 - The final production audit records additional newsroom task handlers, centralized scheduling/monitoring and live restart/retry validation as outstanding engineering/operational acceptance. Do not treat Gate 1 as closed yet.
+
+
+## Superseding bilingual voice runtime update — 2026-12-20
+
+The earlier note above saying a separate GPU machine/service was not connected is superseded by the current voice-engineering branch. The repository now defines a dedicated CUDA runtime image for the durable runtime-worker, reserves an NVIDIA GPU in Compose, persists the Hugging Face model cache, and connects the in-process Maya adapter to the existing bilingual production-preview path.
+
+- The newsroom UI stays CPU-only. The runtime-worker uses Dockerfile.voice and the pinned open-source Maya 2 Native engine. It requires a Linux host with NVIDIA Container Toolkit, a CUDA 12.8-compatible driver and at least 10 GiB VRAM; 12 GiB or more is recommended because the upstream single-seat model loading peak is about 9.2 GiB plus approximately 0.5 GiB CUDA context.
+- The first actual inference downloads the model and supporting weights into the persistent voice_model_cache volume. The model is not downloaded during the normal CPU image build. No paid hosted API or eSpeak fallback is used.
+- Defaults are Siddhant for English and Jahnavi for Bangla. They are provisional and must not be described as final accent-approved voices. Override them through PLANET_TODAY_TTS_VOICE_EN and PLANET_TODAY_TTS_VOICE_BN in the host environment.
+- After the host and repository branch are approved/deployed, run:
+  ~~~bash
+  docker compose config --quiet
+  docker compose up -d --build
+  docker compose exec runtime-worker python scripts/verify_maya_runtime.py
+  ~~~
+- Only after confirming the compatible GPU and accepting the model download, explicitly run:
+  ~~~bash
+  docker compose exec runtime-worker python scripts/verify_maya_runtime.py --run-inference
+  docker compose exec runtime-worker python scripts/generate_maya_voice_auditions.py --output-dir /data/outputs/voice-auditions
+  docker compose cp runtime-worker:/data/outputs/voice-auditions/planet-today-voice-auditions.zip ./planet-today-voice-auditions.zip
+  ~~~
+- The audition bundle contains six shortlisted voices in each language (12 WAV files) and a hash-bound manifest. Listen to every sample. Confirm standard Bangladeshi TV-news pronunciation and Modern RP/BBC-style British English separately; the upstream training-language roster does not guarantee either accent.
+- After choosing each language's voice, generate a real approved newsroom script pair and listen to the complete audio. Check pronunciation, names, places, dates, numbers, technical terms, pacing, intonation, exact script fidelity and English/Bangla semantic parity. Reject and regenerate any failed sample.
+- The adapter now rejects empty, silent, too-short, non-finite, non-mono, non-24 kHz or out-of-range audio; it writes WAV files atomically and records script/audio SHA-256 plus duration/RMS/peak measurements. These are technical checks, not a substitute for listening.
+- Current branch verification still needs exact-head CI, CUDA image build on the target host, live inference and owner listening approval. No audio is uploaded or published by these commands. Final video and public release still require separate explicit approval.
+
+Full technical instructions and current evidence boundaries are in docs/VOICE_OPERATIONS.md.
+
+## Voice audition UI and owner review — 2026-12-20
+
+The private newsroom includes a **5 · Voice lab** tab. Once the approved GPU worker is online, the owner can queue the 12-sample audition pack from an Android browser, listen to each WAV in the app, and download the ZIP. This avoids requiring command-line access on the owner's phone. Before the persistent host is ready, a temporary Free-only audition is also available through [the Colab voice-audition notebook](https://colab.research.google.com/github/docinfo00001-ui/Planet-Today/blob/feat/p2-voice-pipeline-completion/notebooks/Planet_Today_Free_Voice_Audition_Colab.ipynb); it must stop if no free GPU with at least 10 GiB is offered and must never upgrade to paid compute.
+
+The UI action queues a durable task; the dedicated GPU worker generates the samples and stores them on the shared persistent data volume. The app serves only files under the voice-audition directory. The task never changes the final production voice profile and never publishes. After listening, the owner tells MAC which English and Bangla voice IDs to configure; the exact production voice choice remains a separate owner acceptance.
+
+
+## Preserve prior voice-direction approval — 2026-12-20
+
+The owner marked the overall Planet Today voice direction APPROVED/PASSED on 2026-12-14. The examples previously shown were published Maya 2 Native reference samples: Siddhant (English) and Jahnavi (Bangla), not Planet Today-generated production audio. Preserve that direction and keep those two as starting defaults; do not ask the owner to re-approve the general direction. The specific production voice IDs and generated audio artifact were not explicitly approved as final, so actual Planet Today inference must still be listened to for Bangladeshi pronunciation, British-English accent, naturalness, script fidelity and complete audio quality.

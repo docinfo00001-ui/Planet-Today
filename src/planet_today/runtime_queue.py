@@ -7,7 +7,7 @@ import uuid
 import threading
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 class RuntimeTaskStore:
     def __init__(self, database_path: str | Path):
@@ -74,9 +74,12 @@ class RuntimeTaskStore:
             db.commit()
             return {"task_id": task_id, "created": True, "status": "PENDING"}
 
-    def claim_next(self, worker_id: str, *, now: float, lease_seconds: int = 300) -> dict | None:
+    def claim_next(self, worker_id: str, *, now: float, lease_seconds: int = 300,
+                   task_types: set[str] | None = None) -> dict | None:
         if not worker_id.strip() or lease_seconds < 1:
             raise ValueError("worker_id and positive lease_seconds are required")
+        if task_types is not None and not all(isinstance(item, str) and item.strip() for item in task_types):
+            raise ValueError("task_types must contain non-empty task names")
         with self._db() as db:
             db.execute("BEGIN IMMEDIATE")
             db.execute("""UPDATE runtime_tasks
@@ -85,9 +88,19 @@ class RuntimeTaskStore:
                     last_error=COALESCE(last_error,'Worker lease expired'),
                     available_at=?, updated_at=?
                 WHERE status='RUNNING' AND lease_until <= ?""", (now,now,now))
-            row = db.execute("""SELECT * FROM runtime_tasks
-                WHERE status IN ('PENDING','RETRY') AND available_at <= ?
-                ORDER BY created_at, task_id LIMIT 1""", (now,)).fetchone()
+            query = """SELECT * FROM runtime_tasks
+                WHERE status IN ('PENDING','RETRY') AND available_at <= ?"""
+            parameters: list[Any] = [now]
+            if task_types is not None:
+                allowed = sorted(task_types)
+                if not allowed:
+                    db.commit()
+                    return None
+                placeholders = ",".join("?" for _ in allowed)
+                query += f" AND task_type IN ({placeholders})"
+                parameters.extend(allowed)
+            query += " ORDER BY created_at, task_id LIMIT 1"
+            row = db.execute(query, parameters).fetchone()
             if row is None:
                 db.commit()
                 return None
@@ -156,6 +169,43 @@ class RuntimeTaskStore:
             result["result"] = json.loads(raw_result) if raw_result else None
             return result
 
+    def enqueue_once(self, scope_prefix: str, idempotency_key: str, task_type: str,
+                     payload: dict[str, Any], *, now: float,
+                     max_attempts: int = 3) -> dict:
+        """Atomically allow only one task for a logical scope, even if routing changes."""
+        if not scope_prefix.strip() or not idempotency_key.strip() or not task_type.strip():
+            raise ValueError("scope_prefix, idempotency_key and task_type are required")
+        if max_attempts < 1:
+            raise ValueError("max_attempts must be at least 1")
+        payload_json = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+        with self._db() as db:
+            db.execute("BEGIN IMMEDIATE")
+            existing = db.execute(
+                """SELECT task_id,status,task_type,payload_json FROM runtime_tasks
+                   WHERE substr(idempotency_key,1,?)=?
+                   ORDER BY created_at,task_id LIMIT 1""",
+                (len(scope_prefix), scope_prefix),
+            ).fetchone()
+            if existing:
+                db.commit()
+                return {
+                    "task_id": existing["task_id"],
+                    "created": False,
+                    "status": existing["status"],
+                    "task_type": existing["task_type"],
+                    "payload": json.loads(existing["payload_json"]),
+                }
+            task_id = str(uuid.uuid4())
+            db.execute(
+                """INSERT INTO runtime_tasks
+                   (task_id,idempotency_key,task_type,payload_json,status,attempts,max_attempts,
+                    available_at,created_at,updated_at)
+                   VALUES (?,?,?,?, 'PENDING',0,?,?,?,?)""",
+                (task_id,idempotency_key,task_type,payload_json,max_attempts,now,now,now),
+            )
+            db.commit()
+            return {"task_id": task_id, "created": True, "status": "PENDING"}
+
     def health(self, *, now: float | None = None) -> dict:
         """Report degraded queue states instead of hiding failed/expired work."""
         now = time.time() if now is None else now
@@ -185,7 +235,10 @@ class RuntimeTaskStore:
 class RuntimeWorker:
     """One-shot worker. Call run_once from a supervised scheduler/process."""
     def __init__(self, store: RuntimeTaskStore, worker_id: str, handlers: dict[str, Any],
-                 *, lease_seconds: int = 300, retry_delay_seconds: int = 30):
+                 *, lease_seconds: int = 300, retry_delay_seconds: int = 30,
+                 heartbeat_interval_seconds: float | None = None,
+                 heartbeat_callback: Callable[[], None] | None = None,
+                 allowed_task_types: set[str] | None = None):
         if not worker_id.strip():
             raise ValueError("worker_id is required")
         self.store=store
@@ -193,9 +246,19 @@ class RuntimeWorker:
         self.handlers=handlers
         self.lease_seconds=lease_seconds
         self.retry_delay_seconds=retry_delay_seconds
+        self.heartbeat_interval_seconds = (
+            max(0.1, lease_seconds / 3)
+            if heartbeat_interval_seconds is None
+            else max(0.01, float(heartbeat_interval_seconds))
+        )
+        self.heartbeat_callback = heartbeat_callback
+        self.allowed_task_types = set(allowed_task_types) if allowed_task_types is not None else None
 
     def run_once(self, *, now: float) -> dict:
-        task=self.store.claim_next(self.worker_id,now=now,lease_seconds=self.lease_seconds)
+        task=self.store.claim_next(
+            self.worker_id, now=now, lease_seconds=self.lease_seconds,
+            task_types=self.allowed_task_types,
+        )
         if task is None:
             return {"status":"IDLE"}
         handler=self.handlers.get(task["task_type"])
@@ -215,7 +278,7 @@ class RuntimeWorker:
             return now + (time.monotonic() - started_monotonic)
 
         def keep_lease_alive():
-            interval = max(0.1, self.lease_seconds / 3)
+            interval = self.heartbeat_interval_seconds
             while not stop_heartbeat.wait(interval):
                 current_time = lease_now()
                 try:
@@ -228,6 +291,12 @@ class RuntimeWorker:
                 if not renewed:
                     lease_lost.set()
                     return
+                if self.heartbeat_callback is not None:
+                    try:
+                        self.heartbeat_callback()
+                    except Exception:
+                        # A status-file failure must not invalidate a renewed task lease.
+                        pass
 
         heartbeat = threading.Thread(
             target=keep_lease_alive, name=f"lease-{task['task_id'][:8]}", daemon=True

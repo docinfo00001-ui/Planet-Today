@@ -23,12 +23,13 @@ from planet_today.source_registry import (
 )
 from planet_today.production_ui import collect_review_artifacts, should_offer_retry
 from planet_today.runtime_queue import RuntimeTaskStore
-from scripts.runtime_worker import enqueue_approved_production_tasks
+from scripts.runtime_worker import enqueue_approved_production_tasks, enqueue_voice_audition_task
+from scripts.runtime_worker_healthcheck import read_voice_worker_status
 
 st.set_page_config(page_title="Planet Today Newsroom", page_icon="🌍", layout="wide")
 st.title("🌍 Planet Today")
 st.caption("The World. Today. Tomorrow.  |  Bilingual AI Newsroom — Private Beta")
-st.info("AI outputs are drafts. Approved scripts can generate review-only bilingual MP4 previews when the Maya 2 Native runtime is available. Human editorial approval is mandatory; this app never auto-publishes to YouTube.")
+st.info("AI outputs are drafts. Approved bilingual scripts can generate review-only MP4 previews using Auto (GPU when ready, otherwise CPU), GPU-only Maya, or CPU-only local TTS. Human editorial approval is mandatory; this app never auto-publishes to YouTube.")
 
 def secret_value(name: str) -> str:
     value = os.environ.get(name, "")
@@ -73,7 +74,7 @@ if runtime_health["status"] == "DEGRADED":
 else:
     st.sidebar.caption("No terminal failures or expired worker leases detected.")
 
-sources_tab, newsroom_tab, drafts_tab, production_tab = st.tabs(["1 · Sources", "2 · Research desk", "3 · Script review", "4 · Production studio"])
+sources_tab, newsroom_tab, drafts_tab, production_tab, voice_tab = st.tabs(["1 · Sources", "2 · Research desk", "3 · Script review", "4 · Production studio", "5 · Voice lab"])
 
 with sources_tab:
     st.subheader("Reviewed RSS sources")
@@ -432,6 +433,33 @@ with drafts_tab:
 with production_tab:
     st.subheader("Day 1–12 · Single production workflow")
     st.caption("Approved research + selected story + approved bilingual script + Day 8 parity sign-off → visuals → voice → MP4 → technical QC. This workflow never publishes.")
+    voice_mode_label = st.selectbox(
+        "Voice execution mode",
+        ["Auto · GPU if ready, otherwise CPU", "GPU only · Maya", "CPU only · Free local models"],
+        index=0,
+        key="production_voice_execution_mode",
+    )
+    voice_mode = {
+        "Auto · GPU if ready, otherwise CPU": "auto",
+        "GPU only · Maya": "gpu",
+        "CPU only · Free local models": "cpu",
+    }[voice_mode_label]
+    st.caption(
+        "Auto routes to the GPU worker only when its live heartbeat is healthy; "
+        "otherwise the CPU worker receives the task. CPU inference can be slower and needs sufficient RAM."
+    )
+    gpu_status = read_voice_worker_status(os.environ.get(
+        "PLANET_TODAY_GPU_WORKER_HEARTBEAT", "/data/runtime-worker-gpu-heartbeat.json"
+    ))
+    cpu_status = read_voice_worker_status(os.environ.get(
+        "PLANET_TODAY_CPU_WORKER_HEARTBEAT", "/data/runtime-worker-cpu-heartbeat.json"
+    ))
+    if voice_mode == "gpu" and not gpu_status["ready"]:
+        st.warning("GPU-only selected, but the GPU worker is not healthy. The task will wait in the GPU queue.")
+    elif voice_mode == "cpu" and not cpu_status["ready"]:
+        st.warning("CPU-only selected, but the CPU worker is not healthy. The task will wait in the CPU queue.")
+    elif voice_mode == "auto" and not gpu_status["ready"] and not cpu_status["ready"]:
+        st.warning("No healthy voice worker is reporting yet. Auto will queue to CPU and wait for its worker.")
     approved_drafts = [d for d in list_ai_script_drafts(db) if d["status"] == "APPROVED_FOR_PRODUCTION"]
     if not approved_drafts:
         st.info("No script is approved for production. Complete research approval, editorial selection, bilingual fact-parity review, and script approval first.")
@@ -457,12 +485,14 @@ with production_tab:
                     draft_id=chosen["draft_id"],
                     retry=is_retry,
                     previous_task_id=previous_task_ids[-1] if is_retry and previous_task_ids else None,
+                    voice_mode=voice_mode,
                 )
                 st.session_state["last_production_workflow"] = {
                     "draft_id": chosen["draft_id"],
                     "status": "QUEUED" if queued else "ALREADY_QUEUED_OR_BLOCKED",
                     "publication_status": "NOT_PUBLISHED",
                     "owner_approval_required": True,
+                    "voice_mode": queued[0].get("voice_mode", voice_mode) if queued else voice_mode,
                     "task_ids": [item["task_id"] for item in queued],
                 }
                 st.session_state["last_production_draft_id"] = chosen["draft_id"]
@@ -517,6 +547,135 @@ with production_tab:
             st.info("No downloadable media artifacts are available yet. Check the blocker details above.")
         st.warning("Owner approval is still required. Public upload/publishing is disabled; QC PASS does not publish content.")
 
+
+with voice_tab:
+    st.subheader("Bilingual voice audition lab")
+    st.caption(
+        "Generate 12 review-only Maya voice samples: six English and six Bangla candidates. "
+        "This audition pack is GPU-only; the main production workflow separately supports CPU fallback."
+    )
+    st.info(
+        "This requires the NVIDIA CUDA voice-worker to be online. Accent quality is not "
+        "automatically approved, and these samples are never published."
+    )
+    voice_worker_status = read_voice_worker_status(
+        os.environ.get(
+            "PLANET_TODAY_GPU_WORKER_HEARTBEAT",
+            "/data/runtime-worker-gpu-heartbeat.json",
+        )
+    )
+    cpu_worker_status = read_voice_worker_status(
+        os.environ.get(
+            "PLANET_TODAY_CPU_WORKER_HEARTBEAT",
+            "/data/runtime-worker-cpu-heartbeat.json",
+        )
+    )
+    voice_worker_ready = voice_worker_status["ready"]
+    if voice_worker_ready:
+        st.success(
+            f"GPU/Maya voice worker ready · heartbeat {voice_worker_status['age_seconds']}s ago"
+        )
+    elif cpu_worker_status["ready"]:
+        st.info(
+            f"CPU voice worker ready · heartbeat {cpu_worker_status['age_seconds']}s ago. "
+            "Auto production mode will use CPU. Maya audition samples remain GPU-only."
+        )
+    else:
+        st.warning(
+            "Neither voice worker has a fresh healthy heartbeat. Production tasks will remain queued "
+            "until the selected CPU/GPU runtime is healthy."
+        )
+    previous_voice_task_id = st.session_state.get("last_voice_audition_task_id")
+    previous_voice_task = runtime_store.get(previous_voice_task_id) if previous_voice_task_id else None
+    voice_task_active = bool(
+        previous_voice_task
+        and previous_voice_task["status"] in {"PENDING", "RUNNING", "RETRY"}
+    )
+    if st.button(
+        "Generate 12 voice audition samples",
+        type="primary",
+        key="generate_voice_auditions",
+        disabled=voice_task_active or not voice_worker_ready,
+    ):
+        queued = enqueue_voice_audition_task(
+            runtime_store,
+            now=datetime.now(timezone.utc).timestamp(),
+            request_id=uuid4().hex,
+        )
+        st.session_state["last_voice_audition_task_id"] = queued["task_id"]
+        st.rerun()
+
+    if previous_voice_task:
+        st.write(
+            f"**Audition task:** {previous_voice_task['task_id']} · "
+            f"**Queue status:** {previous_voice_task['status']}"
+        )
+        if previous_voice_task["status"] in {"PENDING", "RUNNING", "RETRY"}:
+            st.info("The GPU worker is generating the voice samples. Refresh this page to check progress.")
+        elif previous_voice_task["status"] == "FAILED":
+            st.error(f"Voice audition task failed: {previous_voice_task.get('last_error')}")
+        elif previous_voice_task["status"] == "COMPLETED":
+            audition = previous_voice_task.get("result") or {}
+            if audition.get("status") != "VOICE_AUDITION_READY":
+                st.error("The worker completed without a valid voice audition result.")
+            else:
+                st.success(
+                    f"{audition.get('candidate_count', 0)} review-only voice samples are ready."
+                )
+                st.caption(
+                    f"Review: {audition.get('review_status')} · "
+                    f"Publication: {audition.get('publication_status')}"
+                )
+                audition_root = (
+                    Path(os.environ.get("PLANET_TODAY_OUTPUT_DIR", "outputs/production"))
+                    / "voice-auditions"
+                ).resolve()
+
+                def safe_audition_file(raw_path):
+                    candidate = Path(str(raw_path)).resolve()
+                    if audition_root not in candidate.parents or not candidate.is_file():
+                        return None
+                    return candidate
+
+                archive = safe_audition_file(audition.get("archive_path", ""))
+                if archive:
+                    st.download_button(
+                        "Download all 12 WAV samples + manifest (ZIP)",
+                        data=archive.read_bytes(),
+                        file_name="planet-today-voice-auditions.zip",
+                        mime="application/zip",
+                        key=f"voice_audition_zip_{previous_voice_task_id}",
+                    )
+                else:
+                    st.warning("The ZIP bundle is missing or outside the approved voice-audition folder.")
+
+                for language, label in (("en", "English voice candidates"), ("bn", "Bangla voice candidates")):
+                    st.markdown(f"**{label}**")
+                    candidates = audition.get("outputs", {}).get(language, {})
+                    for voice, item in candidates.items():
+                        audio_path = safe_audition_file(item.get("path", ""))
+                        with st.expander(
+                            f"{voice} · {item.get('duration_seconds', 0)} sec",
+                            expanded=False,
+                        ):
+                            if audio_path:
+                                st.audio(audio_path.read_bytes(), format="audio/wav")
+                                st.caption(
+                                    f"SHA-256: {item.get('audio_sha256')} · "
+                                    f"Technical checks passed; human listening still required."
+                                )
+                            else:
+                                st.error("This voice sample file is missing or outside the approved folder.")
+
+                st.warning(
+                    "Your overall voice direction was previously approved. Siddhant (English) and "
+                    "Jahnavi (Bangla) remain the starting defaults. Listen to the actual "
+                    "Planet Today samples to verify pronunciation, accent and script fidelity; "
+                    "tell MAC only if you prefer a different candidate. No sample is published."
+                )
+        if st.button("Refresh voice audition status", key="refresh_voice_audition"):
+            st.rerun()
+
 st.divider()
-st.caption("Private beta · audio/video previews require a compatible Maya 2 Native runtime. No automatic YouTube upload or scheduled publishing is enabled. Production durability and 24/7 operation require the secured Docker host, persistent volumes, off-site backups and monitoring described in the runbook.")
+st.caption("Private beta · voice production supports Auto GPU→CPU, GPU-only Maya, and CPU-only local models. No automatic YouTube upload or scheduled publishing is enabled. Production durability and 24/7 operation require the secured Docker host, persistent volumes, off-site backups and monitoring described in the runbook.")
 db.close()
