@@ -78,7 +78,7 @@ def test_single_workflow_builds_and_qc_checks_both_mp4s_with_test_tts(tmp_path):
     class TestEngine:
         def generate(self, text, *, lang, voice, normalize):
             assert text.strip() and lang in {"en", "bn"} and voice and normalize
-            return [0.0] * 24000
+            return [0.05] * 24000
 
     db, draft_id = _approved_draft()
     result = run_approved_newsroom_workflow(
@@ -127,7 +127,7 @@ def test_single_workflow_fails_closed_on_unexpected_language_exception(tmp_path,
 
     class TestEngine:
         def generate(self, text, *, lang, voice, normalize):
-            return [0.0] * 24000
+            return [0.05] * 24000
 
     real_assemble = workflow.assemble_video
 
@@ -154,7 +154,7 @@ def test_single_workflow_converts_unexpected_tts_engine_error_into_language_bloc
         def generate(self, text, *, lang, voice, normalize):
             if lang == "bn":
                 raise KeyError("voice configuration missing")
-            return [0.0] * 24000
+            return [0.05] * 24000
 
     db, draft_id = _approved_draft()
     result = run_approved_newsroom_workflow(

@@ -55,6 +55,9 @@ Automation must not publish unverified or unchecked material. A human approval g
 ## Repository map
 
 - docs/ — plans, architecture, decisions, and execution records
+- [Security policy](SECURITY.md) — responsible vulnerability reporting
+- [Contributing](CONTRIBUTING.md) — contribution and review expectations
+- [Code of Conduct](CODE_OF_CONDUCT.md) — community standards
 - src/ — application source code
 - tests/ — automated tests
 - data/ — local data placeholder; do not commit secrets or private datasets
@@ -71,7 +74,7 @@ Automation must not publish unverified or unchecked material. A human approval g
 
 ## Current project status — 2026-12-16
 
-**Release candidate:** Days 1–18 are consolidated in [PR #23](https://github.com/docinfo00001-ui/Planet-Today/pull/23). PR #23 is open, draft, and unmerged. The verified P0 CI fix is commit `cd1091252133ef250620ac7eccc8dd4f2c21bc0f`; Python Tests push run `49896828976` and Parallel Audit Team push run `49896828951` passed on that exact commit. The Docker Hub 401 pull failure was fixed by switching to the official Python image mirrored on Amazon ECR Public. These checks verify the tested commit only; they do not establish live newsroom editorial acceptance, production deployment, YouTube authorization, or launch approval. The live newsroom AI E2E workflow is also configured to run on pushes to this integration branch so that the live feed-to-analysis check is not restricted to the default branch.
+**Release candidate:** Days 1–18 are consolidated in [PR #23](https://github.com/docinfo00001-ui/Planet-Today/pull/23), which remains open, Draft, and unmerged. P1 (#26) and P2 (#28) runtime integration are merged into the integration branch. Exact integrated head `40b395f27d252b6c1394a4f8aed4727884cb6edd` passed Python Tests run [50689623592](https://github.com/docinfo00001-ui/Planet-Today/actions/runs/50689623592): **277 tests passed**, Docker Compose validation, production image build, package/worker import smoke tests, and Streamlit health smoke test. Parallel Audit Team run [50689623560](https://github.com/docinfo00001-ui/Planet-Today/actions/runs/50689623560) passed all five lanes. A separate security-hardening PR [#29](https://github.com/docinfo00001-ui/Planet-Today/pull/29) is open as Draft; its exact-head CI is running and its Groq secret-auth job was correctly skipped on the pull-request event. These CI checks do not establish live newsroom editorial acceptance, production deployment, YouTube authorization, or launch approval.
 
 **P1 newsroom integration:** The review-gated application path connects reviewed feed collection, research briefs, human claim/evidence assessment, editorial selection, bilingual AI script drafting, parity attestation, production preview, captions, MP4 assembly and technical QC. Automated tests exercise the bilingual media path with deterministic test TTS and FFmpeg/ffprobe. The live AI workflow separately verifies HTTPS feed ingestion and source-traced model analysis; AI output remains an unverified draft. No automated test may manufacture editorial approval or treat RSS metadata as proof of truth.
 
@@ -101,6 +104,8 @@ Automation must not publish unverified or unchecked material. A human approval g
 - Final 18-stage production audit: `docs/FINAL_PRODUCTION_HANDOVER_AUDIT.md`
 - Owner/operator manual handover: `docs/OWNER_OPERATOR_MANUAL_HANDOVER.md`
 - Production operations runbook: `docs/PRODUCTION_OPERATIONS_RUNBOOK.md`
+- Bilingual voice generation workflow: `docs/VOICE_GENERATION_WORKFLOW.md`
+- Bilingual voice implementation PR: [PR #31](https://github.com/docinfo00001-ui/Planet-Today/pull/31) — Draft, pending exact-head CI.
 - Days 8–10 integration limits: `docs/DAY_08_10_INTEGRATION_PLAN.md`
 - Day 15–18 acceptance matrix: `docs/DAY_15_18_ACCEPTANCE_MATRIX.md`
 - Deployment guide: `docs/STREAMLIT_DEPLOYMENT.md`

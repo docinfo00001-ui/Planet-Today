@@ -17,7 +17,7 @@ class FakeEngine:
         assert lang in {"en", "bn"}
         assert voice
         assert normalize is True
-        return [0.0] * 24000
+        return [0.05] * 24000
 
 
 def setup_approved_draft():
@@ -158,3 +158,50 @@ def test_pipeline_binds_each_audio_artifact_to_exact_approved_script_version(tmp
         assert audio["script_sha256"] == expected_hash
         assert audio["audio_sha256"] == hashlib.sha256(Path(audio["path"]).read_bytes()).hexdigest()
         assert audio["editorial_decision_id"] == result["editorial_decision_id"]
+
+
+def test_pipeline_uses_verified_colab_wavs_when_import_directory_is_configured(tmp_path, monkeypatch):
+    import hashlib
+    import numpy as np
+
+    db, draft_id, _ = setup_approved_draft()
+    script_row = db.execute(
+        "SELECT script_json FROM ai_script_drafts WHERE draft_id=?", (draft_id,)
+    ).fetchone()
+    script = json.loads(script_row["script_json"])
+    import_dir = tmp_path / "tts-imports"
+    import_dir.mkdir()
+    outputs = {}
+    for language in ("en", "bn"):
+        wav_path = import_dir / f"{language}.wav"
+        sf.write(wav_path, np.full(2400, 0.05, dtype="float32"), 24000, subtype="PCM_16")
+        narration = script["languages"][language]["narration"]
+        outputs[language] = {
+            "file": f"{language}.wav",
+            "voice": "Siddhant",
+            "script_sha256": hashlib.sha256(narration.encode("utf-8")).hexdigest(),
+            "audio_sha256": hashlib.sha256(wav_path.read_bytes()).hexdigest(),
+            "duration_seconds": 0.1,
+        }
+    (import_dir / "manifest.json").write_text(json.dumps({
+        "story_id": draft_id,
+        "sample_rate_hz": 24000,
+        "channels": 1,
+        "review_status": "AWAITING_OWNER_LISTENING_REVIEW",
+        "publication_status": "NOT_PUBLISHED",
+        "human_review_required": True,
+        "outputs": outputs,
+    }), encoding="utf-8")
+    monkeypatch.setenv("PLANET_TODAY_TTS_IMPORT_DIR", str(import_dir))
+
+    class NeverGenerate:
+        def generate(self, *args, **kwargs):
+            raise AssertionError("verified Colab WAVs should be used instead of local inference")
+
+    result = prepare_production_preview(db, draft_id, tmp_path / "preview", tts_engine=NeverGenerate())
+
+    assert result["status"] == "PREVIEW_READY"
+    assert result["assets"]["audio"]["en"]["provider"] == "Maya 2 Native (free Colab)"
+    assert result["assets"]["audio"]["bn"]["provider"] == "Maya 2 Native (free Colab)"
+    assert Path(result["assets"]["audio"]["en"]["path"]).parent == tmp_path / "preview"
+    assert Path(result["assets"]["audio"]["bn"]["path"]).parent == tmp_path / "preview"
