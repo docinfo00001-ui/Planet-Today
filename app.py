@@ -22,6 +22,11 @@ from planet_today.source_registry import (
     add_claim_evidence, list_feeds, register_feed, review_claim_evidence, review_feed,
 )
 from planet_today.production_ui import collect_review_artifacts, should_offer_retry
+from planet_today.agent_catalog import AGENT_ROLES, register_default_agents
+from planet_today.agent_orchestrator import AgentOrchestrator
+from planet_today.agent_orchestrator_ui import parse_pipeline_json
+from planet_today.agent_runtime import AgentExecutor, ToolRegistry
+from planet_today.supervisor import Supervisor
 from planet_today.runtime_queue import RuntimeTaskStore
 from scripts.runtime_worker import enqueue_approved_production_tasks
 
@@ -73,7 +78,7 @@ if runtime_health["status"] == "DEGRADED":
 else:
     st.sidebar.caption("No terminal failures or expired worker leases detected.")
 
-sources_tab, newsroom_tab, drafts_tab, production_tab = st.tabs(["1 · Sources", "2 · Research desk", "3 · Script review", "4 · Production studio"])
+sources_tab, newsroom_tab, drafts_tab, production_tab, supervisor_tab = st.tabs(["1 · Sources", "2 · Research desk", "3 · Script review", "4 · Production studio", "5 · Supervisor"])
 
 with sources_tab:
     st.subheader("Reviewed RSS sources")
@@ -516,6 +521,87 @@ with production_tab:
         else:
             st.info("No downloadable media artifacts are available yet. Check the blocker details above.")
         st.warning("Owner approval is still required. Public upload/publishing is disabled; QC PASS does not publish content.")
+
+
+with supervisor_tab:
+    st.subheader("P1-A · Supervisor control room")
+    st.caption(
+        "Run explicit, contract-validated newsroom agent steps with durable task records "
+        "and agent-to-agent handoffs. Successful runs stop for human review; this console "
+        "cannot publish or perform external write actions."
+    )
+    supervisor = Supervisor(db)
+    register_default_agents(supervisor)
+    agent_rows = [
+        {"Agent": role.name, "ID": role.agent_id,
+         "Enabled": supervisor.registry.get(role.agent_id).enabled}
+        for role in AGENT_ROLES
+    ]
+    st.dataframe(agent_rows, hide_index=True, use_container_width=True)
+    st.info(
+        "The executor has no external tool handlers attached. Agent tool requests that "
+        "need unconfigured capabilities fail closed. A configured LLM provider may incur "
+        "usage charges; confirm it is within your free allowance before starting a run."
+    )
+    default_pipeline = """[
+  {
+    "agent_id": "news_research",
+    "input": {"story_question": "Summarize the selected news story using attributable evidence."}
+  },
+  {
+    "agent_id": "scriptwriter",
+    "input": {"editorial_decision": "approved"},
+    "input_from_previous": {"approved_research_brief": "sources"}
+  }
+]"""
+    with st.form("supervisor_pipeline_form"):
+        pipeline_json = st.text_area(
+            "Explicit agent pipeline (JSON)",
+            value=default_pipeline,
+            height=280,
+            help=(
+                "Each step needs agent_id and a contract-valid input object. "
+                "Use input_from_previous to map selected fields from the prior agent output."
+            ),
+        )
+        free_usage_confirmed = st.checkbox(
+            "I confirm the configured model provider is within its free allowance; "
+            "I understand this run may use model quota."
+        )
+        run_pipeline = st.form_submit_button(
+            "Run Supervisor pipeline",
+            type="primary",
+            disabled=not bool(api_key) or not free_usage_confirmed,
+        )
+    if not api_key:
+        st.warning("Configure a model provider before running agents. No model calls are made from this screen without a key.")
+    if run_pipeline:
+        try:
+            steps = parse_pipeline_json(pipeline_json)
+            executor = AgentExecutor(db, ToolRegistry())
+            orchestrator = AgentOrchestrator(supervisor, executor)
+            result = orchestrator.run_pipeline(
+                title="Planet Today Supervisor pipeline",
+                steps=steps,
+                task_id=f"ui-{uuid4().hex}",
+                task_type="NEWSROOM",
+            )
+            st.session_state["last_supervisor_pipeline"] = result
+            st.rerun()
+        except Exception as exc:
+            st.error(f"Supervisor pipeline stopped safely: {type(exc).__name__}: {exc}")
+    last_supervisor = st.session_state.get("last_supervisor_pipeline")
+    if last_supervisor:
+        st.subheader("Latest Supervisor run")
+        st.write(f"**Task:** {last_supervisor.get('task_id')}")
+        st.write(f"**Status:** {last_supervisor.get('status')}")
+        st.write(f"**Completed agent steps:** {len(last_supervisor.get('steps', []))}")
+        st.write(f"**Durable handoffs:** {len(last_supervisor.get('handoff_ids', []))}")
+        st.json(last_supervisor)
+        st.warning(
+            "Owner review is required. Publication is not permitted by this pipeline "
+            "and no YouTube upload or external publishing action is available here."
+        )
 
 st.divider()
 st.caption("Private beta · audio/video previews require a compatible Maya 2 Native runtime. No automatic YouTube upload or scheduled publishing is enabled. Production durability and 24/7 operation require the secured Docker host, persistent volumes, off-site backups and monitoring described in the runbook.")
