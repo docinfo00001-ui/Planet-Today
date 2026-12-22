@@ -190,3 +190,4 @@ The failed remediation attempt also showed Python Tests, Reliability and Deploym
 ## Pillow advisory status correction (2026-12-22)
 
 GitHub Advisory Database now lists CVE-2026-137940 as affected Pillow <=13.0.0 with **no patched package versions** published. Upstream has merged source fix commit f1d7ae17507a9131ee5f7599dd045a6ef4d40e08, but no fixed PyPI release is listed yet. A source-control pin would still report the vulnerable upstream package version and would require a custom build/release process, so no such unverified override was added. Keep this finding open under P1-D until a fixed upstream package is published and CI verifies it.
+- Expanded proficiency verification: a contract-fixture acceptance test now exercises all ten canonical roles through Foundation, Professional, and Expert using three independent 20-case suites per role. Exact-head CI must confirm this test before P1-A is marked complete.
