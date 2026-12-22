@@ -176,3 +176,12 @@ The failed remediation attempt also showed Python Tests, Reliability and Deploym
 - Existing evaluation coverage includes all ten canonical roles earning FOUNDATION only from three passing contract fixtures each; higher tiers require repeated independent suites. This is fixture-based proficiency evidence, not proof of live production skill.
 - Current integration boundary: the orchestrator is a tested Python service module; a user-facing Streamlit control to launch arbitrary agent pipelines has not yet been wired. Do not claim the newsroom UI invokes the new pipeline until that integration is implemented and verified.
 - Exact-current-head CI is required for the latest changes. The Pillow CVE finding remains an open upstream dependency blocker; do not suppress it or mark the parallel security audit PASS without an installable upstream fix or owner-accepted exception.
+
+## P1-A Supervisor UI integration (2026-12-22)
+
+- Added a fifth Streamlit tab, **Supervisor**, with the ten canonical roles, an explicit JSON pipeline editor, validated input_from_previous mappings, and persisted Supervisor task/handoff records.
+- The console attaches an empty tool registry; unconfigured tool capabilities fail closed. It cannot publish or perform external writes.
+- A model run requires the operator to confirm the configured provider is within its free allowance. No model call is made merely by opening the tab.
+- Latest UI code commit: 52967927c69cef3f32e84474f3ad963fb051ef02.
+- Added parser tests before the helper implementation. Exact-head Python Tests and production startup smoke checks must pass before UI integration is marked verified.
+- P1-A acceptance excludes the independent Pillow CVE issue from the P1-A implementation gate; that security finding remains tracked under P1-D and must not be described as resolved.
