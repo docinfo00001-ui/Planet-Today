@@ -185,3 +185,4 @@ The failed remediation attempt also showed Python Tests, Reliability and Deploym
 - Latest UI code commit: 52967927c69cef3f32e84474f3ad963fb051ef02.
 - Added parser tests before the helper implementation. Exact-head Python Tests and production startup smoke checks must pass before UI integration is marked verified.
 - P1-A acceptance excludes the independent Pillow CVE issue from the P1-A implementation gate; that security finding remains tracked under P1-D and must not be described as resolved.
+- Supervisor UI default pipeline intentionally runs Research only. Adding scriptwriting or later roles requires the operator to supply the relevant approval evidence and contract-valid input; the UI does not pre-fill a false editorial approval.
