@@ -269,12 +269,26 @@ class MemoryStore:
         )
 
     def get_agent_memory(self, *, agent_id: str, requester_agent_id: str) -> list[dict[str, Any]]:
-        """Guard private reads; caller IDs must originate from a trusted agent registry."""
-        if not agent_id or not requester_agent_id:
+        """Guard and audit private reads; caller IDs must come from the trusted agent registry."""
+        if not isinstance(agent_id, str) or not agent_id.strip():
+            self._record_read_attempt(
+                scope="AGENT", namespace="agent:<missing>",
+                requester_agent_id="<missing>", requester_role="<missing>",
+                outcome="DENIED", reason="MISSING_IDENTITY", record_count=0,
+            )
             raise PermissionError("Agent identity is required")
-        if agent_id != requester_agent_id:
-            raise PermissionError("Agents cannot read another agent's private memory")
-        return self._list("AGENT", f"agent:{agent_id}")
+        if not isinstance(requester_agent_id, str) or not requester_agent_id.strip():
+            self._record_read_attempt(
+                scope="AGENT", namespace=f"agent:{agent_id}",
+                requester_agent_id="<missing>", requester_role="<missing>",
+                outcome="DENIED", reason="MISSING_IDENTITY", record_count=0,
+            )
+            raise PermissionError("Agent identity is required")
+        return self.read_authorized(
+            scope="AGENT", owner_id=agent_id,
+            requester_agent_id=requester_agent_id,
+            requester_role=requester_agent_id,
+        )
 
     def _record_read_attempt(
         self, *, scope: str, namespace: str, requester_agent_id: str,
