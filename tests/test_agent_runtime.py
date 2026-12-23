@@ -332,3 +332,31 @@ def test_agent_executor_can_use_a_separate_durable_memory_database():
     ).fetchone()[0] == 0
     memory_connection.close()
     core_connection.close()
+
+
+def test_agent_runtime_reads_and_appends_its_private_memory():
+    from planet_today.memory_store import MemoryStore
+
+    prompts = []
+    def model(prompt):
+        prompts.append(json.loads(prompt))
+        return json.dumps({
+            "sources": ["source-1"], "claim_evidence_map": [],
+            "uncertainties": ["needs review"],
+        })
+
+    connection, executor, tools = setup_executor(model)
+    first = executor.execute("news_research", {"story_question": "First test"})
+    memory = MemoryStore(connection)
+    private_records = memory.get_agent_memory(
+        agent_id="news_research", requester_agent_id="news_research"
+    )
+    assert private_records[-1]["payload"]["run_id"] == first["run_id"]
+    assert private_records[-1]["payload"]["status"] == "COMPLETED"
+
+    second = executor.execute("news_research", {"story_question": "Second test"})
+    assert second["status"] == "COMPLETED"
+    assert any(
+        record["payload"]["run_id"] == first["run_id"]
+        for record in prompts[-1]["agent_memory_context"]
+    )
