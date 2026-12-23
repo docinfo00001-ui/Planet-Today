@@ -89,3 +89,30 @@ def test_restore_rejects_noncanonical_shared_grant_namespace():
     with pytest.raises(ValueError, match="grant namespace"):
         target_store.restore_snapshot(_resign_snapshot(snapshot))
     assert target.execute("SELECT COUNT(*) FROM memory_read_grants").fetchone()[0] == 0
+
+
+def test_restore_remains_compatible_with_legacy_v1_snapshots():
+    source = sqlite3.connect(":memory:")
+    source.row_factory = sqlite3.Row
+    source_store = MemoryStore(source)
+    source_store.grant_read(
+        scope="TEAM", requester_role="chief_editor", granted_by="owner"
+    )
+    legacy = json.loads(source_store.export_snapshot())
+    legacy["format_version"] = 1
+    legacy.pop("audit", None)
+
+    target = sqlite3.connect(":memory:")
+    target.row_factory = sqlite3.Row
+    target_store = MemoryStore(target)
+    assert target_store.restore_snapshot(_resign_snapshot(legacy)) == 0
+    assert target_store.read_authorized(
+        scope="TEAM", requester_agent_id="chief-1",
+        requester_role="chief_editor",
+    ) == []
+    assert target.execute(
+        "SELECT COUNT(*) FROM memory_read_grants"
+    ).fetchone()[0] == 1
+    assert target.execute(
+        "SELECT COUNT(*) FROM memory_access_audit"
+    ).fetchone()[0] == 0
