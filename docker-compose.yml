@@ -85,7 +85,7 @@ services:
       while true; do
         python scripts/backup_database.py --database /data/planet_today.sqlite3 --backup-dir /backups --keep 14;
         if [ -n "$PLANET_TODAY_MEMORY_DATABASE_URL" ]; then
-          python scripts/backup_memory.py --database "$PLANET_TODAY_MEMORY_DATABASE_URL" --output-dir /backups/memory;
+          python scripts/backup_memory.py --database "$PLANET_TODAY_MEMORY_DATABASE_URL" --output-dir /backups/memory --keep 14;
         fi;
         sleep 86400;
       done
