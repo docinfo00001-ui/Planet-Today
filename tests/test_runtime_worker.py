@@ -614,3 +614,79 @@ def test_production_worker_agent_task_fails_closed_for_unknown_agents(tmp_path):
     assert result["status"] == "RETRY"
     assert "No persisted execution contract" in result["error"]
     assert store.get(task["task_id"])["status"] == "RETRY"
+
+
+def test_production_worker_uses_configured_separate_durable_memory_database(tmp_path, monkeypatch):
+    import json
+    from planet_today.database import connect_database
+    from planet_today.memory_store import MemoryStore
+    from scripts.runtime_worker import build_worker
+
+    newsroom_path = tmp_path / "newsroom.sqlite3"
+    db = _database(newsroom_path)
+    db.close()
+    memory_path = tmp_path / "shared-memory.sqlite3"
+    monkeypatch.setenv("PLANET_TODAY_MEMORY_DATABASE_URL", str(memory_path))
+    store = RuntimeTaskStore(newsroom_path)
+    task = store.enqueue(
+        "agent-execution:separate-memory:1", "agent.execute",
+        {"agent_id": "news_research",
+         "input": {"story_question": "Test separate durable memory storage"}},
+        now=10,
+    )
+    worker = build_worker(
+        newsroom_path, "separate-memory-worker",
+        agent_model_call=lambda prompt: json.dumps({
+            "sources": ["source-1"], "claim_evidence_map": [],
+            "uncertainties": ["human review required"],
+        }),
+    )
+
+    result = worker.run_once(now=10)
+
+    assert result["status"] == "COMPLETED"
+    assert store.get(task["task_id"])["status"] == "COMPLETED"
+    newsroom_db = connect_database(newsroom_path)
+    memory_db = connect_database(memory_path)
+    try:
+        newsroom_memory_table = newsroom_db.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='memory_records'"
+        ).fetchone()
+        assert newsroom_memory_table is None
+        records = MemoryStore(memory_db).get_agent_memory(
+            agent_id="news_research", requester_agent_id="news_research"
+        )
+        assert any(record["payload"].get("event") == "AGENT_EXECUTION_COMPLETED"
+                   for record in records)
+    finally:
+        newsroom_db.close()
+        memory_db.close()
+
+
+def test_production_worker_rejects_ephemeral_configured_memory_database(tmp_path, monkeypatch):
+    import json
+    from scripts.runtime_worker import build_worker
+
+    path = tmp_path / "ephemeral-memory-worker.sqlite3"
+    db = _database(path)
+    db.close()
+    store = RuntimeTaskStore(path)
+    task = store.enqueue(
+        "agent-execution:ephemeral-memory:1", "agent.execute",
+        {"agent_id": "news_research",
+         "input": {"story_question": "This must not execute"}},
+        now=10,
+    )
+    monkeypatch.setenv("PLANET_TODAY_MEMORY_DATABASE_URL", ":memory:")
+    worker = build_worker(
+        path, "ephemeral-memory-worker",
+        agent_model_call=lambda prompt: json.dumps({
+            "sources": [], "claim_evidence_map": [], "uncertainties": [],
+        }),
+    )
+
+    result = worker.run_once(now=10)
+
+    assert result["status"] == "RETRY"
+    assert "must be durable" in result["error"]
+    assert store.get(task["task_id"])["status"] == "RETRY"
