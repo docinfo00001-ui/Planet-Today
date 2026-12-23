@@ -65,3 +65,10 @@ def test_windows_remote_setup_has_single_complete_secure_environment_branch():
 def test_temporary_private_environment_files_are_git_ignored():
     ignore = (ROOT / ".gitignore").read_text(encoding="utf-8")
     assert ".env.*.tmp" in ignore
+
+
+def test_tailscale_port_serve_does_not_require_elevation_or_enable_funnel():
+    script = (ROOT / "scripts/windows_remote_setup.ps1").read_text(encoding="utf-8")
+    assert "WindowsBuiltInRole]::Administrator" not in script
+    assert "tailscale serve --bg 8501" in script
+    assert "tailscale funnel" not in script.lower()
