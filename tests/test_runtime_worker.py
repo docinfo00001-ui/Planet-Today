@@ -922,3 +922,76 @@ def test_production_worker_preserves_owner_disabled_agent_and_never_calls_model(
         assert enabled == 0
     finally:
         verify.close()
+
+
+
+def test_memory_backend_startup_validation_connects_and_closes_configured_store(monkeypatch):
+    import scripts.runtime_worker as runtime_worker
+
+    events = []
+
+    class FakeConnection:
+        def execute(self, statement):
+            events.append(("execute", statement))
+            return self
+
+        def fetchone(self):
+            return (1,)
+
+        def close(self):
+            events.append(("close",))
+
+    class FakeStore:
+        connection = FakeConnection()
+
+    def fake_connect(database_url):
+        events.append(("connect", database_url))
+        return FakeStore()
+
+    monkeypatch.setenv(
+        "PLANET_TODAY_MEMORY_DATABASE_URL",
+        "postgresql://user:pass@db.internal:5432/planet_today",
+    )
+    monkeypatch.setattr(
+        "planet_today.memory_store.connect_memory_store", fake_connect
+    )
+
+    result = runtime_worker.validate_memory_backend_startup()
+
+    assert result["configured"] is True
+    assert result["backend"] == "postgresql"
+    assert events == [
+        ("connect", "postgresql://user:pass@db.internal:5432/planet_today"),
+        ("execute", "SELECT 1"),
+        ("close",),
+    ]
+
+
+def test_memory_backend_startup_validation_fails_fast_on_unreachable_store(monkeypatch):
+    import pytest
+    import scripts.runtime_worker as runtime_worker
+
+    class FakeConnection:
+        def execute(self, statement):
+            raise OSError("database unavailable")
+
+        def close(self):
+            self.closed = True
+
+    connection = FakeConnection()
+
+    class FakeStore:
+        pass
+
+    store = FakeStore()
+    store.connection = connection
+
+    monkeypatch.setenv("PLANET_TODAY_MEMORY_DATABASE_URL", "/data/shared-memory.sqlite3")
+    monkeypatch.setattr(
+        "planet_today.memory_store.connect_memory_store", lambda database_url: store
+    )
+
+    with pytest.raises(OSError, match="database unavailable"):
+        runtime_worker.validate_memory_backend_startup()
+
+    assert connection.closed is True
