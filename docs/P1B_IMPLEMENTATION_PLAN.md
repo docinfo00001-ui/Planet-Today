@@ -64,7 +64,7 @@ Deliver a professional memory subsystem for all ten newsroom agents that preserv
 | P1-B-04 Synchronization | FOUNDATION IMPLEMENTED; CI VERIFIED | PostgreSQL cross-connection visibility, advisory-locked concurrent initialization and concurrent append tests; operational multi-host/network soak and recovery still pending |
 | P1-B-05 Backup/restore | IMPLEMENTED; COMPOSE SIDECAR CONFIGURED; HOST ACCEPTANCE PENDING | Consistent snapshots, atomic owner-only local backup files, restore CLI, 14-snapshot retention, newest-snapshot freshness/full-restore healthcheck, SQLite and PostgreSQL paths; sidecar not yet started on owner PC; off-device backup/drills pending |
 | P1-B-06 Security/reliability | PARTIAL; STATIC SCANS VERIFIED | Secret-field rejection, checksum-pinned migrations, owner-only grants/revokes, access-change audit, Bandit clean, pip-audit clean with one documented temporary upstream Pillow advisory exception; read-attempt audit, memory-record retention/deletion controls and full threat review pending |
-| P1-B-07 Acceptance/integration | WORKER/COMPOSE IMPLEMENTED; EXACT-HEAD CI PENDING | Run `51410099175` passed 135 focused and 509 full-suite tests plus PostgreSQL 16, scriptwriter AgentExecutor, worker acceptance, Compose config, Bandit and pip-audit; latest branch head differs only by a documentation clarification; live host/backup gates remain |
+| P1-B-07 Acceptance/integration | WORKER/COMPOSE IMPLEMENTED; EXACT-HEAD CI PENDING | Exact branch-head run `51410534257` passed 135 focused and 509 full-suite tests plus PostgreSQL 16, scriptwriter AgentExecutor, worker acceptance, Compose config, Bandit and pip-audit; live host/backup gates remain |
 
 ## Non-negotiable constraints
 
@@ -113,3 +113,5 @@ Deliver a professional memory subsystem for all ten newsroom agents that preserv
 - Scheduled script drafting now uses the scriptwriter AgentExecutor. The script prompt receives private and owner-granted memory as untrusted context, while the shared draft record stores only the agent run ID and does not copy private memory. The existing two LLM calls are preserved; no extra model call is added.
 
 - Latest application-code acceptance commit `e14a881be5ef9da9a6bbd9d134fdcf8ca249fcc4`: run `51410099175` passed 135 focused memory tests and 509 full regression tests. This includes the PostgreSQL memory backup CLI, verify-before-prune retention gate, all ten agent roles, shared-memory revocation, scriptwriter AgentExecutor integration and private-memory isolation. Bandit, pip-audit, Compose validation and compilation passed.
+
+- Exact current branch head `f0e631acc7633f19bbe15ee79e853eb54910217b`: GitHub Actions PR run `51410534257` passed 135 focused memory tests, 509 full regression tests, PostgreSQL 16 integration, Docker Compose validation, worker acceptance, Bandit, pip-audit and Python compilation.
