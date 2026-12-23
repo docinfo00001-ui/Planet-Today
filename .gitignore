@@ -225,3 +225,7 @@ __marimo__/
 backups/memory/
 # Temporary private environment files created during Windows setup.
 .env.*.tmp
+
+# Encrypted backup staging/output must never enter Git.
+offsite-staging/
+offsite-backups/
