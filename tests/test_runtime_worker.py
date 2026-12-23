@@ -590,34 +590,26 @@ def test_production_worker_executes_canonical_agent_with_persistent_private_memo
         db.close()
 
 
-def test_production_worker_agent_task_fails_closed_for_unknown_or_disabled_agents(tmp_path):
+def test_production_worker_agent_task_fails_closed_for_unknown_agents(tmp_path):
     import pytest
-    from planet_today.database import connect_database
     from scripts.runtime_worker import build_worker
 
-    path = tmp_path / "agent-worker-disabled.sqlite3"
-    _database(path)
-    store = RuntimeTaskStore(path)
-    db = connect_database(path)
-    from planet_today.supervisor import Supervisor
-    from planet_today.agent_catalog import register_default_agents
-    register_default_agents(Supervisor(db))
-    db.execute("UPDATE agents SET enabled=0 WHERE agent_id='news_research'")
-    db.commit()
+    path = tmp_path / "agent-worker-unknown.sqlite3"
+    db = _database(path)
     db.close()
-
+    store = RuntimeTaskStore(path)
     task = store.enqueue(
-        "agent-execution:disabled:1", "agent.execute",
-        {"agent_id": "news_research",
+        "agent-execution:unknown:1", "agent.execute",
+        {"agent_id": "unknown_agent",
          "input": {"story_question": "Do not run this"}},
         now=10,
     )
     worker = build_worker(
-        path, "disabled-agent-worker",
-        agent_model_call=lambda prompt: pytest.fail("disabled agent reached the model"),
+        path, "unknown-agent-worker",
+        agent_model_call=lambda prompt: pytest.fail("unknown agent reached the model"),
     )
     result = worker.run_once(now=10)
 
     assert result["status"] == "RETRY"
-    assert "Agent is disabled" in result["error"]
+    assert "No persisted execution contract" in result["error"]
     assert store.get(task["task_id"])["status"] == "RETRY"
