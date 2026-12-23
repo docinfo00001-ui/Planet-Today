@@ -158,3 +158,34 @@ def test_snapshot_file_restore_rejects_corrupt_backup(tmp_path):
     restored = MemoryStore(target)
     with pytest.raises(ValueError, match="checksum"):
         restored.restore_from(backup_path)
+
+
+def test_restore_rejects_existing_record_id_with_conflicting_metadata():
+    source = sqlite3.connect(":memory:")
+    source.row_factory = sqlite3.Row
+    source_store = MemoryStore(source)
+    record_id = source_store.put(
+        scope="TEAM", payload={"topic": "source"},
+        provenance={"source": "owner"}, created_by="owner",
+    )
+    snapshot = json.loads(source_store.export_snapshot())
+    record = snapshot["records"][0]
+
+    target = sqlite3.connect(":memory:")
+    target.row_factory = sqlite3.Row
+    target_store = MemoryStore(target)
+    target.execute(
+        """INSERT INTO memory_records
+           (record_id,scope,namespace,payload_json,provenance_json,trust_status,
+            schema_version,created_at,created_by,supersedes_id)
+           VALUES (?,?,?,?,?,?,?,?,?,?)""",
+        (record_id, record["scope"], record["namespace"],
+         record["payload_json"], record["provenance_json"],
+         record["trust_status"], record["schema_version"],
+         record["created_at"], "different-creator", record["supersedes_id"]),
+    )
+    target.commit()
+    with pytest.raises(ValueError, match="conflicts with an existing memory record"):
+        target_store.restore_snapshot(source_store.export_snapshot())
+    source.close()
+    target.close()
