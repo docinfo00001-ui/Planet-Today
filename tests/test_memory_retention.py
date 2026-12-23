@@ -69,6 +69,10 @@ def test_retention_preview_preserves_superseded_history_and_audit_rows():
             (old, prior_id, replacement_id),
         )
         connection.commit()
+        store.list_scope(scope="WORKFLOW", owner_id="run-1", actor="owner")
+        audit_count_before = connection.execute(
+            "SELECT COUNT(*) FROM memory_read_audit"
+        ).fetchone()[0]
 
         preview = inspect_retention_candidates(
             connection, cutoff=(datetime.now(timezone.utc) - timedelta(days=90)).isoformat(),
@@ -80,6 +84,6 @@ def test_retention_preview_preserves_superseded_history_and_audit_rows():
         ]
         # The superseded prior version is retained; only the current leaf is a preview candidate.
         assert connection.execute("SELECT COUNT(*) FROM memory_records").fetchone()[0] == 2
-        assert connection.execute("SELECT COUNT(*) FROM memory_read_audit").fetchone()[0] == 0
+        assert connection.execute("SELECT COUNT(*) FROM memory_read_audit").fetchone()[0] == audit_count_before == 1
     finally:
         connection.close()
