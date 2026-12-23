@@ -64,7 +64,7 @@ Deliver a professional memory subsystem for all ten newsroom agents that preserv
 | P1-B-04 Synchronization | FOUNDATION IMPLEMENTED; CI VERIFIED | PostgreSQL cross-connection visibility, advisory-locked concurrent initialization and concurrent append tests; operational multi-host/network soak and recovery still pending |
 | P1-B-05 Backup/restore | IMPLEMENTED; COMPOSE SIDECAR CONFIGURED; HOST ACCEPTANCE PENDING | Consistent snapshots, atomic owner-only local backup files, restore CLI, 14-snapshot retention, newest-snapshot freshness/full-restore healthcheck, SQLite and PostgreSQL paths; sidecar not yet started on owner PC; off-device backup/drills pending |
 | P1-B-06 Security/reliability | PARTIAL; STATIC SCANS VERIFIED | Secret-field rejection, checksum-pinned migrations, owner-only grants/revokes, access-change audit, Bandit clean, pip-audit clean with one documented temporary upstream Pillow advisory exception; memory-record retention/deletion controls and full threat review pending |
-| P1-B-07 Acceptance/integration | WORKER/COMPOSE IMPLEMENTED; EXACT-HEAD CI PENDING | Exact branch-head run `51410534257` passed 135 focused and 509 full-suite tests plus PostgreSQL 16, scriptwriter AgentExecutor, worker acceptance, Compose config, Bandit and pip-audit; live host/backup gates remain |
+| P1-B-07 Acceptance/integration | WORKER/COMPOSE IMPLEMENTED; STARTUP PREFLIGHT ADDED; NEW CI PENDING | Prior code acceptance run `51410534257` passed 135 focused and 509 full-suite tests plus PostgreSQL 16, scriptwriter AgentExecutor, worker acceptance, Compose config, Bandit and pip-audit. New worker-startup database connectivity/migration preflight has a RED/GREEN test pair committed; exact-head run `51411512461` is queued for the previous code commit, and the newer exact head still needs its own run. Live host/backup gates remain |
 
 ## Non-negotiable constraints
 
@@ -117,3 +117,12 @@ Deliver a professional memory subsystem for all ten newsroom agents that preserv
 - Exact current branch head `f0e631acc7633f19bbe15ee79e853eb54910217b`: GitHub Actions PR run `51410534257` passed 135 focused memory tests, 509 full regression tests, PostgreSQL 16 integration, Docker Compose validation, worker acceptance, Bandit, pip-audit and Python compilation.
 
 - Added migration v3 `memory_read_audit`: successful, denied and storage-error reads through `read_authorized`, `get_agent_memory` and privileged `list_scope` are audited with scope/namespace, requester ID/role, outcome/reason, count and timestamp—never payload. Snapshot format v3 carries this audit history and restore remains backward-compatible with v1/v2. Exact-head CI is pending.
+
+
+## Engineering log — 2026-12-23 (production backend bootstrap)
+
+- Added `validate_memory_backend_startup()` to the runtime worker. When `PLANET_TODAY_MEMORY_DATABASE_URL` is configured, startup now opens the durable memory store (thereby applying migrations), executes `SELECT 1`, and closes the validation connection before the work loop. A connectivity or migration failure now fails startup instead of waiting for the first agent task.
+- Added tests for successful PostgreSQL-style preflight and connection closure, and for fail-fast behavior when the configured store is unavailable. Tests were added before implementation (RED/GREEN sequence).
+- Added the optional DSN to `.env.example` and updated storage operations documentation for migration v3 read-attempt auditing and startup preflight behavior.
+- Implementation commit: `c0632132a8aa14b21e9d8632ec7ba8b172fbc96c`. Exact commit push run `51411512461` was queued at last check; later documentation commits followed. The latest branch head must receive a fresh exact-head CI run before acceptance.
+- No production DSN was supplied or configured; no owner-PC PostgreSQL or Compose run has been performed. This is implementation only, not production bootstrap acceptance.
