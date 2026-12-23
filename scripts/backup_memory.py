@@ -84,6 +84,8 @@ def main(argv: list[str] | None = None) -> int:
         timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
         backup_path = output_dir / f"planet-today-memory-{timestamp}.json"
         store.backup_to(backup_path)
+        if not verify_recent_memory_backup(output_dir, max_age_seconds=3600):
+            raise RuntimeError("New memory backup failed verification; old snapshots were retained")
         snapshots = sorted(
             output_dir.glob("planet-today-memory-*.json"),
             key=lambda item: item.stat().st_mtime,
