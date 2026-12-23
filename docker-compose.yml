@@ -84,11 +84,11 @@ services:
       set -e;
       while true; do
         python scripts/backup_database.py --database /data/planet_today.sqlite3 --backup-dir /backups --keep 14;
-        if [ -n "$PLANET_TODAY_MEMORY_DATABASE_URL" ]; then
-          python scripts/backup_memory.py --database "$PLANET_TODAY_MEMORY_DATABASE_URL" --output-dir /backups/memory --keep 14;
+        if [ -n "$$PLANET_TODAY_MEMORY_DATABASE_URL" ]; then
+          python scripts/backup_memory.py --database "$$PLANET_TODAY_MEMORY_DATABASE_URL" --output-dir /backups/memory --keep 14;
         fi;
-        if [ "$PLANET_TODAY_OFFSITE_BACKUP_ENABLED" = "true" ]; then
-          if [ -z "$PLANET_TODAY_BACKUP_ENCRYPTION_KEY_HEX" ]; then
+        if [ "$$PLANET_TODAY_OFFSITE_BACKUP_ENABLED" = "true" ]; then
+          if [ -z "$$PLANET_TODAY_BACKUP_ENCRYPTION_KEY_HEX" ]; then
             echo "Offsite backup enabled but encryption key is missing" >&2;
             exit 1;
           fi;
