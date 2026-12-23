@@ -52,3 +52,19 @@ jobs:
         run: python -m pytest
       - name: Compile all Python source and tests
         run: python -m compileall -q src tests
+
+  memory-security:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install source and dependency security scanners
+        run: python -m pip install bandit pip-audit
+      - name: Scan memory implementation for common Python security issues
+        run: bandit -q -r src/planet_today/memory_store.py src/planet_today/agent_runtime.py scripts/backup_memory.py
+      - name: Audit declared runtime dependencies
+        run: pip-audit -r requirements.txt
