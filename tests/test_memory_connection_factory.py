@@ -29,3 +29,48 @@ def test_memory_factory_rejects_ephemeral_sqlite_databases():
     for database_url in (":memory:", "file::memory:"):
         with pytest.raises(ValueError, match="durable"):
             connect_memory_store(database_url)
+
+
+def test_remote_postgres_memory_dsn_requires_full_tls_verification():
+    import pytest
+    from planet_today.memory_store import _validate_postgres_tls
+
+    with pytest.raises(ValueError, match="sslmode=verify-full"):
+        _validate_postgres_tls("postgresql://agent:secret@db.example.com:5432/planet")
+
+
+def test_remote_postgres_memory_dsn_rejects_encryption_without_hostname_verification():
+    import pytest
+    from planet_today.memory_store import _validate_postgres_tls
+
+    with pytest.raises(ValueError, match="sslmode=verify-full"):
+        _validate_postgres_tls(
+            "postgresql://agent:secret@db.example.com:5432/planet?sslmode=require"
+        )
+
+
+def test_remote_postgres_memory_dsn_accepts_verify_full():
+    from planet_today.memory_store import _validate_postgres_tls
+
+    _validate_postgres_tls(
+        "postgresql://agent:secret@db.example.com:5432/planet"
+        "?sslmode=verify-full&sslrootcert=%2Fetc%2Fssl%2Fca.pem"
+    )
+
+
+def test_local_postgres_memory_dsn_does_not_require_network_tls():
+    from planet_today.memory_store import _validate_postgres_tls
+
+    _validate_postgres_tls("postgresql://agent:secret@localhost:5432/planet")
+    _validate_postgres_tls("host=127.0.0.1 dbname=planet user=agent")
+
+
+def test_remote_libpq_memory_dsn_requires_full_tls_verification():
+    import pytest
+    from planet_today.memory_store import _validate_postgres_tls
+
+    with pytest.raises(ValueError, match="sslmode=verify-full"):
+        _validate_postgres_tls("host=db.example.com dbname=planet user=agent")
+    _validate_postgres_tls(
+        "host=db.example.com dbname=planet user=agent sslmode=verify-full"
+    )
