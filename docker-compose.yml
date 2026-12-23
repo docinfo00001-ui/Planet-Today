@@ -48,6 +48,7 @@ services:
     command: ["python", "-m", "scripts.runtime_worker", "--database", "/data/planet_today.sqlite3", "--poll-seconds", "5", "--collection-interval-seconds", "900"]
     environment:
       PLANET_TODAY_DB_PATH: /data/planet_today.sqlite3
+      PLANET_TODAY_MEMORY_DATABASE_URL: ${PLANET_TODAY_MEMORY_DATABASE_URL:-}
       PLANET_TODAY_LLM_API_KEY: ${PLANET_TODAY_LLM_API_KEY:-}
       PLANET_TODAY_LLM_BASE_URL: ${PLANET_TODAY_LLM_BASE_URL:-https://api.groq.com/openai/v1}
       PLANET_TODAY_LLM_MODEL: ${PLANET_TODAY_LLM_MODEL:-openai/gpt-oss-20b}
