@@ -86,7 +86,7 @@ function Initialize-PrivateEnvironment {
         throw ".env.example does not declare PLANET_TODAY_ACCESS_PASSWORD."
     }
 
-    $securePassword = Read-Host "Create the private dashboard password (20+ URL-safe characters)" -AsSecureString
+    $securePassword = Read-Host -AsSecureString -Prompt "Create the private dashboard password (20+ URL-safe characters)"
     if ($null -eq $securePassword -or $securePassword.Length -lt 20) {
         if ($securePassword) { $securePassword.Dispose() }
         throw "Dashboard password must contain at least 20 characters."
