@@ -68,3 +68,9 @@ For automatic local backups, schedule the same command using the host OS schedul
 ## Acceptance evidence
 
 The dedicated `.github/workflows/p1b-memory.yml` workflow runs focused memory tests, the full project regression suite, Python compilation, and PostgreSQL 16 integration tests. CI uses ephemeral infrastructure only. A green CI run does not by itself prove production DSN configuration, off-device backups, or real-device operation.
+
+## Temporary dependency security exception
+
+- The dependency audit currently resolves Pillow 13.0.0 through the UI/media dependency tree. GitHub Advisory `GHSA-rr9w-vmjp-9cg9` / `CVE-2026-137940` affects ImageMath integer divide/modulo on crafted mode-I TIFF data. The application code has no direct `ImageMath` call; do not add ImageMath processing for untrusted TIFF input.
+- The upstream fix is committed, but Pillow 13.1.0 is still unreleased as of 2026-12-23 (the upstream release schedule lists 2027-01-02). The CI dependency audit therefore has a narrowly scoped temporary ignore for this one advisory only; every other pip-audit finding still fails CI.
+- Recheck immediately after Pillow 13.1.0 is published, upgrade the dependency, remove the ignore, and require a clean dependency audit. This exception is documented, not a claim that Pillow 13.0.0 is patched.
