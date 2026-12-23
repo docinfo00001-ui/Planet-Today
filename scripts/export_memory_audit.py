@@ -29,8 +29,17 @@ def _validate_key(key: bytes) -> None:
         raise ValueError("Audit signing key must contain at least 32 bytes")
 
 
-def _rows(connection: Any, table: str, order_by: str) -> list[dict[str, Any]]:
-    cursor = connection.execute(f"SELECT * FROM {table} ORDER BY {order_by}")
+_AUDIT_QUERIES = {
+    "access": "SELECT * FROM memory_access_audit ORDER BY occurred_at,event_id",
+    "read": "SELECT * FROM memory_read_audit ORDER BY occurred_at,event_id",
+}
+
+
+def _rows(connection: Any, query_name: str) -> list[dict[str, Any]]:
+    query = _AUDIT_QUERIES.get(query_name)
+    if query is None:
+        raise ValueError("Unsupported audit query")
+    cursor = connection.execute(query)
     return [dict(row) for row in cursor.fetchall()]
 
 
@@ -41,12 +50,8 @@ def build_signed_audit_bundle(connection: Any, key: bytes) -> dict[str, Any]:
         "format": _FORMAT,
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "events": {
-            "memory_access_audit": _rows(
-                connection, "memory_access_audit", "occurred_at,event_id"
-            ),
-            "memory_read_audit": _rows(
-                connection, "memory_read_audit", "occurred_at,event_id"
-            ),
+            "memory_access_audit": _rows(connection, "access"),
+            "memory_read_audit": _rows(connection, "read"),
         },
     }
     digest = hmac.new(key, _canonical_json(body), hashlib.sha256).hexdigest()
