@@ -22,7 +22,7 @@
 | Audit event tampering or loss | Grant/revoke and allowed/denied/error read attempts are stored separately from payloads and included in snapshot v3 | Audit is application-level, not tamper-evident. A database administrator can alter it; no off-host immutable sink or signature exists. |
 | Stale memory accumulation | Non-destructive preview reports old UNVERIFIED leaf candidates and preserves superseded history | No deletion/retention policy is active. Owner must approve retention windows and legal/operational handling before a destructive purge workflow is designed. |
 | Ephemeral memory backend loses state on restart | Connection factory rejects `:memory:` and `file::memory:`; worker startup validates configured backend and migrations | Exact-head CI and production DSN/host restart tests remain required. |
-| PostgreSQL network interception or credential exposure | DSN is supplied through protected host environment; it is not stored in memory or source | Driver currently uses libpq/psycopg defaults; TLS verification mode is not enforced by application code. For remote PostgreSQL, configure a private endpoint and `sslmode=verify-full` with trusted CA before production. |
+| PostgreSQL network interception or credential exposure | Remote PostgreSQL DSNs are rejected unless `sslmode=verify-full`; loopback and the reserved local Compose service hostname are allowed for local development. DSN is supplied through protected host environment and is not stored in memory or source. | Production still needs a private endpoint, least-privilege DB role, trusted CA, credential rotation and host/network acceptance. |
 | Public exposure of dashboard or Docker daemon | Compose binds Streamlit only to `127.0.0.1`; Windows script uses private Tailscale Serve and refuses unexpected port binding; no Funnel, public forwarding, RDP/SSH/VNC or Docker TCP setup | Tailnet membership and ACLs are external account settings. Real PC/Android mobile-data tests and external port-scan verification are pending. |
 | Dashboard password guessing or credential disclosure | Mandatory password gate, constant-time comparison, secure PowerShell prompt, local `.env` with owner/SYSTEM-only ACL | No application-level persistent rate-limit/lockout or per-user RBAC. Tailnet access is the first network boundary; owner must protect the tailnet identity and dashboard password. |
 | Host compromise or local data theft | Containers run read-only where practical, non-root application user, no-new-privileges, persistent named volumes | Local Docker administrators and host malware can access data. Disk encryption, host patching, endpoint protection and encrypted off-device backups are not configured by this repository. |
@@ -35,7 +35,7 @@
 1. Configure and verify Windows disk encryption, OS updates, endpoint protection and owner-only repository/data access.
 2. Confirm tailnet MFA/device approval and ACL membership; use the exact Tailscale Serve HTTPS hostname and verify from Android over mobile data.
 3. Keep dashboard password long and unique. Do not reuse the Tailscale or email password.
-4. For any remote PostgreSQL deployment, use a private network path, least-privilege DB role, `sslmode=verify-full`, trusted CA and credential rotation. Do not expose PostgreSQL to the public internet.
+4. For any remote PostgreSQL deployment, use a private network path, least-privilege DB role, `sslmode=verify-full`, trusted CA and credential rotation. The connection factory enforces `sslmode=verify-full` for remote hosts; do not expose PostgreSQL to the public internet.
 5. Decide memory retention periods and deletion/legal hold rules; preserve audit evidence and supersession history. No automatic deletion is enabled.
 6. Configure encrypted off-device backups and complete a restore drill to a separate clean destination.
 7. Verify the latest exact branch head with focused/full CI, dependency/security scans and a human review.
@@ -44,7 +44,7 @@
 ## Current review conclusion
 
 - **Implemented:** private memory scopes and access grants, payload-free read-attempt audit, secret-pattern rejection, ephemeral SQLite guard, worker startup database preflight, loopback-only dashboard binding, private Tailscale Serve setup, secure local environment initialization, local verified backup automation, and non-destructive retention preview.
-- **Incomplete:** enforced PostgreSQL TLS policy, persistent dashboard login throttling, tamper-evident/off-host audit export, owner-approved memory retention/deletion policy, encrypted off-device backup, production host hardening verification, and real-device acceptance.
+- **Incomplete:** production PostgreSQL endpoint/CA provisioning and host acceptance, persistent dashboard login throttling, tamper-evident/off-host audit export, owner-approved memory retention/deletion policy, encrypted off-device backup, production host hardening verification, and real-device acceptance.
 - **Blocked/deferred by design:** actual PC and Android operation until the owner performs the later device acceptance; no live device actions are performed by this review.
 
 No paid infrastructure, public network exposure, database provisioning, merge, deployment or publishing was performed.
