@@ -151,9 +151,31 @@ def initialize_memory_schema(connection: Any) -> None:
     CREATE INDEX IF NOT EXISTS idx_memory_access_audit_scope_time
       ON memory_access_audit(scope, namespace, occurred_at);
     """
+    read_audit_sql = """
+    CREATE TABLE IF NOT EXISTS memory_read_audit (
+        event_id TEXT PRIMARY KEY,
+        scope TEXT NOT NULL CHECK (scope IN ('AGENT','WORKFLOW','TEAM','TIMELINE')),
+        namespace TEXT NOT NULL,
+        requester_agent_id TEXT NOT NULL,
+        requester_role TEXT NOT NULL,
+        outcome TEXT NOT NULL CHECK (outcome IN ('ALLOWED','DENIED','ERROR')),
+        reason TEXT NOT NULL CHECK (reason IN (
+          'PRIVATE_OWNER','PRIVATE_NAMESPACE_MISMATCH','OWNER_GRANT',
+          'NO_OWNER_GRANT','MISSING_IDENTITY','ADMIN_OWNER',
+          'ADMIN_MEMORY_SERVICE','ADMIN_SCOPE_FORBIDDEN','STORAGE_ERROR'
+        )),
+        record_count INTEGER NOT NULL CHECK (record_count >= 0),
+        occurred_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_memory_read_audit_scope_time
+      ON memory_read_audit(scope, namespace, occurred_at);
+    CREATE INDEX IF NOT EXISTS idx_memory_read_audit_requester_time
+      ON memory_read_audit(requester_agent_id, requester_role, occurred_at);
+    """
     migrations = (
         (1, "four_scope_memory_baseline", schema_sql),
         (2, "shared_memory_access_audit", audit_sql),
+        (3, "memory_read_attempt_audit", read_audit_sql),
     )
     for version, name, migration_sql in migrations:
         checksum = hashlib.sha256(migration_sql.encode("utf-8")).hexdigest()
@@ -254,13 +276,41 @@ class MemoryStore:
             raise PermissionError("Agents cannot read another agent's private memory")
         return self._list("AGENT", f"agent:{agent_id}")
 
+    def _record_read_attempt(
+        self, *, scope: str, namespace: str, requester_agent_id: str,
+        requester_role: str, outcome: str, reason: str, record_count: int,
+    ) -> None:
+        self.connection.execute(
+            """INSERT INTO memory_read_audit
+               (event_id,scope,namespace,requester_agent_id,requester_role,
+                outcome,reason,record_count,occurred_at)
+               VALUES (?,?,?,?,?,?,?,?,?)""",
+            (str(uuid.uuid4()), scope, namespace,
+             requester_agent_id[:128], requester_role[:128],
+             outcome, reason, max(0, int(record_count)), _utc_now()),
+        )
+        self.connection.commit()
+
     def list_scope(self, *, scope: str, owner_id: str | None = None,
                    actor: str | None = None) -> list[dict[str, Any]]:
         """Privileged administrative retrieval; agent callers must use read_authorized."""
-        if actor not in {"owner", "memory-service"}:
-            raise PermissionError("Administrative memory listing requires owner/service identity")
         namespace = self.namespace_for(scope, owner_id)
-        return self._list(scope, namespace)
+        if actor not in {"owner", "memory-service"}:
+            self._record_read_attempt(
+                scope=scope, namespace=namespace,
+                requester_agent_id=actor if isinstance(actor, str) else "<missing>",
+                requester_role=actor if isinstance(actor, str) else "<missing>",
+                outcome="DENIED", reason="ADMIN_SCOPE_FORBIDDEN", record_count=0,
+            )
+            raise PermissionError("Administrative memory listing requires owner/service identity")
+        records = self._list(scope, namespace)
+        self._record_read_attempt(
+            scope=scope, namespace=namespace, requester_agent_id=actor,
+            requester_role=actor, outcome="ALLOWED",
+            reason="ADMIN_OWNER" if actor == "owner" else "ADMIN_MEMORY_SERVICE",
+            record_count=len(records),
+        )
+        return records
 
     def grant_read(
         self, *, scope: str, requester_role: str, granted_by: str,
@@ -327,22 +377,73 @@ class MemoryStore:
         self, *, scope: str, requester_agent_id: str,
         requester_role: str, owner_id: str | None = None,
     ) -> list[dict[str, Any]]:
-        """Apply namespace isolation and explicit role grants before retrieval."""
-        if not requester_agent_id or not requester_role:
-            raise PermissionError("Authenticated agent identity and role are required")
+        """Audit every authorized/denied read without recording memory payloads."""
         namespace = self.namespace_for(scope, owner_id)
+        valid_identity = (
+            isinstance(requester_agent_id, str) and bool(requester_agent_id.strip())
+            and isinstance(requester_role, str) and bool(requester_role.strip())
+        )
+        audit_agent = requester_agent_id if isinstance(requester_agent_id, str) else "<invalid>"
+        audit_role = requester_role if isinstance(requester_role, str) else "<invalid>"
+        if not valid_identity:
+            self._record_read_attempt(
+                scope=scope, namespace=namespace,
+                requester_agent_id=audit_agent, requester_role=audit_role,
+                outcome="DENIED", reason="MISSING_IDENTITY", record_count=0,
+            )
+            raise PermissionError("Authenticated agent identity and role are required")
         if scope == "AGENT":
             if owner_id != requester_agent_id:
+                self._record_read_attempt(
+                    scope=scope, namespace=namespace,
+                    requester_agent_id=audit_agent, requester_role=audit_role,
+                    outcome="DENIED", reason="PRIVATE_NAMESPACE_MISMATCH", record_count=0,
+                )
                 raise PermissionError("Agents cannot read another agent's private memory")
-            return self._list(scope, namespace)
+            try:
+                records = self._list(scope, namespace)
+            except Exception:
+                self._record_read_attempt(
+                    scope=scope, namespace=namespace,
+                    requester_agent_id=audit_agent, requester_role=audit_role,
+                    outcome="ERROR", reason="STORAGE_ERROR", record_count=0,
+                )
+                raise
+            self._record_read_attempt(
+                scope=scope, namespace=namespace,
+                requester_agent_id=audit_agent, requester_role=audit_role,
+                outcome="ALLOWED", reason="PRIVATE_OWNER",
+                record_count=len(records),
+            )
+            return records
         grant = self.connection.execute(
             """SELECT 1 FROM memory_read_grants
                WHERE scope=? AND namespace=? AND requester_role=?""",
             (scope, namespace, requester_role),
         ).fetchone()
         if grant is None:
+            self._record_read_attempt(
+                scope=scope, namespace=namespace,
+                requester_agent_id=audit_agent, requester_role=audit_role,
+                outcome="DENIED", reason="NO_OWNER_GRANT", record_count=0,
+            )
             raise PermissionError("No owner-approved memory read grant for this role")
-        return self._list(scope, namespace)
+        try:
+            records = self._list(scope, namespace)
+        except Exception:
+            self._record_read_attempt(
+                scope=scope, namespace=namespace,
+                requester_agent_id=audit_agent, requester_role=audit_role,
+                outcome="ERROR", reason="STORAGE_ERROR", record_count=0,
+            )
+            raise
+        self._record_read_attempt(
+            scope=scope, namespace=namespace,
+            requester_agent_id=audit_agent, requester_role=audit_role,
+            outcome="ALLOWED", reason="OWNER_GRANT",
+            record_count=len(records),
+        )
+        return records
 
     def _list(self, scope: str, namespace: str) -> list[dict[str, Any]]:
         # Keep both dialect-specific orderings static; all data values remain bound.
