@@ -44,9 +44,56 @@ def _reject_secrets(value: Any, path: str = "payload") -> None:
         raise ValueError(f"Secret-like value is not allowed in memory: {path}")
 
 
-def initialize_memory_schema(connection: sqlite3.Connection) -> None:
+class PostgresConnectionAdapter:
+    """Small DB-API adapter so MemoryStore can retain qmark SQL across drivers."""
+
+    dialect = "postgresql"
+
+    def __init__(self, dsn: str):
+        try:
+            import psycopg
+            from psycopg.rows import dict_row
+        except ImportError as exc:
+            raise RuntimeError(
+                "PostgreSQL memory requires psycopg; install the project's runtime dependencies"
+            ) from exc
+        self._connection = psycopg.connect(dsn, row_factory=dict_row)
+
+    def execute(self, sql: str, parameters: tuple[Any, ...] = ()):
+        return self._connection.execute(sql.replace("?", "%s"), parameters)
+
+    def executescript(self, script: str) -> None:
+        for statement in script.split(";"):
+            if statement.strip():
+                self._connection.execute(statement)
+
+    def commit(self) -> None:
+        self._connection.commit()
+
+    def rollback(self) -> None:
+        self._connection.rollback()
+
+    def close(self) -> None:
+        self._connection.close()
+
+
+def connect_memory_store(database_url: str) -> "MemoryStore":
+    """Create a memory store using PostgreSQL URLs or a local SQLite path."""
+    if not isinstance(database_url, str) or not database_url.strip():
+        raise ValueError("A database URL or SQLite path is required")
+    if database_url.startswith(("postgres://", "postgresql://")):
+        connection = PostgresConnectionAdapter(database_url)
+    else:
+        connection = sqlite3.connect(database_url, check_same_thread=False)
+        connection.row_factory = sqlite3.Row
+    return MemoryStore(connection)
+
+
+def initialize_memory_schema(connection: Any) -> None:
     """Create versioned memory storage and indexes without altering newsroom tables."""
-    connection.execute("PRAGMA foreign_keys = ON")
+    dialect = getattr(connection, "dialect", "sqlite")
+    if dialect == "sqlite":
+        connection.execute("PRAGMA foreign_keys = ON")
     schema_sql = """
     CREATE TABLE IF NOT EXISTS memory_records (
         record_id TEXT PRIMARY KEY,
@@ -85,6 +132,9 @@ def initialize_memory_schema(connection: sqlite3.Connection) -> None:
             PRIMARY KEY(component, version)
         )
     """)
+    if dialect == "postgresql":
+        # Serialize first-time initialization so parallel workers cannot race the ledger.
+        connection.execute("SELECT pg_advisory_xact_lock(?)", (731904221,))
     checksum = hashlib.sha256(schema_sql.encode("utf-8")).hexdigest()
     existing = connection.execute(
         "SELECT checksum FROM memory_schema_migrations "
@@ -106,7 +156,7 @@ def initialize_memory_schema(connection: sqlite3.Connection) -> None:
 class MemoryStore:
     """Append-oriented four-scope memory with namespace isolation."""
 
-    def __init__(self, connection: sqlite3.Connection):
+    def __init__(self, connection: Any):
         self.connection = connection
         initialize_memory_schema(connection)
 
@@ -256,7 +306,7 @@ class MemoryStore:
     def _list(self, scope: str, namespace: str) -> list[dict[str, Any]]:
         rows = self.connection.execute(
             """SELECT * FROM memory_records WHERE scope=? AND namespace=?
-               ORDER BY created_at, rowid""", (scope, namespace)
+               ORDER BY created_at, record_id""", (scope, namespace)
         ).fetchall()
         return [{
             "record_id": row["record_id"], "scope": row["scope"],
