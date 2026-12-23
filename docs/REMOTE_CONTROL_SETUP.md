@@ -76,3 +76,40 @@ The owner will need to:
 5. Perform the requested real-device acceptance checks; MAC should automate all repository-side work and provide exact step-by-step instructions.
 
 No purchase or paid upgrade is authorized by this note. Free-tier/account limits must be checked before any service is relied upon.
+
+
+## Windows 10/11 host — exact setup
+
+Supported baseline: Windows 10 or later (or Windows Server 2016+), Docker Desktop with the WSL 2 backend, and the current Tailscale Windows client. Install Tailscale from https://tailscale.com/download/windows and Docker Desktop from https://www.docker.com/products/docker-desktop/. No paid remote-desktop product is required for the browser dashboard path.
+
+1. Install both applications and sign in to Tailscale on the Windows PC. Use the same private identity on Android. Approve both devices in the tailnet admin console.
+2. Open PowerShell in the repository folder and run docker compose up -d --build. Wait until docker compose ps reports the app healthy. Keep the existing loopback-only binding 127.0.0.1:8501:8501; do not expose port 8501 on the LAN.
+3. Open PowerShell as Administrator and run the following commands:
+
+    Set-ExecutionPolicy -Scope Process Bypass
+    .\scripts\windows_remote_setup.ps1 -ConfigureServe
+
+4. If Tailscale asks to enable HTTPS certificates/MagicDNS, review and approve the consent in the owner's tailnet. Tailscale Serve should print the actual private HTTPS tailnet URL. Copy that exact URL; never guess the hostname.
+5. On Android, install Tailscale from Google Play, sign in to the same tailnet, approve the VPN prompt, and confirm the device shows Connected.
+6. Open the exact HTTPS URL in Chrome on Android. First test while on mobile data with Wi-Fi disabled. Sign in to the Planet Today application normally.
+7. Save the URL as a Chrome home-screen shortcut (or install the offered PWA if the app manifest/browser supports it). This is a browser dashboard, not a requirement to keep the phone connected.
+
+### Windows verification commands
+
+    docker compose ps
+    tailscale status
+    tailscale serve status
+    Test-NetConnection 127.0.0.1 -Port 8501
+
+Expected: app container healthy, Tailscale connected, Serve maps a private HTTPS URL to localhost:8501, and the local port test succeeds. From a device outside the tailnet, the Serve URL must not be reachable. Do not run tailscale funnel and do not add Windows Firewall inbound rules for public port 8501.
+
+### Browser and Android operating model
+
+- Any modern browser on a device signed into the same tailnet can use the private dashboard URL; a Tailscale client is required on the accessing device unless a separately reviewed supported subnet-router design is used.
+- Android Chrome can save a home-screen shortcut. Closing the browser does not stop the PC-hosted worker.
+- When the PC sleeps, shuts down, loses internet, or Tailscale disconnects, the dashboard is unavailable; persistent queue state remains on the PC disk and resumes only after services recover.
+- The browser dashboard is the normal remote control. It does not provide full Windows desktop control.
+
+### Optional full Windows desktop control
+
+Only if the owner explicitly wants desktop administration: Windows Remote Desktop host requires Pro, Enterprise, Education or Windows Server edition. Windows Home cannot host Microsoft's built-in RDP server. If enabled, keep RDP restricted to the Tailscale interface/firewall scope and connect from Android with Microsoft's Windows App. Never expose TCP 3389 publicly. This is separate from the browser newsroom dashboard and is not required for newsroom operation.
