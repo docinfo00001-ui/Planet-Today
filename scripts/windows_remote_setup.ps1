@@ -242,7 +242,7 @@ if ($ConfigureServe -or $Verify) {
             throw "Dashboard not listening on 127.0.0.1:8501. Start the stack first."
         }
         $tailnetIp = Test-TailscaleConnected
-        Write-Log "Tailscale connected with private address $tailnetIp."
+        Write-Log "Tailscale private connection verified."
         Write-Warning "Private Tailscale Serve only. Funnel and public port forwarding are prohibited."
         & tailscale serve --bg 8501
         if ($LASTEXITCODE -ne 0) {
