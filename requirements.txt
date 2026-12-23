@@ -1,5 +1,8 @@
 # Runtime UI and test dependencies.
 streamlit>=1.40,<2.0
+# Pin the upstream, signed Pillow security fix until a patched PyPI release is published.
+# Commit f1d7ae1 contains the upstream INT32_MIN / -1 ImageMath overflow fix.
+pillow @ git+https://github.com/python-pillow/Pillow.git@f1d7ae17507a9131ee5f7599dd045a6ef4d40e08
 soundfile>=0.12,<1.0
 CairoSVG>=2.7,<3.0
 
