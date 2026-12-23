@@ -152,3 +152,22 @@ def test_revoking_missing_shared_grant_is_idempotent():
     store = MemoryStore(connection)
     assert store.revoke_read(scope="TEAM", requester_role="scriptwriter",
                              revoked_by="owner") is False
+
+
+def test_shared_memory_grant_and_revocation_are_audited():
+    connection = sqlite3.connect(":memory:")
+    connection.row_factory = sqlite3.Row
+    store = MemoryStore(connection)
+    store.grant_read(scope="TEAM", requester_role="scriptwriter",
+                     granted_by="owner")
+    store.revoke_read(scope="TEAM", requester_role="scriptwriter",
+                      revoked_by="owner")
+
+    events = connection.execute(
+        """SELECT action, actor, scope, namespace, requester_role
+           FROM memory_access_audit ORDER BY occurred_at, event_id"""
+    ).fetchall()
+    assert [event["action"] for event in events] == ["GRANT", "REVOKE"]
+    assert all(event["actor"] == "owner" for event in events)
+    assert all(event["namespace"] == "team:newsroom" for event in events)
+    assert all(event["requester_role"] == "scriptwriter" for event in events)
