@@ -34,3 +34,19 @@ def test_remote_access_documentation_defers_device_acceptance():
     assert "mobile data with Wi-Fi disabled" in guide
     assert "No paid service" in guide
     assert "Never expose TCP 3389 publicly" in guide
+
+
+def test_windows_setup_has_safe_private_environment_initialization():
+    script = (ROOT / "scripts/windows_remote_setup.ps1").read_text(encoding="utf-8")
+    assert "InitializeEnvironment" in script
+    assert "Read-Host -AsSecureString" in script
+    assert "SecureStringToBSTR" in script
+    assert "SetAccessRuleProtection" in script
+    assert "PLANET_TODAY_ACCESS_PASSWORD" in script
+    assert "Write-Log \"Initialized private environment" in script
+    assert "Write-Log $accessPassword" not in script
+
+
+def test_compose_environment_example_documents_required_access_password():
+    example = (ROOT / ".env.example").read_text(encoding="utf-8")
+    assert "PLANET_TODAY_ACCESS_PASSWORD=" in example
