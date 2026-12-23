@@ -135,9 +135,19 @@ class AgentExecutor:
             agent_memory_context = self.memory.get_agent_memory(
                 agent_id=agent_id, requester_agent_id=agent_id
             )[-10:]
+            shared_memory_context = {}
+            for scope in ("TEAM", "TIMELINE"):
+                try:
+                    shared_memory_context[scope] = self.memory.read_authorized(
+                        scope=scope, requester_agent_id=agent_id,
+                        requester_role=agent_id,
+                    )[-10:]
+                except PermissionError:
+                    shared_memory_context[scope] = []
             prompt = json.dumps({
                 "agent_id": agent_id,
                 "agent_memory_context": agent_memory_context,
+                "shared_memory_context": shared_memory_context,
                 "role_contract": contract,
                 "input": input_payload,
                 "instructions": [
