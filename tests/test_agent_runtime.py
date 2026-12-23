@@ -402,3 +402,22 @@ def test_agent_runtime_includes_only_owner_granted_shared_memory():
          "editorial_decision": "approved"},
     )
     assert prompts[-1]["shared_memory_context"]["TEAM"] == []
+
+
+def test_default_agent_registration_preserves_owner_disabled_state():
+    connection = connect_database(":memory:")
+    supervisor = Supervisor(connection)
+    register_default_agents(supervisor)
+    connection.execute(
+        "UPDATE agents SET enabled=0 WHERE agent_id='news_research'"
+    )
+    connection.commit()
+
+    refreshed_supervisor = Supervisor(connection)
+    register_default_agents(refreshed_supervisor)
+
+    row = connection.execute(
+        "SELECT enabled FROM agents WHERE agent_id='news_research'"
+    ).fetchone()
+    assert row["enabled"] == 0
+    connection.close()
