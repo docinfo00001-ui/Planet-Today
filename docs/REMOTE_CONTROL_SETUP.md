@@ -24,6 +24,7 @@ Official vendor guidance: https://tailscale.com/docs/features/tailscale-serve an
 
 | Switch | Purpose |
 |---|---|
+| `-InitializeEnvironment` | Securely create a new private `.env` file once; refuses to overwrite existing credentials. |
 | `-InstallStartupTask` | Register a delayed Windows logon task for the current owner account. |
 | `-RemoveStartupTask` | Remove only that scheduled task; named data volumes are untouched. |
 | `-StartStack` | Wait for Docker Engine, validate loopback binding, then run Compose `up -d`. |
@@ -42,7 +43,7 @@ The scheduled task starts the stack after the owner signs in, with a short delay
 3. Ensure MagicDNS and HTTPS certificates are enabled for the tailnet.
 4. At the repository root in Windows PowerShell, create the private environment file:
    `./scripts/windows_remote_setup.ps1 -InitializeEnvironment`
-   Enter a dashboard password of at least 20 characters when prompted. The script writes it without displaying it and restricts the `.env` file ACL to the current Windows user and SYSTEM. It refuses to overwrite an existing `.env`. Keep the password available to the owner for the later Android login. The optional LLM API key can remain blank for infrastructure-only testing.
+   Enter a dashboard password of at least 20 URL-safe characters (letters, digits, underscore or hyphen) when prompted. The script writes it without displaying it, creates a temporary file with owner/SYSTEM-only ACL before writing the secret, atomically moves it into place, and restricts the final `.env` ACL to the current Windows user and SYSTEM. It refuses to overwrite an existing `.env`. Keep the password available to the owner for the later Android login. The optional LLM API key can remain blank for infrastructure-only testing.
 5. Validate and start the stack:
    `docker compose config --quiet`
    `docker compose up -d --build`
@@ -92,7 +93,7 @@ No paid service, purchase, subscription or credit is required by this design. No
 
 ## Environment preparation
 
-- `.env.example` is a template only; the real `.env` is local and must never be committed. The Windows initializer creates it only if absent, prompts securely for the dashboard password, enforces a 20-character minimum, and applies a restrictive file ACL.
+- `.env.example` is a template only; the real `.env` is local and must never be committed. The Windows initializer creates it only if absent, prompts securely for the dashboard password, enforces a 20-character URL-safe password minimum, protects the temporary file before writing, atomically creates `.env`, and applies a restrictive file ACL.
 - The Compose dashboard password is mandatory. The LLM API key is optional for infrastructure and access checks; AI drafting remains unavailable until a free-first provider key is separately configured by the owner.
 - `PLANET_TODAY_MEMORY_DATABASE_URL` is optional. Leave it blank for the single-PC durable SQLite mode; do not configure a PostgreSQL DSN until the owner has provisioned and approved a database endpoint.
 - If an existing `.env` is present, the initializer will not overwrite it. Review and protect it manually rather than regenerating credentials during routine startup.
