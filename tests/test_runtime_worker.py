@@ -690,3 +690,53 @@ def test_production_worker_rejects_ephemeral_configured_memory_database(tmp_path
     assert result["status"] == "RETRY"
     assert "must be durable" in result["error"]
     assert store.get(task["task_id"])["status"] == "RETRY"
+
+
+def test_production_worker_routes_agent_memory_to_postgres_when_configured(tmp_path, monkeypatch):
+    import json
+    import os
+    import pytest
+    from planet_today.database import connect_database
+    from planet_today.memory_store import connect_memory_store
+    from scripts.runtime_worker import build_worker
+
+    dsn = os.environ.get("PLANET_TODAY_TEST_POSTGRES_DSN")
+    if not dsn:
+        pytest.skip("PostgreSQL integration DSN is not configured")
+    newsroom_path = tmp_path / "newsroom-postgres-memory.sqlite3"
+    db = _database(newsroom_path)
+    db.close()
+    monkeypatch.setenv("PLANET_TODAY_MEMORY_DATABASE_URL", dsn)
+    store = RuntimeTaskStore(newsroom_path)
+    task = store.enqueue(
+        "agent-execution:postgres-memory:1", "agent.execute",
+        {"agent_id": "news_research",
+         "input": {"story_question": "Verify PostgreSQL-backed agent memory"}},
+        now=10,
+    )
+    worker = build_worker(
+        newsroom_path, "postgres-memory-worker",
+        agent_model_call=lambda prompt: json.dumps({
+            "sources": ["postgres-source"], "claim_evidence_map": [],
+            "uncertainties": ["human review required"],
+        }),
+    )
+
+    result = worker.run_once(now=10)
+
+    assert result["status"] == "COMPLETED"
+    assert store.get(task["task_id"])["status"] == "COMPLETED"
+    memory_store = connect_memory_store(dsn)
+    newsroom_db = connect_database(newsroom_path)
+    try:
+        records = memory_store.get_agent_memory(
+            agent_id="news_research", requester_agent_id="news_research"
+        )
+        assert any(record["payload"].get("run_id") == result["result"]["run_id"]
+                   for record in records)
+        assert newsroom_db.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='memory_records'"
+        ).fetchone() is None
+    finally:
+        memory_store.connection.close()
+        newsroom_db.close()
