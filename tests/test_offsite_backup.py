@@ -70,3 +70,23 @@ def test_offsite_backup_healthcheck_requires_fresh_authenticated_artifact(tmp_pa
 
     encrypted.write_bytes(b"")
     assert not verify_offsite_backup_directory(destination, max_age_seconds=3600)
+
+def test_offsite_backup_retention_is_per_source_category(tmp_path, monkeypatch):
+    database = tmp_path / "database"
+    memory = tmp_path / "memory"
+    destination = tmp_path / "offsite"
+    database.mkdir()
+    memory.mkdir()
+    (database / "db-old.json").write_bytes(b"old db")
+    (database / "db-new.json").write_bytes(b"new db")
+    (memory / "memory-old.json").write_bytes(b"old memory")
+    (memory / "memory-new.json").write_bytes(b"new memory")
+    monkeypatch.setenv("PLANET_TODAY_BACKUP_ENCRYPTION_KEY_HEX", (b"m" * 32).hex())
+
+    report = prepare_offsite_backups([database, memory], destination, keep=1)
+
+    assert report["encrypted"] == 4
+    assert report["verified"] == 4
+    assert report["retained"] == 2
+    assert len(list(destination.glob("database--*.enc"))) == 1
+    assert len(list(destination.glob("memory--*.enc"))) == 1
