@@ -73,7 +73,7 @@ def prepare_offsite_backups(
     encrypted_count = 0
     verified_count = 0
 
-    with tempfile.TemporaryDirectory(prefix=".pt-backup-verify-", dir=destination) as temp:
+    with tempfile.TemporaryDirectory(prefix="pt-backup-verify-") as temp:
         staging = Path(temp)
         if os.name != "nt":
             os.chmod(staging, 0o700)
@@ -114,8 +114,10 @@ def verify_offsite_backup_directory(
     destination = Path(destination_directory)
     prefixes = required_prefixes or [""]
     key = _load_key()
-    with tempfile.TemporaryDirectory(prefix=".pt-offsite-health-", dir=destination) as temp:
+    with tempfile.TemporaryDirectory(prefix="pt-offsite-health-") as temp:
         staging = Path(temp)
+        if os.name != "nt":
+            os.chmod(staging, 0o700)
         for index, prefix in enumerate(prefixes):
             candidates = sorted(
                 destination.glob(f"{prefix}*.enc"),
