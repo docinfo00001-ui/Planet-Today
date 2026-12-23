@@ -37,7 +37,7 @@
 6. Operational backup/restore drills, retention/deletion administration, audit export and recovery after worker relocation.
 7. Clean-install, authentication/authorization, Android/browser UI, local CPU worker and hosted CPU worker acceptance.
 8. Full per-user authentication/RBAC, TLS/reverse-proxy verification, secret-manager integration, security review, central metrics/tracing/alerting, and linked acceptance evidence for every P1 work package.
-9. Secure remote Android/browser access from an external network, remote newsroom job control and review, private PC administration, real-device authentication/security checks, PC sleep prevention while enabled, and safe job recovery after PC restart. Hosted CPU runtime while the PC is off is explicitly NOT required by the owner's approved operating model.
+9. **Remote-access engineering:** Windows setup/stop/start/verify script, private Tailscale Serve design, loopback-only Compose ingress, secure `.env` initialization with owner/SYSTEM-only ACL, owner-logon startup task, Android Chrome workflow and recovery/runbook are implemented and have repository tests. **Real-device acceptance remains pending:** install/sign-in, actual tailnet URL, mobile-data test, password/access checks, restart/recovery, and Android disconnect behavior. Do not enable automatic sleep-prevention; owner chooses Windows power settings when needed. Hosted CPU runtime while the PC is off is explicitly NOT required by the owner's approved operating model.
 
 ## Explicit non-claims
 
@@ -180,3 +180,11 @@ Still incomplete / not accepted:
 
 - Memory schema migration v3 adds payload-free read-attempt audit for authorized, denied and storage-error reads through the supported private/shared/admin read APIs. Snapshot v3 carries the read ledger; restore remains compatible with v1/v2. Read-audit and snapshot-v3 acceptance tests are included.
 - Runtime worker startup now validates the configured memory backend and applies/checks migrations before polling tasks; an unavailable configured backend fails fast rather than silently falling back.
+
+
+## Remote PC/Android engineering checkpoint — 2026-12-23
+
+- Windows remote setup script now includes `-InitializeEnvironment`: creates `.env` only when absent, prompts using SecureString for a 20+ character dashboard password, does not print/log the password, and restricts `.env` ACL to the current Windows identity and SYSTEM.
+- `.env.example` now declares the required `PLANET_TODAY_ACCESS_PASSWORD` and optional separate memory DSN. Optional LLM key can remain blank for infrastructure-only validation.
+- `docs/REMOTE_CONTROL_SETUP.md` and `docs/OWNER_OPERATOR_MANUAL_HANDOVER.md` now contain the complete future PC + Android setup/recovery sequence and explicitly defer live-device acceptance.
+- Added static regression tests for secure environment initialization, loopback-only ingress, prohibited public remote access, and deferred device acceptance. These tests are awaiting the current exact-head GitHub Actions run; no Windows PowerShell execution or Android test has been performed in this environment.
