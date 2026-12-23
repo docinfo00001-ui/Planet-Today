@@ -108,3 +108,20 @@ The dedicated `.github/workflows/p1b-memory.yml` workflow runs focused memory te
 - The report includes only `UNVERIFIED` leaf records; it excludes `OWNER_APPROVED`, `VALIDATED` and `SYSTEM` records and preserves any record referenced by a superseding record. It reports counts only and never prints payloads.
 - Scope can be narrowed with repeated `--scope AGENT --scope TEAM` arguments. A private SQLite path or protected PostgreSQL DSN can be supplied with `--database` or `PLANET_TODAY_MEMORY_DATABASE_URL`.
 - This tool is deliberately **DRY_RUN_ONLY**. It deletes no memory records, grants, or audit rows. No automatic purge is configured. An owner-approved retention period, legal/operational review, export/backup requirements, and a separately tested deletion procedure must be agreed before destructive retention is implemented.
+
+## Non-destructive retention preview
+
+Run a read-only aggregate preview of old unverified leaf records:
+
+```bash
+python scripts/inspect_memory_retention.py \
+  --database "/data/planet_today.sqlite3" --older-than-days 90
+
+# For a separately configured memory store, pass its protected DSN:
+python scripts/inspect_memory_retention.py \
+  --database "$PLANET_TODAY_MEMORY_DATABASE_URL" --older-than-days 90
+```
+
+- The preview reports aggregate candidate counts by memory scope and trust status; it never prints payloads.
+- Only old `UNVERIFIED` leaf records are candidates. Owner-approved records and superseded history are preserved.
+- The command is `DRY_RUN_ONLY`: it deletes zero records and zero audit events. No automatic purge or retention window is enabled. Any deletion requires a separate owner-approved, export-backed workflow with restore validation.
