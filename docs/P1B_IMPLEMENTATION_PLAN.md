@@ -145,3 +145,14 @@ Deliver a professional memory subsystem for all ten newsroom agents that preserv
 - PC/Android secure environment initialization and handover documentation are prepared; no physical PC/Android operation has been performed.
 - CI failure at run `51412810782` was a sequencing failure: the retention test was pushed before its imported script existed on that commit. The script followed in commit `fab9cf2`; later exact-head runs must confirm the corrected sequence and current code. Do not count the failed run as a code regression until the subsequent run is inspected.
 - Current branch head is being tracked via PR #35; only the latest exact-head completed green run can be used as acceptance evidence.
+
+
+## Encrypted backup and audit hardening — 2026-12-23
+
+- CI run `51415343005` on head `70a5ff9a2ff178e61f6fa7d1ed321b79e980cbda`: full regression and runtime-worker acceptance passed; Bandit failed on dynamic SQL construction in the new audit exporter. The query now uses two fixed allowlisted SQL statements; no suppression or Bandit ignore was added.
+- Added `scripts/encrypt_backup.py`: streaming AES-256-GCM file encryption/decryption, random nonce, authenticated header/tag, atomic output, wrong-key/tamper/truncation rejection, and a 32-byte externally supplied key. Added the maintained `cryptography` runtime dependency.
+- Added `scripts/prepare_offsite_backup.py`: encrypts local database and optional separate-memory snapshots to an owner-selected destination, decrypt-verifies each artifact and SHA-256 equality, retains up to 14 encrypted snapshots per source category only after successful verification, never deletes source snapshots, and never uploads data.
+- Added freshness/authentication healthcheck for each required encrypted backup category. Docker Compose backup sidecar has an opt-in daily off-device copy mode; it remains disabled by default. The host destination is bind-mounted and must be a real sync/network/removable destination, not the default local staging folder.
+- Added tests for round-trip, wrong key, tamper, truncated format, empty source retention, source preservation, per-category retention and category-specific healthcheck. CI now runs these with the focused memory tests and scans the new scripts with Bandit.
+- Added operator instructions to `docs/MEMORY_STORAGE_OPERATIONS.md`, `docs/REMOTE_CONTROL_SETUP.md`, and `.env.example`. Key material must remain outside source control and the backup destination; temporary plaintext verification is created in the OS temp directory, not in the synced folder.
+- Latest exact-head CI is queued/pending at the time of this entry. The new encryption and audit changes are **implemented but not yet CI-accepted**. No key has been generated or saved, no destination configured, no cloud account connected, and no separate-device restore performed. Actual off-device acceptance remains incomplete until the owner configures the destination and completes a restore drill.
