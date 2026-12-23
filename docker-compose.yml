@@ -93,8 +93,8 @@ services:
             exit 1;
           fi;
           set -- --source-dir /backups;
-          if [ -d /backups/memory ]; then set -- "$@" --source-dir /backups/memory; fi;
-          python scripts/prepare_offsite_backup.py "$@" --destination /offsite --keep 14;
+          if [ -d /backups/memory ]; then set -- "$$@" --source-dir /backups/memory; fi;
+          python scripts/prepare_offsite_backup.py "$$@" --destination /offsite --keep 14;
         fi;
         sleep 86400;
       done
