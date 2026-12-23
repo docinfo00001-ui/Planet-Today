@@ -73,6 +73,14 @@ function Wait-DockerReady {
     throw "Docker engine did not become ready within 120 seconds."
 }
 
+function Test-TailscaleConnected {
+    $tailnetIp = (& tailscale ip -4 2>$null | Select-Object -First 1)
+    if ($LASTEXITCODE -ne 0 -or -not $tailnetIp) {
+        throw "Tailscale is not connected to the private tailnet."
+    }
+    return $tailnetIp.ToString().Trim()
+}
+
 function Initialize-PrivateEnvironment {
     if (Test-Path $envFile) {
         throw ".env already exists; refusing to overwrite existing credentials."
@@ -233,8 +241,8 @@ if ($ConfigureServe -or $Verify) {
         if (-not $port.TcpTestSucceeded) {
             throw "Dashboard not listening on 127.0.0.1:8501. Start the stack first."
         }
-        & tailscale status
-        if ($LASTEXITCODE -ne 0) { throw "Tailscale is not connected to the private tailnet." }
+        $tailnetIp = Test-TailscaleConnected
+        Write-Log "Tailscale connected with private address $tailnetIp."
         Write-Warning "Private Tailscale Serve only. Funnel and public port forwarding are prohibited."
         & tailscale serve --bg 8501
         if ($LASTEXITCODE -ne 0) {
@@ -251,6 +259,8 @@ if ($ConfigureServe -or $Verify) {
             throw "Loopback dashboard port 8501 is not reachable."
         }
         Write-Host "--- Tailscale status ---"
+        $tailnetIp = Test-TailscaleConnected
+        Write-Host "Connected tailnet address: $tailnetIp"
         & tailscale status
         if ($LASTEXITCODE -ne 0) { throw "Tailscale status failed." }
         Write-Host "--- Serve status: copy the exact HTTPS URL ---"
