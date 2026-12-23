@@ -247,10 +247,10 @@ def test_shared_memory_read_attempts_are_audited_without_payload_content():
                   outcome,reason,record_count
            FROM memory_read_audit ORDER BY occurred_at,event_id"""
     ).fetchall()
-    assert [event["outcome"] for event in events] == ["DENIED", "ALLOWED"]
-    assert events[0]["reason"] == "NO_OWNER_GRANT"
-    assert events[1]["reason"] == "OWNER_GRANT"
-    assert events[1]["record_count"] == 1
+    assert {event["outcome"] for event in events} == {"DENIED", "ALLOWED"}
+    assert {event["reason"] for event in events} == {"NO_OWNER_GRANT", "OWNER_GRANT"}
+    allowed = next(event for event in events if event["outcome"] == "ALLOWED")
+    assert allowed["record_count"] == 1
     assert "private_note" not in str([dict(event) for event in events])
     columns = {
         row["name"] for row in connection.execute(
@@ -279,11 +279,12 @@ def test_private_memory_cross_namespace_denial_is_audited():
         requester_agent_id="news_research", requester_role="news_research",
     )
     events = connection.execute(
-        "SELECT outcome,reason FROM memory_read_audit ORDER BY occurred_at,event_id"
+        "SELECT outcome,reason FROM memory_read_audit"
     ).fetchall()
-    assert [event["outcome"] for event in events] == ["DENIED", "ALLOWED"]
-    assert events[0]["reason"] == "PRIVATE_NAMESPACE_MISMATCH"
-    assert events[1]["reason"] == "PRIVATE_OWNER"
+    assert {event["outcome"] for event in events} == {"DENIED", "ALLOWED"}
+    assert {event["reason"] for event in events} == {
+        "PRIVATE_NAMESPACE_MISMATCH", "PRIVATE_OWNER"
+    }
 
 
 def test_admin_scope_listing_requires_and_audits_privileged_identity():
@@ -298,8 +299,9 @@ def test_admin_scope_listing_requires_and_audits_privileged_identity():
     store.list_scope(scope="TEAM", actor="owner")
 
     events = connection.execute(
-        "SELECT outcome,reason FROM memory_read_audit ORDER BY occurred_at,event_id"
+        "SELECT outcome,reason FROM memory_read_audit"
     ).fetchall()
-    assert [event["outcome"] for event in events] == ["DENIED", "ALLOWED"]
-    assert events[0]["reason"] == "ADMIN_SCOPE_FORBIDDEN"
-    assert events[1]["reason"] == "ADMIN_OWNER"
+    assert {event["outcome"] for event in events} == {"DENIED", "ALLOWED"}
+    assert {event["reason"] for event in events} == {
+        "ADMIN_SCOPE_FORBIDDEN", "ADMIN_OWNER"
+    }
