@@ -4,10 +4,43 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import sqlite3
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from planet_today.memory_store import connect_memory_store
+from planet_today.memory_store import MemoryStore, connect_memory_store
+
+
+def verify_recent_memory_backup(
+    backup_dir: str | Path, *, max_age_seconds: int = 108000,
+    now: float | None = None,
+) -> bool:
+    """Verify the newest local snapshot is fresh and passes full restore validation."""
+    if max_age_seconds < 0:
+        raise ValueError("max_age_seconds cannot be negative")
+    directory = Path(backup_dir)
+    candidates = sorted(
+        directory.glob("planet-today-memory-*.json"),
+        key=lambda item: item.stat().st_mtime,
+        reverse=True,
+    )
+    if not candidates:
+        return False
+    latest = candidates[0]
+    age = (time.time() if now is None else now) - latest.stat().st_mtime
+    if age < 0 or age > max_age_seconds:
+        return False
+
+    connection = sqlite3.connect(":memory:")
+    connection.row_factory = sqlite3.Row
+    try:
+        MemoryStore(connection).restore_from(latest)
+        return True
+    except (OSError, ValueError, sqlite3.Error):
+        return False
+    finally:
+        connection.close()
 
 
 def main(argv: list[str] | None = None) -> int:
