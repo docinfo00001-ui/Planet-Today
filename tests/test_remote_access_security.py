@@ -27,6 +27,7 @@ def test_windows_remote_script_never_enables_public_remote_access():
     assert "StopStack" in script
     assert "Test-LoopbackBinding" in script
     assert "127.0.0.1:8501:8501" in script
+    assert "[::]:8501:8501" in script
 
 
 def test_remote_access_documentation_defers_device_acceptance():
