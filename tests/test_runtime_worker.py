@@ -863,3 +863,48 @@ def test_worker_heartbeat_default_path_uses_platform_temp_directory(monkeypatch)
     assert runtime_worker.default_worker_heartbeat_path().as_posix() == (
         "/private/runtime-temp/runtime-worker-heartbeat.json"
     )
+
+
+def test_production_worker_preserves_owner_disabled_agent_and_never_calls_model(tmp_path):
+    import pytest
+    from planet_today.agent_catalog import register_default_agents
+    from planet_today.database import connect_database
+    from planet_today.supervisor import Supervisor
+    from scripts.runtime_worker import build_worker
+
+    path = tmp_path / "agent-worker-owner-disabled.sqlite3"
+    db = _database(path)
+    db.close()
+    connection = connect_database(path)
+    register_default_agents(Supervisor(connection))
+    connection.execute(
+        "UPDATE agents SET enabled=0 WHERE agent_id='news_research'"
+    )
+    connection.commit()
+    connection.close()
+
+    store = RuntimeTaskStore(path)
+    task = store.enqueue(
+        "agent-execution:owner-disabled:1", "agent.execute",
+        {"agent_id": "news_research",
+         "input": {"story_question": "This disabled agent must not run"}},
+        now=10,
+    )
+    worker = build_worker(
+        path, "owner-disabled-worker",
+        agent_model_call=lambda prompt: pytest.fail("disabled agent reached the model"),
+    )
+
+    result = worker.run_once(now=10)
+
+    assert result["status"] == "RETRY"
+    assert "Agent is disabled" in result["error"]
+    assert store.get(task["task_id"])["status"] == "RETRY"
+    verify = connect_database(path)
+    try:
+        enabled = verify.execute(
+            "SELECT enabled FROM agents WHERE agent_id='news_research'"
+        ).fetchone()["enabled"]
+        assert enabled == 0
+    finally:
+        verify.close()
