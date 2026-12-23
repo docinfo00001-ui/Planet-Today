@@ -487,7 +487,13 @@ class MemoryStore:
             audit = [dict(row) for row in self.connection.execute(
                 "SELECT * FROM memory_access_audit ORDER BY event_id"
             ).fetchall()]
-            payload = {"format_version": 2, "records": records, "grants": grants, "audit": audit}
+            read_audit = [dict(row) for row in self.connection.execute(
+                "SELECT * FROM memory_read_audit ORDER BY event_id"
+            ).fetchall()]
+            payload = {
+                "format_version": 3, "records": records, "grants": grants,
+                "audit": audit, "read_audit": read_audit,
+            }
             canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
             payload["checksum"] = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
             snapshot = json.dumps(payload, ensure_ascii=False, sort_keys=True)
@@ -531,7 +537,7 @@ class MemoryStore:
             document = json.loads(snapshot)
         except (TypeError, json.JSONDecodeError) as exc:
             raise ValueError("Invalid memory snapshot JSON") from exc
-        if not isinstance(document, dict) or document.get("format_version") not in {1, 2}:
+        if not isinstance(document, dict) or document.get("format_version") not in {1, 2, 3}:
             raise ValueError("Unsupported memory snapshot format")
         checksum = document.get("checksum")
         payload = {key: value for key, value in document.items() if key != "checksum"}
@@ -541,8 +547,12 @@ class MemoryStore:
             raise ValueError("Memory snapshot checksum mismatch")
         records, grants = payload.get("records"), payload.get("grants")
         audit = payload.get("audit", [])
-        if not isinstance(records, list) or not isinstance(grants, list) or not isinstance(audit, list):
-            raise ValueError("Snapshot records, grants and audit must be lists")
+        read_audit = payload.get("read_audit", [])
+        if (
+            not isinstance(records, list) or not isinstance(grants, list)
+            or not isinstance(audit, list) or not isinstance(read_audit, list)
+        ):
+            raise ValueError("Snapshot records, grants and audit collections must be lists")
         restored = 0
         self.connection.execute("BEGIN")
         try:
@@ -659,6 +669,42 @@ class MemoryStore:
                        ON CONFLICT(event_id) DO NOTHING""",
                     (event["event_id"], event["action"], event["actor"],
                      event["scope"], event["namespace"], event["requester_role"],
+                     event["occurred_at"]),
+                )
+            for event in read_audit:
+                if not isinstance(event, dict):
+                    raise ValueError("Invalid memory read audit event in snapshot")
+                if event.get("scope") not in MEMORY_SCOPES:
+                    raise ValueError("Invalid memory read audit scope")
+                expected_namespace = self.namespace_for_snapshot(
+                    event["scope"], event.get("namespace")
+                )
+                if event.get("namespace") != expected_namespace:
+                    raise ValueError("Invalid memory read audit namespace")
+                if event.get("outcome") not in {"ALLOWED", "DENIED", "ERROR"}:
+                    raise ValueError("Invalid memory read audit outcome")
+                if event.get("reason") not in {
+                    "PRIVATE_OWNER", "PRIVATE_NAMESPACE_MISMATCH", "OWNER_GRANT",
+                    "NO_OWNER_GRANT", "MISSING_IDENTITY", "ADMIN_OWNER",
+                    "ADMIN_MEMORY_SERVICE", "ADMIN_SCOPE_FORBIDDEN", "STORAGE_ERROR",
+                }:
+                    raise ValueError("Invalid memory read audit reason")
+                for field in (
+                    "event_id", "requester_agent_id", "requester_role", "occurred_at",
+                ):
+                    if not isinstance(event.get(field), str) or not event[field].strip():
+                        raise ValueError(f"Memory read audit {field} is required")
+                if not isinstance(event.get("record_count"), int) or event["record_count"] < 0:
+                    raise ValueError("Memory read audit record_count must be non-negative")
+                self.connection.execute(
+                    """INSERT INTO memory_read_audit
+                       (event_id,scope,namespace,requester_agent_id,requester_role,
+                        outcome,reason,record_count,occurred_at)
+                       VALUES (?,?,?,?,?,?,?,?,?)
+                       ON CONFLICT(event_id) DO NOTHING""",
+                    (event["event_id"], event["scope"], event["namespace"],
+                     event["requester_agent_id"], event["requester_role"],
+                     event["outcome"], event["reason"], event["record_count"],
                      event["occurred_at"]),
                 )
             self.connection.commit()
