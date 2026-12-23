@@ -531,3 +531,93 @@ def test_production_worker_adapts_p1_workflow_stage_extension_into_a_runtime_tas
     assert result["status"] == "COMPLETED"
     assert result["result"] == {"status": "STAGE_COMPLETED", "asset_count": 3}
     assert store.get(task["task_id"])["status"] == "COMPLETED"
+
+
+def test_production_worker_executes_canonical_agent_with_persistent_private_memory(tmp_path):
+    import json
+    from planet_today.memory_store import MemoryStore
+    from planet_today.database import connect_database
+    from scripts.runtime_worker import build_worker
+
+    path = tmp_path / "memory-aware-production-worker.sqlite3"
+    _database(path)
+    store = RuntimeTaskStore(path)
+    observed_memory = []
+
+    def model_call(prompt):
+        context = json.loads(prompt)
+        observed_memory.append(context["agent_memory_context"])
+        return json.dumps({
+            "sources": ["source-verified"],
+            "claim_evidence_map": [{"claim": "claim-1", "source": "source-verified"}],
+            "uncertainties": ["requires editorial review"],
+        })
+
+    first = store.enqueue(
+        "agent-execution:news-research:1", "agent.execute",
+        {"agent_id": "news_research",
+         "input": {"story_question": "What happened in the verified report?"}},
+        now=10,
+    )
+    worker = build_worker(path, "memory-aware-worker", agent_model_call=model_call)
+    first_result = worker.run_once(now=10)
+
+    second = store.enqueue(
+        "agent-execution:news-research:2", "agent.execute",
+        {"agent_id": "news_research",
+         "input": {"story_question": "What changed in the follow-up report?"}},
+        now=20,
+    )
+    second_result = worker.run_once(now=20)
+
+    assert first_result["status"] == second_result["status"] == "COMPLETED"
+    assert first_result["result"]["agent_id"] == "news_research"
+    assert first_result["result"]["publication_status"] == "NOT_PUBLISHED"
+    assert first_result["result"]["owner_approval_required"] is True
+    assert store.get(first["task_id"])["status"] == "COMPLETED"
+    assert store.get(second["task_id"])["status"] == "COMPLETED"
+    assert observed_memory[0] == []
+    assert any(item["payload"].get("event") == "AGENT_EXECUTION_COMPLETED"
+               for item in observed_memory[1])
+    db = connect_database(path)
+    try:
+        private_records = MemoryStore(db).get_agent_memory(
+            agent_id="news_research", requester_agent_id="news_research"
+        )
+        assert len(private_records) >= 2
+        assert all(item["namespace"] == "news_research" for item in private_records)
+    finally:
+        db.close()
+
+
+def test_production_worker_agent_task_fails_closed_for_unknown_or_disabled_agents(tmp_path):
+    import pytest
+    from planet_today.database import connect_database
+    from scripts.runtime_worker import build_worker
+
+    path = tmp_path / "agent-worker-disabled.sqlite3"
+    _database(path)
+    store = RuntimeTaskStore(path)
+    db = connect_database(path)
+    from planet_today.supervisor import Supervisor
+    from planet_today.agent_catalog import register_default_agents
+    register_default_agents(Supervisor(db))
+    db.execute("UPDATE agents SET enabled=0 WHERE agent_id='news_research'")
+    db.commit()
+    db.close()
+
+    task = store.enqueue(
+        "agent-execution:disabled:1", "agent.execute",
+        {"agent_id": "news_research",
+         "input": {"story_question": "Do not run this"}},
+        now=10,
+    )
+    worker = build_worker(
+        path, "disabled-agent-worker",
+        agent_model_call=lambda prompt: pytest.fail("disabled agent reached the model"),
+    )
+    result = worker.run_once(now=10)
+
+    assert result["status"] == "RETRY"
+    assert "Agent is disabled" in result["error"]
+    assert store.get(task["task_id"])["status"] == "RETRY"
