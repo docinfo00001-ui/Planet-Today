@@ -89,6 +89,10 @@ jobs:
           python-version: "3.11"
       - name: Install project test dependencies
         run: python -m pip install -r requirements-dev.txt
+      - name: Validate Docker Compose configuration
+        env:
+          PLANET_TODAY_ACCESS_PASSWORD: ci-only-placeholder
+        run: docker compose config --quiet
       - name: Verify production worker agent-memory integration
         run: >-
           python -m pytest -q tests/test_runtime_worker.py
