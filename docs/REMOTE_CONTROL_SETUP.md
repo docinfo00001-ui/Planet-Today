@@ -40,18 +40,21 @@ The scheduled task starts the stack after the owner signs in, with a short delay
 1. Install Docker Desktop (WSL 2 backend) and Tailscale on Windows from their official sources.
 2. Sign in to Tailscale on Windows and Android using the owner's private tailnet identity. Approve both devices and enable MFA/device approval where available.
 3. Ensure MagicDNS and HTTPS certificates are enabled for the tailnet.
-4. In Windows PowerShell at the repository root, start the stack:
+4. At the repository root in Windows PowerShell, create the private environment file:
+   `./scripts/windows_remote_setup.ps1 -InitializeEnvironment`
+   Enter a dashboard password of at least 20 characters when prompted. The script writes it without displaying it and restricts the `.env` file ACL to the current Windows user and SYSTEM. It refuses to overwrite an existing `.env`. Keep the password available to the owner for the later Android login. The optional LLM API key can remain blank for infrastructure-only testing.
+5. Validate and start the stack:
+   `docker compose config --quiet`
    `docker compose up -d --build`
-5. Install the owner-logon startup task:
-   `Set-ExecutionPolicy -Scope Process Bypass`
+6. Install the owner-logon startup task:
    `./scripts/windows_remote_setup.ps1 -InstallStartupTask`
-6. Configure private HTTPS Serve in elevated PowerShell:
+7. Configure private HTTPS Serve in elevated PowerShell:
    `./scripts/windows_remote_setup.ps1 -ConfigureServe`
-7. Verify:
+8. Verify:
    `./scripts/windows_remote_setup.ps1 -Verify`
-8. Copy the exact HTTPS URL printed by `tailscale serve status`. Do not guess or hardcode a hostname.
-9. Install Tailscale on Android, sign in to the same tailnet, and open that exact URL in Chrome. Test using mobile data with Wi-Fi disabled.
-10. Optionally save the page to the Android home screen. The phone may disconnect or close its browser; the PC worker continues while the PC remains awake.
+9. Copy the exact HTTPS URL printed by `tailscale serve status`. Do not guess or hardcode a hostname.
+10. Install Tailscale on Android, sign in to the same tailnet, and open that exact URL in Chrome. Test using mobile data with Wi-Fi disabled.
+11. Optionally save the page to the Android home screen. The phone may disconnect or close its browser; the PC worker continues while the PC remains awake.
 
 ## Start, stop and recovery operations
 
@@ -85,3 +88,11 @@ The repository-side engineering is prepared, but these checks must be performed 
 - [ ] Windows sleep/shutdown behavior matches the documented operating model.
 
 No paid service, purchase, subscription or credit is required by this design. No public publishing permission is added. Live device acceptance remains intentionally deferred.
+
+
+## Environment preparation
+
+- `.env.example` is a template only; the real `.env` is local and must never be committed. The Windows initializer creates it only if absent, prompts securely for the dashboard password, enforces a 20-character minimum, and applies a restrictive file ACL.
+- The Compose dashboard password is mandatory. The LLM API key is optional for infrastructure and access checks; AI drafting remains unavailable until a free-first provider key is separately configured by the owner.
+- `PLANET_TODAY_MEMORY_DATABASE_URL` is optional. Leave it blank for the single-PC durable SQLite mode; do not configure a PostgreSQL DSN until the owner has provisioned and approved a database endpoint.
+- If an existing `.env` is present, the initializer will not overwrite it. Review and protect it manually rather than regenerating credentials during routine startup.
