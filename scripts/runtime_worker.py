@@ -11,7 +11,13 @@ import json
 import os
 import socket
 import time
+import tempfile
 from pathlib import Path
+
+
+def default_worker_heartbeat_path() -> Path:
+    """Return a platform-appropriate default heartbeat location."""
+    return Path(tempfile.gettempdir()) / "runtime-worker-heartbeat.json"
 
 
 def write_worker_heartbeat(path: str | Path, *, now: float, consecutive_errors: int,
@@ -391,7 +397,7 @@ def run_forever(database_path: str | Path, *, poll_seconds: int = 5,
     store = RuntimeTaskStore(database_path)
     worker = build_worker(database_path, extension_registry=extension_registry)
     heartbeat_path = Path(os.environ.get(
-        "PLANET_TODAY_WORKER_HEARTBEAT", "/tmp/runtime-worker-heartbeat.json"
+        "PLANET_TODAY_WORKER_HEARTBEAT", str(default_worker_heartbeat_path())
     ))
     consecutive_errors = 0
     try:
