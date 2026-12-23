@@ -59,9 +59,15 @@ def main(argv: list[str] | None = None) -> int:
         "--restore",
         help="Restore from an existing snapshot file instead of creating a backup",
     )
+    parser.add_argument(
+        "--keep", type=int, default=14,
+        help="Number of newest local snapshots to retain (default: 14)",
+    )
     args = parser.parse_args(argv)
     if not args.database:
         parser.error("--database or PLANET_TODAY_MEMORY_DATABASE_URL is required")
+    if args.keep < 1:
+        parser.error("--keep must be at least 1")
 
     store = connect_memory_store(args.database)
     try:
@@ -78,6 +84,13 @@ def main(argv: list[str] | None = None) -> int:
         timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
         backup_path = output_dir / f"planet-today-memory-{timestamp}.json"
         store.backup_to(backup_path)
+        snapshots = sorted(
+            output_dir.glob("planet-today-memory-*.json"),
+            key=lambda item: item.stat().st_mtime,
+            reverse=True,
+        )
+        for stale in snapshots[args.keep:]:
+            stale.unlink(missing_ok=True)
         print(json.dumps({
             "status": "BACKED_UP",
             "backup_path": str(backup_path),
