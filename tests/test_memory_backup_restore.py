@@ -189,3 +189,43 @@ def test_restore_rejects_existing_record_id_with_conflicting_metadata():
         target_store.restore_snapshot(source_store.export_snapshot())
     source.close()
     target.close()
+
+
+def test_recent_memory_backup_verifier_checks_integrity_and_age(tmp_path):
+    from scripts.backup_memory import verify_recent_memory_backup
+
+    source = sqlite3.connect(":memory:")
+    source.row_factory = sqlite3.Row
+    store = MemoryStore(source)
+    store.put(
+        scope="TEAM", payload={"policy": "owner-approved"},
+        provenance={"source": "owner"}, created_by="owner",
+    )
+    backup_dir = tmp_path / "memory-backups"
+    backup_path = backup_dir / "planet-today-memory-20261223T000000000000Z.json"
+    store.backup_to(backup_path)
+    now = backup_path.stat().st_mtime + 2
+
+    assert verify_recent_memory_backup(
+        backup_dir, max_age_seconds=10, now=now
+    ) is True
+    assert verify_recent_memory_backup(
+        backup_dir, max_age_seconds=1, now=now
+    ) is False
+    source.close()
+
+
+def test_recent_memory_backup_verifier_rejects_corrupt_latest_snapshot(tmp_path):
+    from scripts.backup_memory import verify_recent_memory_backup
+
+    backup_dir = tmp_path / "memory-backups"
+    backup_dir.mkdir()
+    backup_path = backup_dir / "planet-today-memory-corrupt.json"
+    backup_path.write_text(
+        '{"format_version":2,"records":[],"grants":[],"audit":[],"checksum":"wrong"}',
+        encoding="utf-8",
+    )
+
+    assert verify_recent_memory_backup(
+        backup_dir, max_age_seconds=3600
+    ) is False
