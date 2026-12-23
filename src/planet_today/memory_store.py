@@ -120,11 +120,22 @@ def _validate_postgres_tls(database_url: str) -> None:
         )
 
 
+def _is_ephemeral_sqlite_url(database_url: str) -> bool:
+    value = database_url.strip().lower()
+    return (
+        value.startswith(":memory:")
+        or value.startswith("file::memory:")
+        or (value.startswith("file:") and "mode=memory" in value)
+        or value.startswith("sqlite:///:memory:")
+        or value.startswith("sqlite://:memory:")
+    )
+
+
 def connect_memory_store(database_url: str) -> "MemoryStore":
     """Create a memory store using PostgreSQL URLs or a local SQLite path."""
     if not isinstance(database_url, str) or not database_url.strip():
         raise ValueError("A database URL or SQLite path is required")
-    if database_url.strip() in {":memory:", "file::memory:"}:
+    if _is_ephemeral_sqlite_url(database_url):
         raise ValueError("Memory storage must use a durable database, not an ephemeral in-memory SQLite database")
     if database_url.startswith(("postgres://", "postgresql://")):
         _validate_postgres_tls(database_url)
