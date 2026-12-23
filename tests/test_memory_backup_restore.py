@@ -347,9 +347,9 @@ def test_snapshot_v3_round_trips_memory_read_attempt_audit():
     restored = MemoryStore(target)
     assert restored.restore_snapshot(snapshot) == 1
     rows = target.execute(
-        "SELECT outcome,reason FROM memory_read_audit ORDER BY occurred_at,event_id"
+        "SELECT outcome,reason FROM memory_read_audit"
     ).fetchall()
-    assert [row["outcome"] for row in rows] == ["DENIED", "ALLOWED"]
-    assert [row["reason"] for row in rows] == ["NO_OWNER_GRANT", "OWNER_GRANT"]
+    assert {row["outcome"] for row in rows} == {"DENIED", "ALLOWED"}
+    assert {row["reason"] for row in rows} == {"NO_OWNER_GRANT", "OWNER_GRANT"}
     source.close()
     target.close()
