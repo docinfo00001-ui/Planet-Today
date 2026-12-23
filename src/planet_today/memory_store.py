@@ -304,9 +304,11 @@ class MemoryStore:
         return self._list(scope, namespace)
 
     def _list(self, scope: str, namespace: str) -> list[dict[str, Any]]:
+        # SQLite retains insertion order for equal timestamps; PostgreSQL uses stable IDs.
+        tie_breaker = "record_id" if getattr(self.connection, "dialect", "sqlite") == "postgresql" else "rowid"
         rows = self.connection.execute(
-            """SELECT * FROM memory_records WHERE scope=? AND namespace=?
-               ORDER BY created_at, record_id""", (scope, namespace)
+            f"""SELECT * FROM memory_records WHERE scope=? AND namespace=?
+               ORDER BY created_at, {tie_breaker}""", (scope, namespace)
         ).fetchall()
         return [{
             "record_id": row["record_id"], "scope": row["scope"],
