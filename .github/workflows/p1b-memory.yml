@@ -7,6 +7,7 @@ on:
   pull_request:
     branches:
       - integration/production-readiness-all-stages
+      - feat/agent-memory-skill-foundation
 
 permissions:
   contents: read
