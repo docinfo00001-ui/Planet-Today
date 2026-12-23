@@ -245,6 +245,8 @@ class MemoryStore:
 
     def get_agent_memory(self, *, agent_id: str, requester_agent_id: str) -> list[dict[str, Any]]:
         """An agent can read only its own private namespace via this API."""
+        if not agent_id or not requester_agent_id:
+            raise PermissionError("Authenticated agent identity is required")
         if agent_id != requester_agent_id:
             raise PermissionError("Agents cannot read another agent's private memory")
         return self._list("AGENT", f"agent:{agent_id}")
