@@ -852,3 +852,14 @@ def test_production_worker_applies_shared_memory_grant_revocation_between_tasks(
     assert observed_shared_context[1] == []
     assert store.get(first["task_id"])["status"] == "COMPLETED"
     assert store.get(second["task_id"])["status"] == "COMPLETED"
+
+
+def test_worker_heartbeat_default_path_uses_platform_temp_directory(monkeypatch):
+    import tempfile
+    import scripts.runtime_worker as runtime_worker
+
+    monkeypatch.setattr(tempfile, "gettempdir", lambda: "/private/runtime-temp")
+
+    assert runtime_worker.default_worker_heartbeat_path().as_posix() == (
+        "/private/runtime-temp/runtime-worker-heartbeat.json"
+    )
