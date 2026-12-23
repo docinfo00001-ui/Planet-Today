@@ -740,3 +740,47 @@ def test_production_worker_routes_agent_memory_to_postgres_when_configured(tmp_p
     finally:
         memory_store.connection.close()
         newsroom_db.close()
+
+
+def test_production_worker_routes_all_ten_canonical_roles_through_agent_executor(tmp_path):
+    import json
+    from planet_today.agent_catalog import ROLE_CONTRACTS
+    from scripts.runtime_worker import build_worker
+
+    path = tmp_path / "all-ten-agent-worker.sqlite3"
+    db = _database(path)
+    db.close()
+    store = RuntimeTaskStore(path)
+    observed_agents = []
+
+    def model_call(prompt):
+        context = json.loads(prompt)
+        observed_agents.append(context["agent_id"])
+        required = context["role_contract"]["output_schema"]["required"]
+        return json.dumps({field: [] for field in required})
+
+    worker = build_worker(path, "all-ten-agent-worker", agent_model_call=model_call)
+    tasks = {}
+    for index, (agent_id, contract) in enumerate(ROLE_CONTRACTS.items()):
+        input_payload = {
+            field: "deterministic acceptance fixture"
+            for field in contract["input_schema"].get("required", [])
+        }
+        task = store.enqueue(
+            f"agent-execution:all-ten:{agent_id}", "agent.execute",
+            {"agent_id": agent_id, "input": input_payload},
+            now=100 + index,
+        )
+        tasks[agent_id] = task["task_id"]
+
+    outcomes = [worker.run_once(now=100 + index) for index in range(len(tasks))]
+
+    assert all(outcome["status"] == "COMPLETED" for outcome in outcomes)
+    assert set(observed_agents) == set(ROLE_CONTRACTS)
+    assert all(store.get(task_id)["status"] == "COMPLETED"
+               for task_id in tasks.values())
+    for agent_id in ROLE_CONTRACTS:
+        outcome = next(item for item in outcomes
+                       if item["result"]["agent_id"] == agent_id)
+        assert outcome["result"]["publication_status"] == "NOT_PUBLISHED"
+        assert outcome["result"]["owner_approval_required"] is True
