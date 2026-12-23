@@ -138,3 +138,26 @@ Tests in `tests/test_library_catalog.py` cover fulfillment, version pinning, non
 - Regression tests cover request creation, identity binding, no automatic kit assignment, missing-broker denial and strict argument validation.
 
 **Verification status: IMPLEMENTED IN SOURCE; CI for runtime-request commit `79f763a80b580579bb4795a6c8d5020aed9c3e30` has not yet returned a workflow run in the current check.** Do not mark this incremental change CI-accepted until the exact-head Python Tests and Parallel Audit Team checks complete.
+
+
+## P1-B professional memory implementation — branch evidence (not merged)
+
+Working branch: `feat/p1b-professional-memory-system`, based on `feat/agent-memory-skill-foundation`.
+
+Implemented on the P1-B branch:
+- SQLite local memory and PostgreSQL shared-memory connection adapter; PostgreSQL can be injected separately into `AgentExecutor` while newsroom task state remains SQLite.
+- Ordered, checksum-pinned memory migrations v1 (four scopes) and v2 (shared-access audit); PostgreSQL schema initialization is serialized with an advisory lock.
+- Agent runtime private-memory recall/write, capped to the latest ten records in model context; recalled memory is explicitly untrusted context.
+- TEAM/TIMELINE context is passed only when the owner has granted the canonical agent role; owner revocation is checked on each execution.
+- Ten-agent private namespace isolation matrix, shared grant/revocation tests, cross-connection visibility, parallel worker append, snapshot restore/idempotency, legacy v1 snapshot compatibility and PostgreSQL runtime integration tests.
+- Snapshot v2 includes access grants and grant/revocation audit events. Checksum is for corruption detection, not a signature or encryption.
+
+Verified CI evidence (P1-B branch):
+- Commit `bdb30d873acb0d5509c40879e5e3671c58812502`: focused memory tests 123 passed; full suite 486 passed, 4 skipped; Python compilation passed, using an ephemeral PostgreSQL 16 service.
+- Later CI runs are validating shared-memory revocation at the AgentExecutor prompt boundary and the final branch head. Update this register after those checks finish.
+
+Still incomplete / not accepted:
+- P1-B branch is not merged; no production PostgreSQL DSN has been configured or verified.
+- The existing production runtime worker does not yet instantiate `AgentExecutor`; current evidence validates the memory-aware AgentExecutor path, not full newsroom worker activation.
+- Scheduled/off-device backup, encryption-at-rest, retention scheduling, disaster-recovery drills, multi-host network soak and production restart/recovery remain unverified.
+- Full Phase 1 acceptance remains separate and is not implied by these P1-B branch tests.
