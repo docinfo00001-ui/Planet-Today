@@ -16,6 +16,7 @@ def test_remote_dashboard_is_loopback_only_and_uses_persistent_volumes():
 def test_windows_remote_script_never_enables_public_remote_access():
     script = (ROOT / "scripts/windows_remote_setup.ps1").read_text(encoding="utf-8")
     assert "tailscale serve --bg 8501" in script
+    assert "tailscale ip -4" in script
     assert "tailscale funnel" not in script.lower()
     assert "New-NetFirewallRule" not in script
     assert "Enable-PSRemoting" not in script
