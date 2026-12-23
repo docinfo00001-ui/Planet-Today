@@ -37,7 +37,7 @@
 6. Operational backup/restore drills, retention/deletion administration, audit export and recovery after worker relocation.
 7. Clean-install, authentication/authorization, Android/browser UI, local CPU worker and hosted CPU worker acceptance.
 8. Full per-user authentication/RBAC, TLS/reverse-proxy verification, secret-manager integration, security review, central metrics/tracing/alerting, and linked acceptance evidence for every P1 work package.
-9. Secure remote Android/browser access from an external network, remote newsroom job control and review, private PC administration, real-device authentication/security checks, PC sleep prevention while enabled, and safe job recovery after PC restart. Hosted CPU runtime while the PC is off is explicitly NOT required by the owner's approved operating model.
+9. **Remote-access engineering:** Windows setup/stop/start/verify script, private Tailscale Serve design, loopback-only Compose ingress, secure `.env` initialization with owner/SYSTEM-only ACL, owner-logon startup task, Android Chrome workflow and recovery/runbook are implemented and have repository tests. **Real-device acceptance remains pending:** install/sign-in, actual tailnet URL, mobile-data test, password/access checks, restart/recovery, and Android disconnect behavior. Do not enable automatic sleep-prevention; owner chooses Windows power settings when needed. Hosted CPU runtime while the PC is off is explicitly NOT required by the owner's approved operating model.
 
 ## Explicit non-claims
 
@@ -138,3 +138,53 @@ Tests in `tests/test_library_catalog.py` cover fulfillment, version pinning, non
 - Regression tests cover request creation, identity binding, no automatic kit assignment, missing-broker denial and strict argument validation.
 
 **Verification status: IMPLEMENTED IN SOURCE; CI for runtime-request commit `79f763a80b580579bb4795a6c8d5020aed9c3e30` has not yet returned a workflow run in the current check.** Do not mark this incremental change CI-accepted until the exact-head Python Tests and Parallel Audit Team checks complete.
+
+
+## P1-B professional memory implementation — branch evidence (not merged)
+
+Working branch: `feat/p1b-professional-memory-system`, based on `feat/agent-memory-skill-foundation`.
+
+Implemented on the P1-B branch:
+- SQLite local memory and PostgreSQL shared-memory connection adapter; PostgreSQL can be injected separately into `AgentExecutor` while newsroom task state remains SQLite.
+- Ordered, checksum-pinned memory migrations v1 (four scopes) and v2 (shared-access audit); PostgreSQL schema initialization is serialized with an advisory lock.
+- Agent runtime private-memory recall/write, capped to the latest ten records in model context; recalled memory is explicitly untrusted context.
+- TEAM/TIMELINE context is passed only when the owner has granted the canonical agent role; owner revocation is checked on each execution.
+- Ten-agent private namespace isolation matrix, shared grant/revocation tests, cross-connection visibility, parallel worker append, snapshot restore/idempotency, legacy v1 snapshot compatibility and PostgreSQL runtime integration tests.
+- Snapshot v2 includes access grants and grant/revocation audit events. Checksum is for corruption detection, not a signature or encryption.
+
+Verified CI evidence (P1-B branch):
+- Commit `bdb30d873acb0d5509c40879e5e3671c58812502`: focused memory tests 123 passed; full suite 486 passed, 4 skipped; Python compilation passed, using an ephemeral PostgreSQL 16 service.
+- GitHub Actions run `51401761480` on code commit `1db52aa08d31326efe7dc897ec27906ac7cfb2f6` also passed: focused memory tests 123 passed; full suite 486 passed, 4 skipped; compilation passed. This includes runtime verification that owner revocation removes TEAM context on the next agent execution. Documentation-only commits followed; final branch-head CI remains a separate check.
+
+Still incomplete / not accepted:
+- P1-B branch is not merged; no production PostgreSQL DSN has been configured or verified.
+- The existing production runtime worker does not yet instantiate `AgentExecutor`; current evidence validates the memory-aware AgentExecutor path, not full newsroom worker activation.
+
+- Added an atomic local snapshot/restore CLI at `scripts/backup_memory.py`; local backups are git-ignored and owner-only on POSIX. The OS schedule is not installed; off-device backup and disaster-recovery drills remain pending.
+- Security workflow: Bandit passed; pip-audit passed with a single documented temporary allowlist for Pillow `GHSA-rr9w-vmjp-9cg9` because the fixed 13.1.0 release is not yet published. CI prevents direct ImageMath calls; remove the exception after the upstream release.
+- Scheduled/off-device backup, encryption-at-rest, retention scheduling, disaster-recovery drills, multi-host network soak and production restart/recovery remain unverified.
+- Full Phase 1 acceptance remains separate and is not implied by these P1-B branch tests.
+
+- P1-B Draft PR #35: https://github.com/docinfo00001-ui/Planet-Today/pull/35 (base `feat/agent-memory-skill-foundation`, head `c844eed702d824a6db51e16d342b53486368e3ef`). Both push and pull-request CI runs passed: 130 focused tests, 494 full regression tests, compilation, PostgreSQL 16 integration, Bandit, and pip-audit with the one documented Pillow advisory exception. PR remains Draft and unmerged.
+
+- The P1-B branch now adds a reserved `agent.execute` task type to `scripts/runtime_worker.py`. It initializes canonical role contracts and invokes `AgentExecutor` with private/shared memory and the capability broker. The default adapter registry is empty and fail-closed; trusted handlers must be explicitly injected. Agent results are marked `NOT_PUBLISHED` and retain owner approval requirements.
+- The worker defaults to the durable newsroom SQLite database for memory, or accepts optional `PLANET_TODAY_MEMORY_DATABASE_URL` for a separate durable SQLite/PostgreSQL store. Queue and newsroom state remain SQLite. The focused worker-memory CI gate passed on commit `ce0f64613ae277942109c94d14f75e92ce86d5fb`; exact-head PostgreSQL routing and full regression are pending.
+- The existing `draft_selected_brief` production stage now runs the canonical `scriptwriter` role through AgentExecutor. It feeds the writer's private and owner-granted memory into the bilingual script prompt as explicitly untrusted context, keeps source-backed script validation and editorial approval gates, and records only the agent run ID in the shared draft analysis (private memory is not copied into the draft).
+
+- Exact application-code head `526b7e396cb263bbd84c688f10a4ecb76feffa3c`: GitHub Actions passed 134 focused memory tests and 508 full regression tests, PostgreSQL 16 integration (including worker memory routing and memory backup CLI), Compose validation, Bandit, pip-audit with one documented temporary Pillow exception, and Python compilation.
+- The scheduled scriptwriter workflow now executes through AgentExecutor and receives private/shared memory as untrusted context. Private memory is not copied into the shared script draft; the existing LLM call count remains unchanged.
+
+- Latest P1-B code acceptance commit `e14a881be5ef9da9a6bbd9d134fdcf8ca249fcc4`: GitHub Actions run `51410099175` passed 135 focused tests and 509 full regression tests, including PostgreSQL memory backup CLI and verify-before-prune retention. Compose validation, Bandit, pip-audit and compilation also passed. Current branch has documentation-only follow-up after this code commit.
+
+- Exact current P1-B branch head `f0e631acc7633f19bbe15ee79e853eb54910217b`: GitHub Actions PR run `51410534257` passed 135 focused memory tests, 509 full regression tests, PostgreSQL 16 integration, Compose validation, Bandit, pip-audit and compilation.
+
+- Memory schema migration v3 adds payload-free read-attempt audit for authorized, denied and storage-error reads through the supported private/shared/admin read APIs. Snapshot v3 carries the read ledger; restore remains compatible with v1/v2. Read-audit and snapshot-v3 acceptance tests are included.
+- Runtime worker startup now validates the configured memory backend and applies/checks migrations before polling tasks; an unavailable configured backend fails fast rather than silently falling back.
+
+
+## Remote PC/Android engineering checkpoint — 2026-12-23
+
+- Windows remote setup script now includes `-InitializeEnvironment`: creates `.env` only when absent, prompts using SecureString for a 20+ character dashboard password, does not print/log the password, and restricts `.env` ACL to the current Windows identity and SYSTEM.
+- `.env.example` now declares the required `PLANET_TODAY_ACCESS_PASSWORD` and optional separate memory DSN. Optional LLM key can remain blank for infrastructure-only validation.
+- `docs/REMOTE_CONTROL_SETUP.md` and `docs/OWNER_OPERATOR_MANUAL_HANDOVER.md` now contain the complete future PC + Android setup/recovery sequence and explicitly defer live-device acceptance.
+- Added static regression tests for secure environment initialization, loopback-only ingress, prohibited public remote access, and deferred device acceptance. These tests are awaiting the current exact-head GitHub Actions run; no Windows PowerShell execution or Android test has been performed in this environment.

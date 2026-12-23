@@ -196,7 +196,9 @@ def test_worker_generates_unapproved_bilingual_script_draft_after_selection(tmp_
     )
     monkeypatch.setenv("PLANET_TODAY_LLM_API_KEY", "test-key")
 
+    prompts = []
     def fake_model(prompt):
+        prompts.append(prompt)
         if "research analyst" in prompt.lower():
             return json.dumps({
                 "summary": "A public institution issued a statement.",
@@ -218,9 +220,10 @@ def test_worker_generates_unapproved_bilingual_script_draft_after_selection(tmp_
     result = worker.run_once(now=10)
 
     draft = db.execute(
-        "SELECT status,script_json FROM ai_script_drafts WHERE brief_id='brief-script-1'"
+        "SELECT status,script_json,analysis_json FROM ai_script_drafts WHERE brief_id='brief-script-1'"
     ).fetchone()
     script = json.loads(draft["script_json"])
+    saved_analysis = json.loads(draft["analysis_json"])
 
     assert result["status"] == "COMPLETED"
     assert draft["status"] == "DRAFT_REVIEW_REQUIRED"
@@ -228,6 +231,17 @@ def test_worker_generates_unapproved_bilingual_script_draft_after_selection(tmp_
     assert script["human_review_required"] is True
     assert script["publication_status"] == "NOT_PUBLISHED"
     assert "parity_review" not in script
+    assert len(prompts) == 2  # Research analysis + script generation; no extra LLM call.
+    assert any("private_agent_memory" in prompt for prompt in prompts)
+    from planet_today.memory_store import MemoryStore
+    writer_memory = MemoryStore(db).get_agent_memory(
+        agent_id="scriptwriter", requester_agent_id="scriptwriter"
+    )
+    assert any(record["payload"].get("event") == "AGENT_EXECUTION_COMPLETED"
+               for record in writer_memory)
+    assert "private_agent_memory" not in saved_analysis
+    assert "shared_memory_context" not in saved_analysis
+    assert saved_analysis["agent_run_id"]
 
 
 def test_script_scheduler_blocks_briefs_without_supported_fact_checks(tmp_path, monkeypatch):
@@ -531,3 +545,453 @@ def test_production_worker_adapts_p1_workflow_stage_extension_into_a_runtime_tas
     assert result["status"] == "COMPLETED"
     assert result["result"] == {"status": "STAGE_COMPLETED", "asset_count": 3}
     assert store.get(task["task_id"])["status"] == "COMPLETED"
+
+
+def test_production_worker_executes_canonical_agent_with_persistent_private_memory(tmp_path):
+    import json
+    from planet_today.memory_store import MemoryStore
+    from planet_today.database import connect_database
+    from scripts.runtime_worker import build_worker
+
+    path = tmp_path / "memory-aware-production-worker.sqlite3"
+    db = _database(path)
+    db.close()
+    store = RuntimeTaskStore(path)
+    observed_memory = []
+
+    def model_call(prompt):
+        context = json.loads(prompt)
+        observed_memory.append(context["agent_memory_context"])
+        return json.dumps({
+            "sources": ["source-verified"],
+            "claim_evidence_map": [{"claim": "claim-1", "source": "source-verified"}],
+            "uncertainties": ["requires editorial review"],
+        })
+
+    first = store.enqueue(
+        "agent-execution:news-research:1", "agent.execute",
+        {"agent_id": "news_research",
+         "input": {"story_question": "What happened in the verified report?"}},
+        now=10,
+    )
+    worker = build_worker(path, "memory-aware-worker", agent_model_call=model_call)
+    first_result = worker.run_once(now=10)
+
+    second = store.enqueue(
+        "agent-execution:news-research:2", "agent.execute",
+        {"agent_id": "news_research",
+         "input": {"story_question": "What changed in the follow-up report?"}},
+        now=20,
+    )
+    second_result = worker.run_once(now=20)
+
+    assert first_result["status"] == second_result["status"] == "COMPLETED"
+    assert first_result["result"]["agent_id"] == "news_research"
+    assert first_result["result"]["publication_status"] == "NOT_PUBLISHED"
+    assert first_result["result"]["owner_approval_required"] is True
+    assert store.get(first["task_id"])["status"] == "COMPLETED"
+    assert store.get(second["task_id"])["status"] == "COMPLETED"
+    assert observed_memory[0] == []
+    assert any(item["payload"].get("event") == "AGENT_EXECUTION_COMPLETED"
+               for item in observed_memory[1])
+    db = connect_database(path)
+    try:
+        private_records = MemoryStore(db).get_agent_memory(
+            agent_id="news_research", requester_agent_id="news_research"
+        )
+        assert len(private_records) >= 2
+        assert all(item["namespace"] == "agent:news_research" for item in private_records)
+    finally:
+        db.close()
+
+
+def test_production_worker_agent_task_fails_closed_for_unknown_agents(tmp_path):
+    import pytest
+    from scripts.runtime_worker import build_worker
+
+    path = tmp_path / "agent-worker-unknown.sqlite3"
+    db = _database(path)
+    db.close()
+    store = RuntimeTaskStore(path)
+    task = store.enqueue(
+        "agent-execution:unknown:1", "agent.execute",
+        {"agent_id": "unknown_agent",
+         "input": {"story_question": "Do not run this"}},
+        now=10,
+    )
+    worker = build_worker(
+        path, "unknown-agent-worker",
+        agent_model_call=lambda prompt: pytest.fail("unknown agent reached the model"),
+    )
+    result = worker.run_once(now=10)
+
+    assert result["status"] == "RETRY"
+    assert "No persisted execution contract" in result["error"]
+    assert store.get(task["task_id"])["status"] == "RETRY"
+
+
+def test_production_worker_uses_configured_separate_durable_memory_database(tmp_path, monkeypatch):
+    import json
+    from planet_today.database import connect_database
+    from planet_today.memory_store import MemoryStore
+    from scripts.runtime_worker import build_worker
+
+    newsroom_path = tmp_path / "newsroom.sqlite3"
+    db = _database(newsroom_path)
+    db.close()
+    memory_path = tmp_path / "shared-memory.sqlite3"
+    monkeypatch.setenv("PLANET_TODAY_MEMORY_DATABASE_URL", str(memory_path))
+    store = RuntimeTaskStore(newsroom_path)
+    task = store.enqueue(
+        "agent-execution:separate-memory:1", "agent.execute",
+        {"agent_id": "news_research",
+         "input": {"story_question": "Test separate durable memory storage"}},
+        now=10,
+    )
+    worker = build_worker(
+        newsroom_path, "separate-memory-worker",
+        agent_model_call=lambda prompt: json.dumps({
+            "sources": ["source-1"], "claim_evidence_map": [],
+            "uncertainties": ["human review required"],
+        }),
+    )
+
+    result = worker.run_once(now=10)
+
+    assert result["status"] == "COMPLETED"
+    assert store.get(task["task_id"])["status"] == "COMPLETED"
+    newsroom_db = connect_database(newsroom_path)
+    memory_db = connect_database(memory_path)
+    try:
+        newsroom_memory_table = newsroom_db.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='memory_records'"
+        ).fetchone()
+        assert newsroom_memory_table is None
+        records = MemoryStore(memory_db).get_agent_memory(
+            agent_id="news_research", requester_agent_id="news_research"
+        )
+        assert any(record["payload"].get("event") == "AGENT_EXECUTION_COMPLETED"
+                   for record in records)
+    finally:
+        newsroom_db.close()
+        memory_db.close()
+
+
+def test_production_worker_rejects_ephemeral_configured_memory_database(tmp_path, monkeypatch):
+    import json
+    from scripts.runtime_worker import build_worker
+
+    path = tmp_path / "ephemeral-memory-worker.sqlite3"
+    db = _database(path)
+    db.close()
+    store = RuntimeTaskStore(path)
+    task = store.enqueue(
+        "agent-execution:ephemeral-memory:1", "agent.execute",
+        {"agent_id": "news_research",
+         "input": {"story_question": "This must not execute"}},
+        now=10,
+    )
+    monkeypatch.setenv("PLANET_TODAY_MEMORY_DATABASE_URL", ":memory:")
+    worker = build_worker(
+        path, "ephemeral-memory-worker",
+        agent_model_call=lambda prompt: json.dumps({
+            "sources": [], "claim_evidence_map": [], "uncertainties": [],
+        }),
+    )
+
+    result = worker.run_once(now=10)
+
+    assert result["status"] == "RETRY"
+    assert "must be durable" in result["error"]
+    assert store.get(task["task_id"])["status"] == "RETRY"
+
+
+def test_production_worker_routes_agent_memory_to_postgres_when_configured(tmp_path, monkeypatch):
+    import json
+    import os
+    import pytest
+    from planet_today.database import connect_database
+    from planet_today.memory_store import connect_memory_store
+    from scripts.runtime_worker import build_worker
+
+    dsn = os.environ.get("PLANET_TODAY_TEST_POSTGRES_DSN")
+    if not dsn:
+        pytest.skip("PostgreSQL integration DSN is not configured")
+    newsroom_path = tmp_path / "newsroom-postgres-memory.sqlite3"
+    db = _database(newsroom_path)
+    db.close()
+    monkeypatch.setenv("PLANET_TODAY_MEMORY_DATABASE_URL", dsn)
+    store = RuntimeTaskStore(newsroom_path)
+    task = store.enqueue(
+        "agent-execution:postgres-memory:1", "agent.execute",
+        {"agent_id": "news_research",
+         "input": {"story_question": "Verify PostgreSQL-backed agent memory"}},
+        now=10,
+    )
+    worker = build_worker(
+        newsroom_path, "postgres-memory-worker",
+        agent_model_call=lambda prompt: json.dumps({
+            "sources": ["postgres-source"], "claim_evidence_map": [],
+            "uncertainties": ["human review required"],
+        }),
+    )
+
+    result = worker.run_once(now=10)
+
+    assert result["status"] == "COMPLETED"
+    assert store.get(task["task_id"])["status"] == "COMPLETED"
+    memory_store = connect_memory_store(dsn)
+    newsroom_db = connect_database(newsroom_path)
+    try:
+        records = memory_store.get_agent_memory(
+            agent_id="news_research", requester_agent_id="news_research"
+        )
+        assert any(record["payload"].get("run_id") == result["result"]["run_id"]
+                   for record in records)
+        assert newsroom_db.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='memory_records'"
+        ).fetchone() is None
+    finally:
+        memory_store.connection.close()
+        newsroom_db.close()
+
+
+def test_production_worker_routes_all_ten_canonical_roles_through_agent_executor(tmp_path):
+    import json
+    from planet_today.agent_catalog import ROLE_CONTRACTS
+    from scripts.runtime_worker import build_worker
+
+    path = tmp_path / "all-ten-agent-worker.sqlite3"
+    db = _database(path)
+    db.close()
+    store = RuntimeTaskStore(path)
+    observed_agents = []
+
+    def model_call(prompt):
+        context = json.loads(prompt)
+        observed_agents.append(context["agent_id"])
+        required = context["role_contract"]["output_schema"]["required"]
+        return json.dumps({field: [] for field in required})
+
+    worker = build_worker(path, "all-ten-agent-worker", agent_model_call=model_call)
+    tasks = {}
+    for index, (agent_id, contract) in enumerate(ROLE_CONTRACTS.items()):
+        input_payload = {
+            field: "deterministic acceptance fixture"
+            for field in contract["input_schema"].get("required", [])
+        }
+        task = store.enqueue(
+            f"agent-execution:all-ten:{agent_id}", "agent.execute",
+            {"agent_id": agent_id, "input": input_payload},
+            now=100 + index,
+        )
+        tasks[agent_id] = task["task_id"]
+
+    outcomes = [worker.run_once(now=100 + index) for index in range(len(tasks))]
+
+    assert all(outcome["status"] == "COMPLETED" for outcome in outcomes)
+    assert set(observed_agents) == set(ROLE_CONTRACTS)
+    assert all(store.get(task_id)["status"] == "COMPLETED"
+               for task_id in tasks.values())
+    for agent_id in ROLE_CONTRACTS:
+        outcome = next(item for item in outcomes
+                       if item["result"]["agent_id"] == agent_id)
+        assert outcome["result"]["publication_status"] == "NOT_PUBLISHED"
+        assert outcome["result"]["owner_approval_required"] is True
+
+
+def test_production_worker_applies_shared_memory_grant_revocation_between_tasks(tmp_path, monkeypatch):
+    import json
+    from planet_today.database import connect_database
+    from planet_today.memory_store import MemoryStore
+    from scripts.runtime_worker import build_worker
+
+    newsroom_path = tmp_path / "worker-shared-memory-newsroom.sqlite3"
+    db = _database(newsroom_path)
+    db.close()
+    memory_path = tmp_path / "worker-shared-memory.sqlite3"
+    memory_db = connect_database(memory_path)
+    memory = MemoryStore(memory_db)
+    memory.put(
+        scope="TEAM", payload={"editorial_note": "owner-approved guidance"},
+        provenance={"source": "owner"}, created_by="owner",
+        trust_status="OWNER_APPROVED",
+    )
+    memory.grant_read(scope="TEAM", requester_role="news_research", granted_by="owner")
+    memory_db.close()
+    monkeypatch.setenv("PLANET_TODAY_MEMORY_DATABASE_URL", str(memory_path))
+    store = RuntimeTaskStore(newsroom_path)
+    observed_shared_context = []
+
+    def model_call(prompt):
+        context = json.loads(prompt)
+        observed_shared_context.append(context["shared_memory_context"]["TEAM"])
+        return json.dumps({
+            "sources": ["source-1"], "claim_evidence_map": [],
+            "uncertainties": ["human review required"],
+        })
+
+    worker = build_worker(
+        newsroom_path, "worker-shared-memory-revocation",
+        agent_model_call=model_call,
+    )
+    first = store.enqueue(
+        "agent-execution:shared-grant:1", "agent.execute",
+        {"agent_id": "news_research",
+         "input": {"story_question": "Read owner-granted newsroom guidance"}},
+        now=10,
+    )
+    first_result = worker.run_once(now=10)
+    assert first_result["status"] == "COMPLETED"
+    assert any(item["payload"].get("editorial_note") == "owner-approved guidance"
+               for item in observed_shared_context[0])
+
+    revoke_db = connect_database(memory_path)
+    try:
+        assert MemoryStore(revoke_db).revoke_read(
+            scope="TEAM", requester_role="news_research", revoked_by="owner"
+        ) is True
+    finally:
+        revoke_db.close()
+
+    second = store.enqueue(
+        "agent-execution:shared-grant:2", "agent.execute",
+        {"agent_id": "news_research",
+         "input": {"story_question": "Check that revoked guidance is unavailable"}},
+        now=20,
+    )
+    second_result = worker.run_once(now=20)
+
+    assert second_result["status"] == "COMPLETED"
+    assert observed_shared_context[1] == []
+    assert store.get(first["task_id"])["status"] == "COMPLETED"
+    assert store.get(second["task_id"])["status"] == "COMPLETED"
+
+
+def test_worker_heartbeat_default_path_uses_platform_temp_directory(monkeypatch):
+    import tempfile
+    import scripts.runtime_worker as runtime_worker
+
+    monkeypatch.setattr(tempfile, "gettempdir", lambda: "/private/runtime-temp")
+
+    assert runtime_worker.default_worker_heartbeat_path().as_posix() == (
+        "/private/runtime-temp/runtime-worker-heartbeat.json"
+    )
+
+
+def test_production_worker_preserves_owner_disabled_agent_and_never_calls_model(tmp_path):
+    import pytest
+    from planet_today.agent_catalog import register_default_agents
+    from planet_today.database import connect_database
+    from planet_today.supervisor import Supervisor
+    from scripts.runtime_worker import build_worker
+
+    path = tmp_path / "agent-worker-owner-disabled.sqlite3"
+    db = _database(path)
+    db.close()
+    connection = connect_database(path)
+    register_default_agents(Supervisor(connection))
+    connection.execute(
+        "UPDATE agents SET enabled=0 WHERE agent_id='news_research'"
+    )
+    connection.commit()
+    connection.close()
+
+    store = RuntimeTaskStore(path)
+    task = store.enqueue(
+        "agent-execution:owner-disabled:1", "agent.execute",
+        {"agent_id": "news_research",
+         "input": {"story_question": "This disabled agent must not run"}},
+        now=10,
+    )
+    worker = build_worker(
+        path, "owner-disabled-worker",
+        agent_model_call=lambda prompt: pytest.fail("disabled agent reached the model"),
+    )
+
+    result = worker.run_once(now=10)
+
+    assert result["status"] == "RETRY"
+    assert "Agent is disabled" in result["error"]
+    assert store.get(task["task_id"])["status"] == "RETRY"
+    verify = connect_database(path)
+    try:
+        enabled = verify.execute(
+            "SELECT enabled FROM agents WHERE agent_id='news_research'"
+        ).fetchone()["enabled"]
+        assert enabled == 0
+    finally:
+        verify.close()
+
+
+
+def test_memory_backend_startup_validation_connects_and_closes_configured_store(monkeypatch):
+    import scripts.runtime_worker as runtime_worker
+
+    events = []
+
+    class FakeConnection:
+        def execute(self, statement):
+            events.append(("execute", statement))
+            return self
+
+        def fetchone(self):
+            return (1,)
+
+        def close(self):
+            events.append(("close",))
+
+    class FakeStore:
+        connection = FakeConnection()
+
+    def fake_connect(database_url):
+        events.append(("connect", database_url))
+        return FakeStore()
+
+    monkeypatch.setenv(
+        "PLANET_TODAY_MEMORY_DATABASE_URL",
+        "postgresql://user:pass@db.internal:5432/planet_today",
+    )
+    monkeypatch.setattr(
+        "planet_today.memory_store.connect_memory_store", fake_connect
+    )
+
+    result = runtime_worker.validate_memory_backend_startup()
+
+    assert result["configured"] is True
+    assert result["backend"] == "postgresql"
+    assert events == [
+        ("connect", "postgresql://user:pass@db.internal:5432/planet_today"),
+        ("execute", "SELECT 1"),
+        ("close",),
+    ]
+
+
+def test_memory_backend_startup_validation_fails_fast_on_unreachable_store(monkeypatch):
+    import pytest
+    import scripts.runtime_worker as runtime_worker
+
+    class FakeConnection:
+        def execute(self, statement):
+            raise OSError("database unavailable")
+
+        def close(self):
+            self.closed = True
+
+    connection = FakeConnection()
+
+    class FakeStore:
+        pass
+
+    store = FakeStore()
+    store.connection = connection
+
+    monkeypatch.setenv("PLANET_TODAY_MEMORY_DATABASE_URL", "/data/shared-memory.sqlite3")
+    monkeypatch.setattr(
+        "planet_today.memory_store.connect_memory_store", lambda database_url: store
+    )
+
+    with pytest.raises(OSError, match="database unavailable"):
+        runtime_worker.validate_memory_backend_startup()
+
+    assert connection.closed is True

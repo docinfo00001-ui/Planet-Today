@@ -48,6 +48,7 @@ services:
     command: ["python", "-m", "scripts.runtime_worker", "--database", "/data/planet_today.sqlite3", "--poll-seconds", "5", "--collection-interval-seconds", "900"]
     environment:
       PLANET_TODAY_DB_PATH: /data/planet_today.sqlite3
+      PLANET_TODAY_MEMORY_DATABASE_URL: ${PLANET_TODAY_MEMORY_DATABASE_URL:-}
       PLANET_TODAY_LLM_API_KEY: ${PLANET_TODAY_LLM_API_KEY:-}
       PLANET_TODAY_LLM_BASE_URL: ${PLANET_TODAY_LLM_BASE_URL:-https://api.groq.com/openai/v1}
       PLANET_TODAY_LLM_MODEL: ${PLANET_TODAY_LLM_MODEL:-openai/gpt-oss-20b}
@@ -83,14 +84,30 @@ services:
       set -e;
       while true; do
         python scripts/backup_database.py --database /data/planet_today.sqlite3 --backup-dir /backups --keep 14;
+        if [ -n "$$PLANET_TODAY_MEMORY_DATABASE_URL" ]; then
+          python scripts/backup_memory.py --database "$$PLANET_TODAY_MEMORY_DATABASE_URL" --output-dir /backups/memory --keep 14;
+        fi;
+        if [ "$$PLANET_TODAY_OFFSITE_BACKUP_ENABLED" = "true" ]; then
+          if [ -z "$$PLANET_TODAY_BACKUP_ENCRYPTION_KEY_HEX" ]; then
+            echo "Offsite backup enabled but encryption key is missing" >&2;
+            exit 1;
+          fi;
+          set -- --source-dir /backups;
+          if [ -d /backups/memory ]; then set -- "$$@" --source-dir /backups/memory; fi;
+          python scripts/prepare_offsite_backup.py "$$@" --destination /offsite --keep 14;
+        fi;
         sleep 86400;
       done
+    environment:
+      PLANET_TODAY_MEMORY_DATABASE_URL: ${PLANET_TODAY_MEMORY_DATABASE_URL:-}
+      PLANET_TODAY_OFFSITE_BACKUP_ENABLED: ${PLANET_TODAY_OFFSITE_BACKUP_ENABLED:-false}
+      PLANET_TODAY_BACKUP_ENCRYPTION_KEY_HEX: ${PLANET_TODAY_BACKUP_ENCRYPTION_KEY_HEX:-}
     healthcheck:
       test:
         - CMD
         - python
         - -c
-        - "import sys; from scripts.backup_database import verify_recent_backup; sys.exit(0 if verify_recent_backup('/backups', max_age_seconds=108000) else 1)"
+        - "import os,sys; from scripts.backup_database import verify_recent_backup; from scripts.backup_memory import verify_recent_memory_backup; from scripts.prepare_offsite_backup import verify_offsite_backup_directory; db_ok=verify_recent_backup('/backups', max_age_seconds=108000); memory_url=os.environ.get('PLANET_TODAY_MEMORY_DATABASE_URL','').strip(); memory_ok=(not memory_url) or verify_recent_memory_backup('/backups/memory', max_age_seconds=108000); offsite_enabled=os.environ.get('PLANET_TODAY_OFFSITE_BACKUP_ENABLED','false').lower()=='true'; required_prefixes=['backups--'] + (['memory--'] if memory_url else []); offsite_ok=(not offsite_enabled) or verify_offsite_backup_directory('/offsite', max_age_seconds=108000, required_prefixes=required_prefixes); sys.exit(0 if db_ok and memory_ok and offsite_ok else 1)"
       interval: 30m
       timeout: 10s
       retries: 2
@@ -98,6 +115,11 @@ services:
     volumes:
       - newsroom_data:/data
       - newsroom_backups:/backups
+      - type: bind
+        source: ${PLANET_TODAY_OFFSITE_BACKUP_DIR:-./offsite-staging}
+        target: /offsite
+        bind:
+          create_host_path: true
     security_opt:
       - no-new-privileges:true
     read_only: true

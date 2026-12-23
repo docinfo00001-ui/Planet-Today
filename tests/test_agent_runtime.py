@@ -303,3 +303,121 @@ def test_agent_runtime_validates_personal_kit_request_arguments():
             "voice_audio",
             {"approved_script": "Test", "language": "en", "voice_profile": "approved"},
         )
+
+
+def test_agent_executor_can_use_a_separate_durable_memory_database():
+    from planet_today.memory_store import MemoryStore
+
+    core_connection, supervisor = connect_database(":memory:"), None
+    supervisor = Supervisor(core_connection)
+    register_default_agents(supervisor)
+    memory_connection = connect_database(":memory:")
+    executor = AgentExecutor(
+        core_connection, ToolRegistry(),
+        model_call=lambda prompt: json.dumps({
+            "sources": ["source-1"], "claim_evidence_map": [],
+            "uncertainties": ["needs review"],
+        }),
+        memory_connection=memory_connection,
+    )
+
+    result = executor.execute("news_research", {"story_question": "Test"})
+    memory = MemoryStore(memory_connection)
+    workflow = memory.list_scope(
+        actor="owner", scope="WORKFLOW", owner_id=result["run_id"]
+    )
+    assert workflow[-1]["payload"]["status"] == "COMPLETED"
+    assert core_connection.execute(
+        "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='memory_records'"
+    ).fetchone()[0] == 0
+    memory_connection.close()
+    core_connection.close()
+
+
+def test_agent_runtime_reads_and_appends_its_private_memory():
+    from planet_today.memory_store import MemoryStore
+
+    prompts = []
+    def model(prompt):
+        prompts.append(json.loads(prompt))
+        return json.dumps({
+            "sources": ["source-1"], "claim_evidence_map": [],
+            "uncertainties": ["needs review"],
+        })
+
+    connection, executor, tools = setup_executor(model)
+    first = executor.execute("news_research", {"story_question": "First test"})
+    memory = MemoryStore(connection)
+    private_records = memory.get_agent_memory(
+        agent_id="news_research", requester_agent_id="news_research"
+    )
+    assert private_records[-1]["payload"]["run_id"] == first["run_id"]
+    assert private_records[-1]["payload"]["status"] == "COMPLETED"
+
+    second = executor.execute("news_research", {"story_question": "Second test"})
+    assert second["status"] == "COMPLETED"
+    assert any(
+        record["payload"]["run_id"] == first["run_id"]
+        for record in prompts[-1]["agent_memory_context"]
+    )
+
+
+def test_agent_runtime_includes_only_owner_granted_shared_memory():
+    from planet_today.memory_store import MemoryStore
+
+    prompts = []
+    def model(prompt):
+        prompts.append(json.loads(prompt))
+        return json.dumps({
+            "script": "Draft based on approved context.",
+            "attributions": ["source-1"],
+            "source_references": ["source-1"],
+        })
+
+    connection, executor, tools = setup_executor(model)
+    memory = MemoryStore(connection)
+    memory.put(
+        scope="TEAM", payload={"editorial_policy": "attribute every claim"},
+        provenance={"decision": "owner-approved"}, created_by="owner",
+        trust_status="OWNER_APPROVED",
+    )
+    memory.grant_read(
+        scope="TEAM", requester_role="scriptwriter", granted_by="owner"
+    )
+    executor.execute(
+        "scriptwriter",
+        {"approved_research_brief": {"source": "source-1"},
+         "editorial_decision": "approved"},
+    )
+    team_context = prompts[0]["shared_memory_context"]["TEAM"]
+    assert team_context[-1]["payload"]["editorial_policy"] == "attribute every claim"
+    assert prompts[0]["shared_memory_context"]["TIMELINE"] == []
+
+    memory.revoke_read(
+        scope="TEAM", requester_role="scriptwriter", revoked_by="owner"
+    )
+    executor.execute(
+        "scriptwriter",
+        {"approved_research_brief": {"source": "source-1"},
+         "editorial_decision": "approved"},
+    )
+    assert prompts[-1]["shared_memory_context"]["TEAM"] == []
+
+
+def test_default_agent_registration_preserves_owner_disabled_state():
+    connection = connect_database(":memory:")
+    supervisor = Supervisor(connection)
+    register_default_agents(supervisor)
+    connection.execute(
+        "UPDATE agents SET enabled=0 WHERE agent_id='news_research'"
+    )
+    connection.commit()
+
+    refreshed_supervisor = Supervisor(connection)
+    register_default_agents(refreshed_supervisor)
+
+    row = connection.execute(
+        "SELECT enabled FROM agents WHERE agent_id='news_research'"
+    ).fetchone()
+    assert row["enabled"] == 0
+    connection.close()
