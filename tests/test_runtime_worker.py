@@ -784,3 +784,71 @@ def test_production_worker_routes_all_ten_canonical_roles_through_agent_executor
                        if item["result"]["agent_id"] == agent_id)
         assert outcome["result"]["publication_status"] == "NOT_PUBLISHED"
         assert outcome["result"]["owner_approval_required"] is True
+
+
+def test_production_worker_applies_shared_memory_grant_revocation_between_tasks(tmp_path, monkeypatch):
+    import json
+    from planet_today.database import connect_database
+    from planet_today.memory_store import MemoryStore
+    from scripts.runtime_worker import build_worker
+
+    newsroom_path = tmp_path / "worker-shared-memory-newsroom.sqlite3"
+    db = _database(newsroom_path)
+    db.close()
+    memory_path = tmp_path / "worker-shared-memory.sqlite3"
+    memory_db = connect_database(memory_path)
+    memory = MemoryStore(memory_db)
+    memory.put(
+        scope="TEAM", payload={"editorial_note": "owner-approved guidance"},
+        provenance={"source": "owner"}, created_by="owner",
+        trust_status="OWNER_APPROVED",
+    )
+    memory.grant_read(scope="TEAM", requester_role="news_research", granted_by="owner")
+    memory_db.close()
+    monkeypatch.setenv("PLANET_TODAY_MEMORY_DATABASE_URL", str(memory_path))
+    store = RuntimeTaskStore(newsroom_path)
+    observed_shared_context = []
+
+    def model_call(prompt):
+        context = json.loads(prompt)
+        observed_shared_context.append(context["shared_memory_context"]["TEAM"])
+        return json.dumps({
+            "sources": ["source-1"], "claim_evidence_map": [],
+            "uncertainties": ["human review required"],
+        })
+
+    worker = build_worker(
+        newsroom_path, "worker-shared-memory-revocation",
+        agent_model_call=model_call,
+    )
+    first = store.enqueue(
+        "agent-execution:shared-grant:1", "agent.execute",
+        {"agent_id": "news_research",
+         "input": {"story_question": "Read owner-granted newsroom guidance"}},
+        now=10,
+    )
+    first_result = worker.run_once(now=10)
+    assert first_result["status"] == "COMPLETED"
+    assert any(item["payload"].get("editorial_note") == "owner-approved guidance"
+               for item in observed_shared_context[0])
+
+    revoke_db = connect_database(memory_path)
+    try:
+        assert MemoryStore(revoke_db).revoke_read(
+            scope="TEAM", requester_role="news_research", revoked_by="owner"
+        ) is True
+    finally:
+        revoke_db.close()
+
+    second = store.enqueue(
+        "agent-execution:shared-grant:2", "agent.execute",
+        {"agent_id": "news_research",
+         "input": {"story_question": "Check that revoked guidance is unavailable"}},
+        now=20,
+    )
+    second_result = worker.run_once(now=20)
+
+    assert second_result["status"] == "COMPLETED"
+    assert observed_shared_context[1] == []
+    assert store.get(first["task_id"])["status"] == "COMPLETED"
+    assert store.get(second["task_id"])["status"] == "COMPLETED"
