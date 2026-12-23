@@ -179,10 +179,58 @@ def enqueue_approved_production_tasks(connection, store: RuntimeTaskStore, *,
 
 
 def build_worker(database_path: str | Path, worker_id: str | None = None, *,
-                 extension_registry=None) -> RuntimeWorker:
-    """Create the runtime worker and its safe, review-preserving handlers."""
+                 extension_registry=None, agent_model_call=None,
+                 agent_tool_registry=None) -> RuntimeWorker:
+    """Create the runtime worker and its safe, review-preserving handlers.
+
+    The generic agent.execute queue handler runs canonical AgentExecutor
+    contracts with durable memory. Trusted tool adapters are opt-in and must be
+    injected by application code; no third-party code is loaded by this worker.
+    """
     database_path = str(database_path)
     store = RuntimeTaskStore(database_path)
+
+    from planet_today.agent_runtime import AgentExecutor, ToolRegistry
+    from planet_today.agent_catalog import register_default_agents
+    from planet_today.supervisor import Supervisor
+    from planet_today.library_catalog import LibraryCatalog
+    from planet_today.capability_broker import CapabilityBroker
+
+    if agent_model_call is not None and not callable(agent_model_call):
+        raise TypeError("agent_model_call must be callable")
+    if agent_tool_registry is not None and not isinstance(agent_tool_registry, ToolRegistry):
+        raise TypeError("agent_tool_registry must be a trusted ToolRegistry")
+    trusted_agent_tools = agent_tool_registry or ToolRegistry()
+
+    def execute_agent_task(payload: dict) -> dict:
+        if not isinstance(payload, dict) or set(payload) != {"agent_id", "input"}:
+            raise ValueError("agent.execute requires exactly agent_id and input")
+        agent_id = payload["agent_id"]
+        input_payload = payload["input"]
+        if not isinstance(agent_id, str) or not agent_id.strip():
+            raise ValueError("agent.execute agent_id must be a non-empty string")
+        if not isinstance(input_payload, dict):
+            raise TypeError("agent.execute input must be a JSON object")
+
+        connection = connect_database(database_path)
+        try:
+            initialize_database(connection)
+            register_default_agents(Supervisor(connection))
+            catalog = LibraryCatalog(connection)
+            broker = CapabilityBroker(connection, catalog, trusted_agent_tools)
+            executor = AgentExecutor(
+                connection, trusted_agent_tools,
+                model_call=agent_model_call,
+                capability_broker=broker,
+            )
+            result = executor.execute(agent_id.strip(), input_payload)
+            return {
+                **result,
+                "publication_status": "NOT_PUBLISHED",
+                "owner_approval_required": True,
+            }
+        finally:
+            connection.close()
 
     def collect_reviewed_feed(payload: dict) -> dict:
         feed_id = str(payload.get("feed_id", "")).strip()
@@ -298,6 +346,7 @@ def build_worker(database_path: str | Path, worker_id: str | None = None, *,
             "collect_reviewed_feed": collect_reviewed_feed,
             "draft_selected_brief": draft_selected_brief,
             "produce_approved_script": produce_approved_script,
+            "agent.execute": execute_agent_task,
         },
         lease_seconds=600,
         retry_delay_seconds=60,
