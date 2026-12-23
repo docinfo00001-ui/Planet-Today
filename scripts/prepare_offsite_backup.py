@@ -9,6 +9,7 @@ import argparse
 import hashlib
 import os
 import tempfile
+import time
 from pathlib import Path
 
 from scripts.encrypt_backup import _load_key, decrypt_backup, encrypt_backup
@@ -93,13 +94,54 @@ def prepare_offsite_backups(
     return {"encrypted": encrypted_count, "verified": verified_count, "retained": min(len(retained), keep)}
 
 
+def verify_offsite_backup_directory(
+    destination_directory: str | Path,
+    *,
+    max_age_seconds: int = 108000,
+    now: float | None = None,
+) -> bool:
+    """Verify freshness and AEAD authentication of the newest encrypted artifact."""
+    if max_age_seconds < 0:
+        raise ValueError("max_age_seconds cannot be negative")
+    destination = Path(destination_directory)
+    candidates = sorted(
+        destination.glob("*.enc"),
+        key=lambda item: item.stat().st_mtime,
+        reverse=True,
+    )
+    if not candidates:
+        return False
+    latest = candidates[0]
+    age = (time.time() if now is None else now) - latest.stat().st_mtime
+    if age < 0 or age > max_age_seconds:
+        return False
+    key = _load_key()
+    with tempfile.TemporaryDirectory(prefix=".pt-offsite-health-", dir=destination) as temp:
+        plaintext = Path(temp) / "healthcheck.tmp"
+        try:
+            decrypt_backup(latest, plaintext, key)
+            return True
+        except (OSError, ValueError):
+            return False
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source-dir", action="append", required=True)
+    parser.add_argument("--source-dir", action="append")
     parser.add_argument("--destination", required=True)
     parser.add_argument("--keep", type=int, default=14)
+    parser.add_argument("--verify-only", action="store_true")
+    parser.add_argument("--max-age-seconds", type=int, default=108000)
     args = parser.parse_args(argv)
     try:
+        if args.verify_only:
+            valid = verify_offsite_backup_directory(
+                args.destination, max_age_seconds=args.max_age_seconds
+            )
+            print("Encrypted offsite backup is fresh and authenticated" if valid else "Encrypted offsite backup is missing, stale, or invalid")
+            return 0 if valid else 1
+        if not args.source_dir:
+            parser.error("--source-dir is required unless --verify-only is used")
         report = prepare_offsite_backups(args.source_dir, args.destination, keep=args.keep)
         print(
             "Encrypted and restore-verified backup copies: "
@@ -107,7 +149,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 0
     except Exception as exc:
-        print(f"Offsite backup preparation failed ({type(exc).__name__})")
+        print(f"Offsite backup operation failed ({type(exc).__name__})")
         return 2
 
 
