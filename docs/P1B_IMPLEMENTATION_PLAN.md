@@ -59,7 +59,7 @@ Deliver a professional memory subsystem for all ten newsroom agents that preserv
 | Work item | Status | Evidence required next |
 |---|---|---|
 | P1-B-01 Architecture/contracts | COMPLETE (source inventory + contract documented) | Existing API, schema, migration, callers and focused tests inspected; four scopes and additive SQLite compatibility retained |
-| P1-B-02 PostgreSQL | IMPLEMENTED; INTEGRATION CI VERIFIED | PostgreSQL adapter, checksum migrations, advisory-locked initialization, psycopg driver, and separate AgentExecutor memory connection; production DSN bootstrap/operations acceptance remains |
+| P1-B-02 PostgreSQL | IMPLEMENTED; INTEGRATION CI VERIFIED | PostgreSQL adapter, checksum migrations, advisory-locked initialization, psycopg driver, separate AgentExecutor memory connection, and enforced `sslmode=verify-full` for remote hosts; production DSN/CA bootstrap and operations acceptance remain |
 | P1-B-03 Isolation | IMPLEMENTED; CI VERIFIED | Ten-agent private-memory isolation matrix, owner-only shared grants/revocation, access audit, private recall/write and owner-granted TEAM/TIMELINE context in AgentExecutor; runtime revocation test passed |
 | P1-B-04 Synchronization | FOUNDATION IMPLEMENTED; CI VERIFIED | PostgreSQL cross-connection visibility, advisory-locked concurrent initialization and concurrent append tests; operational multi-host/network soak and recovery still pending |
 | P1-B-05 Backup/restore | IMPLEMENTED; COMPOSE SIDECAR CONFIGURED; HOST ACCEPTANCE PENDING | Consistent snapshots, atomic owner-only local backup files, restore CLI, 14-snapshot retention, newest-snapshot freshness/full-restore healthcheck, SQLite and PostgreSQL paths; sidecar not yet started on owner PC; off-device backup/drills pending |
