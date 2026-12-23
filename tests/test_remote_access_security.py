@@ -50,3 +50,13 @@ def test_windows_setup_has_safe_private_environment_initialization():
 def test_compose_environment_example_documents_required_access_password():
     example = (ROOT / ".env.example").read_text(encoding="utf-8")
     assert "PLANET_TODAY_ACCESS_PASSWORD=" in example
+
+
+def test_windows_remote_setup_has_single_complete_secure_environment_branch():
+    script = (ROOT / "scripts/windows_remote_setup.ps1").read_text(encoding="utf-8")
+    assert script.count("if ($InitializeEnvironment) {") == 1
+    assert script.count("if ($InstallStartupTask) {") == 1
+    assert script.count("function Initialize-PrivateEnvironment") == 1
+    assert "SetAccessRuleProtection($true, $false)" in script
+    assert "[System.IO.File]::Move($tempEnv, $envFile)" in script
+    assert "Use at least 20 URL-safe characters" in script
