@@ -303,3 +303,32 @@ def test_agent_runtime_validates_personal_kit_request_arguments():
             "voice_audio",
             {"approved_script": "Test", "language": "en", "voice_profile": "approved"},
         )
+
+
+def test_agent_executor_can_use_a_separate_durable_memory_database():
+    from planet_today.memory_store import MemoryStore
+
+    core_connection, supervisor = connect_database(":memory:"), None
+    supervisor = Supervisor(core_connection)
+    register_default_agents(supervisor)
+    memory_connection = connect_database(":memory:")
+    executor = AgentExecutor(
+        core_connection, ToolRegistry(),
+        model_call=lambda prompt: json.dumps({
+            "sources": ["source-1"], "claim_evidence_map": [],
+            "uncertainties": ["needs review"],
+        }),
+        memory_connection=memory_connection,
+    )
+
+    result = executor.execute("news_research", {"story_question": "Test"})
+    memory = MemoryStore(memory_connection)
+    workflow = memory.list_scope(
+        actor="owner", scope="WORKFLOW", owner_id=result["run_id"]
+    )
+    assert workflow[-1]["payload"]["status"] == "COMPLETED"
+    assert core_connection.execute(
+        "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='memory_records'"
+    ).fetchone()[0] == 0
+    memory_connection.close()
+    core_connection.close()
