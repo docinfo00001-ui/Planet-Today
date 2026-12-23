@@ -19,7 +19,7 @@
 | Untrusted agent reads another agent's private memory | Private namespace checks, trusted canonical agent IDs at AgentExecutor boundary, denied-read audit, access-control tests | Direct database/service access is outside this API boundary. Production service identity, DB roles and host isolation still need review. |
 | Unapproved shared-memory disclosure | WORKFLOW/TEAM/TIMELINE reads require owner-granted canonical role; grants/revokes audited | Database administrators can read underlying rows. No row-level database security or encryption-at-rest is configured. |
 | Secret leakage into memory | Secret-shaped field names and common token/private-key values rejected recursively | Pattern filters are incomplete by nature. Secrets must remain in environment/secret stores; add independent secret scanning and periodic tests. |
-| Audit event tampering or loss | Grant/revoke and allowed/denied/error read attempts are stored separately from payloads and included in snapshot v3 | Audit is application-level, not tamper-evident. A database administrator can alter it; no off-host immutable sink or signature exists. |
+| Audit event tampering or loss | Grant/revoke and allowed/denied/error read attempts are stored separately from payloads and included in snapshot v3. A new HMAC-SHA256 audit-export utility signs payload-free audit bundles for verification on a separate trusted machine. | The signed export is not an automatic immutable sink. Key custody and off-host copy remain operator responsibilities; a host attacker with the signing key can forge bundles. The database-resident audit remains alterable by a DB administrator. |
 | Stale memory accumulation | Non-destructive preview reports old UNVERIFIED leaf candidates and preserves superseded history | No deletion/retention policy is active. Owner must approve retention windows and legal/operational handling before a destructive purge workflow is designed. |
 | Ephemeral memory backend loses state on restart | Connection factory rejects `:memory:` and `file::memory:`; worker startup validates configured backend and migrations | Exact-head CI and production DSN/host restart tests remain required. |
 | PostgreSQL network interception or credential exposure | Remote PostgreSQL DSNs are rejected unless `sslmode=verify-full`; loopback hosts and Unix-domain sockets are allowed for local development; all non-loopback hosts require verified TLS. DSN is supplied through protected host environment and is not stored in memory or source. | Production still needs a private endpoint, least-privilege DB role, trusted CA, credential rotation and host/network acceptance. |
@@ -34,16 +34,17 @@
 
 1. Configure and verify Windows disk encryption, OS updates, endpoint protection and owner-only repository/data access.
 2. Confirm tailnet MFA/device approval and ACL membership; use the exact Tailscale Serve HTTPS hostname and verify from Android over mobile data.
-3. Keep dashboard password long and unique. Do not reuse the Tailscale or email password.
-4. For any non-loopback PostgreSQL deployment, use a private network path, least-privilege DB role, `sslmode=verify-full`, trusted CA and credential rotation. The connection factory enforces `sslmode=verify-full` for all non-loopback hosts; do not expose PostgreSQL to the public internet.
-5. Decide memory retention periods and deletion/legal hold rules; preserve audit evidence and supersession history. No automatic deletion is enabled.
-6. Configure encrypted off-device backups and complete a restore drill to a separate clean destination.
-7. Verify the latest exact branch head with focused/full CI, dependency/security scans and a human review.
-8. Complete Windows/Android real-device tests, restart/recovery tests and an external exposure scan before marking remote access accepted.
+3. Store the audit HMAC key outside the database host, export signed payload-free audit bundles on a defined schedule, and verify them on a separate trusted machine before copying them to an independently controlled offline destination.
+4. Keep dashboard password long and unique. Do not reuse the Tailscale or email password.
+5. For any non-loopback PostgreSQL deployment, use a private network path, least-privilege DB role, `sslmode=verify-full`, trusted CA and credential rotation. The connection factory enforces `sslmode=verify-full` for all non-loopback hosts; do not expose PostgreSQL to the public internet.
+6. Decide memory retention periods and deletion/legal hold rules; preserve audit evidence and supersession history. No automatic deletion is enabled.
+7. Configure encrypted off-device backups and complete a restore drill to a separate clean destination.
+8. Verify the latest exact branch head with focused/full CI, dependency/security scans and a human review.
+9. Complete Windows/Android real-device tests, restart/recovery tests and an external exposure scan before marking remote access accepted.
 
 ## Current review conclusion
 
-- **Implemented:** private memory scopes and access grants, payload-free read-attempt audit, secret-pattern rejection, ephemeral SQLite guard, worker startup database preflight, loopback-only dashboard binding, private Tailscale Serve setup, secure local environment initialization, local verified backup automation, and non-destructive retention preview.
+- **Implemented:** private memory scopes and access grants, payload-free read-attempt audit, HMAC-signed payload-free audit export and verification utility (pending exact-head CI), secret-pattern rejection, ephemeral SQLite guard, worker startup database preflight, loopback-only dashboard binding, private Tailscale Serve setup, secure local environment initialization, local verified backup automation, and non-destructive retention preview.
 - **Incomplete:** production PostgreSQL endpoint/CA provisioning and host acceptance, persistent dashboard login throttling, tamper-evident/off-host audit export, owner-approved memory retention/deletion policy, encrypted off-device backup, production host hardening verification, and real-device acceptance.
 - **Blocked/deferred by design:** actual PC and Android operation until the owner performs the later device acceptance; no live device actions are performed by this review.
 
