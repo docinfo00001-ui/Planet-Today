@@ -102,3 +102,53 @@ def test_unprivileged_caller_cannot_use_admin_scope_listing():
     with pytest.raises(PermissionError):
         store.list_scope(scope="TEAM")
     assert store.list_scope(scope="TEAM", actor="owner")[0]["payload"]["policy"] == "private"
+
+
+def test_owner_can_revoke_shared_memory_access_immediately():
+    connection = sqlite3.connect(":memory:")
+    connection.row_factory = sqlite3.Row
+    store = MemoryStore(connection)
+    store.put(scope="TEAM", payload={"policy": "private"},
+              provenance={"decision": "owner"}, created_by="owner")
+    store.grant_read(scope="TEAM", requester_role="scriptwriter",
+                     granted_by="owner")
+    assert store.read_authorized(
+        scope="TEAM", requester_agent_id="writer-1",
+        requester_role="scriptwriter")
+    assert store.revoke_read(scope="TEAM", requester_role="scriptwriter",
+                             revoked_by="owner") is True
+    with pytest.raises(PermissionError, match="grant"):
+        store.read_authorized(
+            scope="TEAM", requester_agent_id="writer-1",
+            requester_role="scriptwriter")
+
+
+def test_only_owner_can_revoke_shared_memory_access():
+    connection = sqlite3.connect(":memory:")
+    connection.row_factory = sqlite3.Row
+    store = MemoryStore(connection)
+    store.grant_read(scope="TEAM", requester_role="scriptwriter",
+                     granted_by="owner")
+    with pytest.raises(PermissionError, match="Only the newsroom owner"):
+        store.revoke_read(scope="TEAM", requester_role="scriptwriter",
+                          revoked_by="scriptwriter")
+    assert store.read_authorized(
+        scope="TEAM", requester_agent_id="writer-1",
+        requester_role="scriptwriter") == []
+
+
+def test_private_agent_memory_cannot_be_revoked_through_shared_grants():
+    connection = sqlite3.connect(":memory:")
+    connection.row_factory = sqlite3.Row
+    store = MemoryStore(connection)
+    with pytest.raises(PermissionError, match="Private agent memory"):
+        store.revoke_read(scope="AGENT", requester_role="scriptwriter",
+                          revoked_by="owner")
+
+
+def test_revoking_missing_shared_grant_is_idempotent():
+    connection = sqlite3.connect(":memory:")
+    connection.row_factory = sqlite3.Row
+    store = MemoryStore(connection)
+    assert store.revoke_read(scope="TEAM", requester_role="scriptwriter",
+                             revoked_by="owner") is False
