@@ -100,3 +100,11 @@ The dedicated `.github/workflows/p1b-memory.yml` workflow runs focused memory te
 - When `PLANET_TODAY_MEMORY_DATABASE_URL` is set, the runtime worker validates that the configured durable store can be opened, applies its memory schema migrations, executes `SELECT 1`, and closes the validation connection before entering the work loop.
 - A failed connection or migration fails worker startup rather than waiting for the first agent task. The DSN is never printed by the validation helper.
 - This check proves connection/bootstrap at process start only; it does not prove long-term network availability, multi-host queue semantics, encryption-at-rest, or a real owner-PC deployment.
+
+
+## Memory retention review (non-destructive)
+
+- `python -m scripts.inspect_memory_retention --older-than-days 90` prints aggregate candidate counts for records older than the chosen UTC cutoff.
+- The report includes only `UNVERIFIED` leaf records; it excludes `OWNER_APPROVED`, `VALIDATED` and `SYSTEM` records and preserves any record referenced by a superseding record. It reports counts only and never prints payloads.
+- Scope can be narrowed with repeated `--scope AGENT --scope TEAM` arguments. A private SQLite path or protected PostgreSQL DSN can be supplied with `--database` or `PLANET_TODAY_MEMORY_DATABASE_URL`.
+- This tool is deliberately **DRY_RUN_ONLY**. It deletes no memory records, grants, or audit rows. No automatic purge is configured. An owner-approved retention period, legal/operational review, export/backup requirements, and a separately tested deletion procedure must be agreed before destructive retention is implemented.
