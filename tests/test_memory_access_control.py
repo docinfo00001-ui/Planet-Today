@@ -2,6 +2,7 @@ import sqlite3
 import pytest
 
 from planet_today.memory_store import MemoryStore
+from planet_today.agent_catalog import AGENT_ROLES
 
 
 def test_agent_memory_cannot_be_read_by_another_agent_even_with_shared_role():
@@ -171,3 +172,36 @@ def test_shared_memory_grant_and_revocation_are_audited():
     assert all(event["actor"] == "owner" for event in events)
     assert all(event["namespace"] == "team:newsroom" for event in events)
     assert all(event["requester_role"] == "scriptwriter" for event in events)
+
+
+@pytest.mark.parametrize("owner_agent", [role.agent_id for role in AGENT_ROLES])
+@pytest.mark.parametrize("requester_agent", [role.agent_id for role in AGENT_ROLES])
+def test_private_memory_isolation_matrix_covers_all_ten_agents(owner_agent, requester_agent):
+    connection = sqlite3.connect(":memory:")
+    connection.row_factory = sqlite3.Row
+    store = MemoryStore(connection)
+    record_id = store.put_agent_memory(
+        agent_id=owner_agent, created_by=owner_agent,
+        payload={"owner": owner_agent},
+        provenance={"test": "ten-agent-isolation-matrix"},
+    )
+    if owner_agent == requester_agent:
+        records = store.get_agent_memory(
+            agent_id=owner_agent, requester_agent_id=requester_agent
+        )
+        assert [record["record_id"] for record in records] == [record_id]
+    else:
+        with pytest.raises(PermissionError):
+            store.get_agent_memory(
+                agent_id=owner_agent, requester_agent_id=requester_agent
+            )
+    connection.close()
+
+
+def test_agent_private_memory_read_rejects_empty_identity():
+    connection = sqlite3.connect(":memory:")
+    connection.row_factory = sqlite3.Row
+    store = MemoryStore(connection)
+    with pytest.raises(PermissionError, match="identity"):
+        store.get_agent_memory(agent_id="", requester_agent_id="")
+    connection.close()
