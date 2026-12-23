@@ -129,8 +129,9 @@ def main(argv: list[str] | None = None) -> int:
         _write_private(Path(args.output), _canonical_json(bundle) + b"\n")
         print("Signed payload-free memory audit bundle exported")
         return 0
-    except (OSError, ValueError, json.JSONDecodeError, RuntimeError) as exc:
-        print(f"Audit export failed: {exc}")
+    except Exception as exc:
+        # Driver errors can embed a DSN; never echo raw exception text to stdout.
+        print(f"Audit export failed ({type(exc).__name__})")
         return 2
 
 
