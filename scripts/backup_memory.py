@@ -37,7 +37,7 @@ def verify_recent_memory_backup(
     try:
         MemoryStore(connection).restore_from(latest)
         return True
-    except (OSError, ValueError, sqlite3.Error):
+    except (OSError, ValueError, TypeError, KeyError, sqlite3.Error):
         return False
     finally:
         connection.close()
