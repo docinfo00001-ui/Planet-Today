@@ -135,3 +135,13 @@ Deliver a professional memory subsystem for all ten newsroom agents that preserv
 - New remote-access and retention tests are part of the latest exact-head CI gate; no local PowerShell/Windows or Android execution is claimed.
 
 - Added `scripts/inspect_memory_retention.py` as a read-only dry-run report. It counts only old UNVERIFIED leaf records by scope, never prints payloads, preserves owner-approved records and superseded history, and reports zero deletions. Any purge remains a separate owner-approved workflow.
+
+
+## Preliminary threat review and current verification boundary — 2026-12-23
+
+- Added `docs/P1B_THREAT_REVIEW.md` with repository-level threat/control/residual-risk mapping. It explicitly distinguishes code review from penetration testing and lists open controls: PostgreSQL TLS verification, persistent login throttling, tamper-evident/off-host audit, owner-approved retention/deletion, encrypted off-device backup and real host/device acceptance.
+- Added `scripts.inspect_memory_retention` and tests. The tool is strictly dry-run, reports aggregate counts for old UNVERIFIED leaf records, preserves superseded history and validated/approved/system records, and never deletes audit or memory rows.
+- Hardened `connect_memory_store` to reject `:memory:` and `file::memory:` URLs directly; test-first regression coverage added.
+- PC/Android secure environment initialization and handover documentation are prepared; no physical PC/Android operation has been performed.
+- CI failure at run `51412810782` was a sequencing failure: the retention test was pushed before its imported script existed on that commit. The script followed in commit `fab9cf2`; later exact-head runs must confirm the corrected sequence and current code. Do not count the failed run as a code regression until the subsequent run is inspected.
+- Current branch head is being tracked via PR #35; only the latest exact-head completed green run can be used as acceptance evidence.
