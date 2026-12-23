@@ -8,10 +8,13 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import sqlite3
+import tempfile
 import uuid
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
 
 MEMORY_SCOPES = {"AGENT", "WORKFLOW", "TEAM", "TIMELINE"}
@@ -374,6 +377,34 @@ class MemoryStore:
         canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
         payload["checksum"] = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
         return json.dumps(payload, ensure_ascii=False, sort_keys=True)
+
+    def backup_to(self, path: str | Path) -> str:
+        """Atomically write a checksummed memory snapshot with owner-only POSIX permissions."""
+        target = Path(path)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        temporary_path: Path | None = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                mode="w", encoding="utf-8", dir=target.parent,
+                prefix=f".{target.name}.", suffix=".tmp", delete=False,
+            ) as handle:
+                temporary_path = Path(handle.name)
+                handle.write(self.export_snapshot())
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(temporary_path, target)
+            if os.name == "posix":
+                os.chmod(target, 0o600)
+            return str(target)
+        except Exception:
+            if temporary_path is not None:
+                temporary_path.unlink(missing_ok=True)
+            raise
+
+    def restore_from(self, path: str | Path) -> int:
+        """Restore a snapshot file using the same checksum and metadata validation."""
+        snapshot = Path(path).read_text(encoding="utf-8")
+        return self.restore_snapshot(snapshot)
 
     def restore_snapshot(self, snapshot: str) -> int:
         """Validate and idempotently restore a snapshot; checksum is not a signature."""
