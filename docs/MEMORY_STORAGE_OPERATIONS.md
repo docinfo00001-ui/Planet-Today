@@ -184,3 +184,19 @@ python scripts/inspect_memory_retention.py \
 - Windows temporary plaintext staging inherits the host directory ACL; protect the PC account and enable full-disk encryption (e.g. BitLocker) before running restore. POSIX temporary files are owner-only (0600) and staging directories are owner-only (0700).
 - Key loss means the encrypted backup cannot be recovered. Keep a protected recovery copy of the key independently from the off-device backup. Key compromise requires rotation and a fresh encrypted backup set; old backups remain dependent on their original key.
 - This is an engineering-ready encrypted-copy pipeline, not a verified cloud sync or disaster-recovery drill. The owner must choose and configure the destination, protect the key, and later perform a restore test on a separate device. No off-device upload, external account connection, or destructive source pruning is performed automatically.
+
+
+### Optional daily encrypted sidecar mode
+
+- Docker Compose now supports an opt-in daily encrypted-copy path in the existing backup sidecar. It remains disabled by default.
+- Configure these protected host `.env` values only after creating the destination and storing a new 32-byte key securely:
+  ```dotenv
+  PLANET_TODAY_OFFSITE_BACKUP_ENABLED=true
+  PLANET_TODAY_OFFSITE_BACKUP_DIR=C:/Users/<owner>/OneDrive/PlanetToday-Encrypted
+  PLANET_TODAY_BACKUP_ENCRYPTION_KEY_HEX=<64 hex characters>
+  ```
+  Use a folder managed by a sync client or a mounted independent destination; the sample path is illustrative. Do not store the key in that folder.
+- The backup sidecar creates normal verified local snapshots first, then encrypts and restore-verifies each snapshot into `/offsite`. It keeps up to 14 encrypted snapshots per source category (newsroom DB and separate memory DB), and removes older encrypted copies only after all new copies verify. Local source snapshots are never deleted by this step.
+- The sidecar healthcheck verifies that a recent encrypted artifact exists and authenticates successfully. If encryption fails, the backup container exits and Docker's restart policy retries; it does not silently report a healthy offsite backup.
+- The bind-mounted default `./offsite-staging` is only local staging. Do not enable the option with that default and call it off-device. Set `PLANET_TODAY_OFFSITE_BACKUP_DIR` to the actual synced/network/removable destination first. Confirm the sync client reports upload complete; Compose cannot verify cloud-side replication or provider retention.
+- Keep the key in the host's protected secret store, protect the destination account with MFA, and preserve a separate recovery copy of the key. Key loss makes all encrypted copies unrecoverable.
