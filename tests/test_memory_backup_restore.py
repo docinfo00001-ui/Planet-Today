@@ -116,3 +116,42 @@ def test_restore_remains_compatible_with_legacy_v1_snapshots():
     assert target.execute(
         "SELECT COUNT(*) FROM memory_access_audit"
     ).fetchone()[0] == 0
+
+
+def test_snapshot_file_backup_and_restore_preserves_records_grants_and_audit(tmp_path):
+    source = sqlite3.connect(":memory:")
+    source.row_factory = sqlite3.Row
+    original = MemoryStore(source)
+    original.put(
+        scope="TEAM", payload={"policy": "no-auto-publish"},
+        provenance={"decision": "owner"}, created_by="owner",
+        trust_status="OWNER_APPROVED",
+    )
+    original.grant_read(
+        scope="TEAM", requester_role="chief_editor", granted_by="owner"
+    )
+    backup_path = tmp_path / "memory" / "nightly.json"
+    assert original.backup_to(backup_path) == str(backup_path)
+    assert backup_path.is_file()
+
+    target = sqlite3.connect(":memory:")
+    target.row_factory = sqlite3.Row
+    restored = MemoryStore(target)
+    assert restored.restore_from(backup_path) == 1
+    assert restored.read_authorized(
+        scope="TEAM", requester_agent_id="chief-1",
+        requester_role="chief_editor",
+    )[0]["payload"]["policy"] == "no-auto-publish"
+    assert target.execute(
+        "SELECT COUNT(*) FROM memory_access_audit WHERE action='GRANT'"
+    ).fetchone()[0] == 1
+
+
+def test_snapshot_file_restore_rejects_corrupt_backup(tmp_path):
+    backup_path = tmp_path / "corrupt.json"
+    backup_path.write_text('{"format_version":2,"checksum":"invalid"}', encoding="utf-8")
+    target = sqlite3.connect(":memory:")
+    target.row_factory = sqlite3.Row
+    restored = MemoryStore(target)
+    with pytest.raises(ValueError, match="checksum"):
+        restored.restore_from(backup_path)
