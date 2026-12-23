@@ -60,11 +60,11 @@ Deliver a professional memory subsystem for all ten newsroom agents that preserv
 |---|---|---|
 | P1-B-01 Architecture/contracts | COMPLETE (source inventory + contract documented) | Existing API, schema, migration, callers and focused tests inspected; four scopes and additive SQLite compatibility retained |
 | P1-B-02 PostgreSQL | IMPLEMENTED; INTEGRATION CI VERIFIED | PostgreSQL adapter, checksum migrations, advisory-locked initialization, psycopg driver, and separate AgentExecutor memory connection; production DSN bootstrap/operations acceptance remains |
-| P1-B-03 Isolation | IMPLEMENTED; CI VERIFIED | Ten-agent private-memory isolation matrix, owner-only shared grants/revocation, access audit, private recall/write and owner-granted TEAM/TIMELINE context in AgentExecutor; final runtime revocation test pending |
+| P1-B-03 Isolation | IMPLEMENTED; CI VERIFIED | Ten-agent private-memory isolation matrix, owner-only shared grants/revocation, access audit, private recall/write and owner-granted TEAM/TIMELINE context in AgentExecutor; runtime revocation test passed |
 | P1-B-04 Synchronization | FOUNDATION IMPLEMENTED; CI VERIFIED | PostgreSQL cross-connection visibility, advisory-locked concurrent initialization and concurrent append tests; operational multi-host/network soak and recovery still pending |
 | P1-B-05 Backup/restore | IMPLEMENTED; CI VERIFIED | SQLite reopen persistence, PostgreSQL snapshot restore/idempotency, audit-history restore, checksum validation and legacy v1 compatibility; automated scheduled/off-device backup and disaster-recovery drills pending |
 | P1-B-06 Security/reliability | PARTIAL; CI VERIFIED | Secret-shaped data rejection, checksum-pinned v1/v2 migrations, owner-only grants/revokes and access-change audit; broader threat review, retention controls and operational audit review pending |
-| P1-B-07 Acceptance/integration | IN PROGRESS | Latest verified full CI: 486 passed / 4 skipped at `bdb30d873acb0d5509c40879e5e3671c58812502`; final head checks, runtime revocation test, PR review and acceptance report pending |
+| P1-B-07 Acceptance/integration | IN PROGRESS | Full CI and runtime revocation test passed: 486 passed / 4 skipped at code commit `1db52aa08d31326efe7dc897ec27906ac7cfb2f6`; final docs-head check, draft PR review and acceptance report pending |
 
 ## Non-negotiable constraints
 
@@ -91,3 +91,5 @@ Deliver a professional memory subsystem for all ten newsroom agents that preserv
 - Added operational guidance at `docs/MEMORY_STORAGE_OPERATIONS.md`.
 - CI run `51401736948` on commit `bdb30d873acb0d5509c40879e5e3671c58812502`: focused memory tests passed (123); full project regression passed (486 passed, 4 skipped); Python compilation passed. The run includes PostgreSQL 16 service integration.
 - Remaining limits: no production PostgreSQL DSN has been configured or verified; no scheduled/off-device backup, encryption-at-rest, retention scheduler, disaster-recovery drill, multi-host soak, or live worker integration test has been accepted. The existing runtime worker does not yet construct `AgentExecutor`; this branch proves the memory-aware AgentExecutor path, not end-to-end newsroom-worker activation.
+
+- Final AgentExecutor shared-memory revocation gate passed in GitHub Actions run `51401761480` on `1db52aa08d31326efe7dc897ec27906ac7cfb2f6`: 123 focused memory tests passed; 486 full-suite tests passed, 4 skipped; compilation passed. This verifies that owner revocation removes shared TEAM context on the next agent execution.
