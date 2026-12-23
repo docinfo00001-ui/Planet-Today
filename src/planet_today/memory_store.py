@@ -429,9 +429,10 @@ class MemoryStore:
                 if not isinstance(grant.get("granted_at"), str) or not grant["granted_at"].strip():
                     raise ValueError("Memory grant granted_at is required")
                 self.connection.execute(
-                    """INSERT OR IGNORE INTO memory_read_grants
+                    """INSERT INTO memory_read_grants
                     (scope,namespace,requester_role,granted_by,granted_at)
-                    VALUES (?,?,?,?,?)""",
+                    VALUES (?,?,?,?,?)
+                    ON CONFLICT(scope,namespace,requester_role) DO NOTHING""",
                     (grant["scope"],grant["namespace"],grant["requester_role"],
                      grant["granted_by"],grant["granted_at"]),
                 )
