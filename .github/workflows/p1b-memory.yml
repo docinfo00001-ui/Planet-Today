@@ -14,6 +14,22 @@ permissions:
 jobs:
   sqlite-memory-and-regression:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: planet
+          POSTGRES_PASSWORD: planet-test
+          POSTGRES_DB: planet_memory_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U planet -d planet_memory_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PLANET_TODAY_TEST_POSTGRES_DSN: postgresql://planet:planet-test@localhost:5432/planet_memory_test
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
