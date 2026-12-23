@@ -231,6 +231,7 @@ def test_worker_generates_unapproved_bilingual_script_draft_after_selection(tmp_
     assert script["human_review_required"] is True
     assert script["publication_status"] == "NOT_PUBLISHED"
     assert "parity_review" not in script
+    assert len(prompts) == 2  # Research analysis + script generation; no extra LLM call.
     assert any("private_agent_memory" in prompt for prompt in prompts)
     from planet_today.memory_store import MemoryStore
     writer_memory = MemoryStore(db).get_agent_memory(
