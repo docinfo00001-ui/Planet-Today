@@ -90,4 +90,4 @@ The dedicated `.github/workflows/p1b-memory.yml` workflow runs focused memory te
 - The Docker backup sidecar also snapshots a separately configured memory database to `/backups/memory` once per day. Its healthcheck validates that the latest snapshot is within 30 hours and can be fully restored into a temporary in-memory SQLite store. When no separate memory URL is configured, the newsroom database backup already contains memory.
 - For a PostgreSQL memory DSN, the sidecar needs private network access and the same DSN in its protected host environment. The sidecar does not provision PostgreSQL or off-site replication.
 
-- The sidecar invokes `scripts/backup_memory.py --keep 14`, so it retains the newest 14 daily memory snapshots and prunes older local snapshots only after a new snapshot is written successfully.
+- The sidecar invokes `scripts/backup_memory.py --keep 14`, so it retains the newest 14 daily memory snapshots and prunes older local snapshots only after the newly written snapshot passes full restore-integrity verification.
