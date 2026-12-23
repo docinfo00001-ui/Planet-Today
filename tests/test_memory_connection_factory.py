@@ -26,7 +26,11 @@ def test_sqlite_memory_factory_persists_agent_memory_across_reopen(tmp_path):
 def test_memory_factory_rejects_ephemeral_sqlite_databases():
     import pytest
 
-    for database_url in (":memory:", "file::memory:"):
+    for database_url in (
+        ":memory:", ":memory:?cache=shared", "file::memory:",
+        "file::memory:?cache=shared", "file:memdb1?mode=memory&cache=shared",
+        "sqlite:///:memory:", "sqlite:///:memory:?cache=shared",
+    ):
         with pytest.raises(ValueError, match="durable"):
             connect_memory_store(database_url)
 
