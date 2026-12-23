@@ -119,3 +119,5 @@ jobs:
           -k "read_attempts or cross_namespace_denial or admin_scope_listing or read_audit_migration or get_agent_memory_uses_audited_private_read_path or storage_failure_is_recorded_as_read_error"
       - name: Verify non-destructive memory retention preview
         run: python -m pytest -q tests/test_memory_retention.py
+      - name: Verify PostgreSQL TLS and durable backend policy
+        run: python -m pytest -q tests/test_memory_connection_factory.py
