@@ -35,13 +35,14 @@ The application bootstrap is responsible for obtaining the DSN from a protected 
 - Only the owner can grant or revoke shared-scope role access; those changes are recorded in `memory_access_audit`. Every read through `read_authorized`, `get_agent_memory`, or privileged `list_scope` is also recorded in `memory_read_audit`, including allowed, denied and storage-error outcomes. The read ledger stores scope/namespace, requester ID/role, outcome/reason, record count and timestamp—never the memory payload.
 - Memory writes reject secret-shaped field names and common token/private-key patterns. This is defense in depth, not a replacement for secret scanning.
 - Memory records are append-oriented. Corrections create superseding records rather than rewriting prior history.
+- Read-attempt audit rows are append-only and included in snapshot v3. No automatic audit or memory-record purge policy is enabled yet; retention/deletion policy requires a separate owner-approved design and acceptance test.
 
 ## Migrations and snapshots
 
 - Migration v1 creates the four-scope memory schema.
 - Migration v2 adds the shared grant/revoke audit ledger.
 - Migration v3 adds the memory read-attempt audit ledger.
-- Both migrations are ordered and SHA-256 checksum-pinned. PostgreSQL initialization uses a transaction-scoped advisory lock to serialize worker startup.
+- All three migrations are ordered and SHA-256 checksum-pinned. PostgreSQL initialization uses a transaction-scoped advisory lock to serialize worker startup.
 - Snapshot format v3 includes records, grants, grant/revoke audit events and read-attempt audit events. Export pins a consistent database snapshot; `backup_to(path)` writes atomically and applies owner-only POSIX file permissions. `restore_from(path)` validates the checksum and metadata, preserves idempotency, and accepts legacy format v1 and v2 snapshots.
 - The checksum detects accidental corruption; it is not a cryptographic signature, encryption, or proof of snapshot origin.
 - Docker Compose includes a daily backup sidecar. It backs up the newsroom SQLite database and, when a separate memory DSN is configured, creates a memory snapshot, retains 14 snapshots, and verifies freshness plus full restore integrity. The sidecar has not been started or verified on the owner's physical PC. Non-Compose deployments must schedule the CLI separately. Off-device backup, encryption-at-rest, and disaster-recovery drills remain separate operational acceptance items.
