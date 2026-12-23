@@ -21,3 +21,11 @@ def test_sqlite_memory_factory_persists_agent_memory_across_reopen(tmp_path):
         assert records[0]["payload"]["lesson"] == "preserve source attribution"
     finally:
         reopened.connection.close()
+
+
+def test_memory_factory_rejects_ephemeral_sqlite_databases():
+    import pytest
+
+    for database_url in (":memory:", "file::memory:"):
+        with pytest.raises(ValueError, match="durable"):
+            connect_memory_store(database_url)
