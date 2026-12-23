@@ -145,6 +145,7 @@ def test_postgres_snapshot_restore_restores_records_and_grants():
         )
         store.connection.commit()
         assert store.restore_snapshot(snapshot) == 1
+        assert store.restore_snapshot(snapshot) == 0
         audit_actions = store.connection.execute(
             """SELECT action FROM memory_access_audit
                WHERE scope=? AND namespace=? ORDER BY occurred_at, event_id""",
