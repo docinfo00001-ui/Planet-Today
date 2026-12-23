@@ -90,3 +90,25 @@ def test_offsite_backup_retention_is_per_source_category(tmp_path, monkeypatch):
     assert report["retained"] == 2
     assert len(list(destination.glob("database--*.enc"))) == 1
     assert len(list(destination.glob("memory--*.enc"))) == 1
+
+def test_offsite_healthcheck_requires_each_configured_source_category(tmp_path, monkeypatch):
+    from scripts.prepare_offsite_backup import verify_offsite_backup_directory
+
+    database = tmp_path / "database"
+    memory = tmp_path / "memory"
+    destination = tmp_path / "offsite"
+    database.mkdir()
+    memory.mkdir()
+    (database / "db.json").write_bytes(b"database")
+    (memory / "memory.json").write_bytes(b"memory")
+    monkeypatch.setenv("PLANET_TODAY_BACKUP_ENCRYPTION_KEY_HEX", (b"k" * 32).hex())
+    prepare_offsite_backups([database, memory], destination)
+
+    assert verify_offsite_backup_directory(
+        destination, required_prefixes=["database--", "memory--"]
+    )
+    memory_copy = next(destination.glob("memory--*.enc"))
+    memory_copy.write_bytes(b"corrupt")
+    assert not verify_offsite_backup_directory(
+        destination, required_prefixes=["database--", "memory--"]
+    )
