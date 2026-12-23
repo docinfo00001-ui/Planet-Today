@@ -7,15 +7,18 @@ deployment responsibilities.
 from __future__ import annotations
 
 import hashlib
+import ipaddress
 import json
 import os
 import re
 import sqlite3
+import shlex
 import tempfile
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qsl, urlsplit
 
 MEMORY_SCOPES = {"AGENT", "WORKFLOW", "TEAM", "TIMELINE"}
 TRUST_STATUSES = {"OWNER_APPROVED", "VALIDATED", "UNVERIFIED", "SYSTEM"}
@@ -80,6 +83,43 @@ class PostgresConnectionAdapter:
         self._connection.close()
 
 
+def _is_local_postgres_host(host: str) -> bool:
+    value = host.strip().strip("[]").lower()
+    if value in {"localhost", "memory-postgres"} or value.startswith("/"):
+        return True
+    try:
+        return ipaddress.ip_address(value).is_loopback
+    except ValueError:
+        return False
+
+
+def _validate_postgres_tls(database_url: str) -> None:
+    """Require hostname-verifying TLS for PostgreSQL hosts outside the local runtime."""
+    if "://" in database_url:
+        parsed = urlsplit(database_url)
+        options = dict(parse_qsl(parsed.query, keep_blank_values=True))
+        host = parsed.hostname or ""
+        hostaddr = options.get("hostaddr", "")
+        sslmode = options.get("sslmode", "").lower()
+    else:
+        options = {}
+        for token in shlex.split(database_url):
+            if "=" in token:
+                key, value = token.split("=", 1)
+                options[key.lower()] = value
+        host = options.get("host", "")
+        hostaddr = options.get("hostaddr", "")
+        sslmode = options.get("sslmode", "").lower()
+
+    hosts = [part for value in (host, hostaddr) for part in value.split(",") if part]
+    is_remote = any(not _is_local_postgres_host(value) for value in hosts)
+    if is_remote and sslmode != "verify-full":
+        raise ValueError(
+            "Remote PostgreSQL memory DSNs must set sslmode=verify-full "
+            "and trust the server certificate before connecting"
+        )
+
+
 def connect_memory_store(database_url: str) -> "MemoryStore":
     """Create a memory store using PostgreSQL URLs or a local SQLite path."""
     if not isinstance(database_url, str) or not database_url.strip():
@@ -87,6 +127,7 @@ def connect_memory_store(database_url: str) -> "MemoryStore":
     if database_url.strip() in {":memory:", "file::memory:"}:
         raise ValueError("Memory storage must use a durable database, not an ephemeral in-memory SQLite database")
     if database_url.startswith(("postgres://", "postgresql://")):
+        _validate_postgres_tls(database_url)
         connection = PostgresConnectionAdapter(database_url)
     else:
         connection = sqlite3.connect(database_url, check_same_thread=False)
