@@ -205,3 +205,16 @@ def test_agent_private_memory_read_rejects_empty_identity():
     with pytest.raises(PermissionError, match="identity"):
         store.get_agent_memory(agent_id="", requester_agent_id="")
     connection.close()
+
+
+@pytest.mark.parametrize("secret_field", ["secret", "token", "credentials", "auth_token"])
+def test_memory_rejects_generic_secret_and_credential_field_names(secret_field):
+    connection = sqlite3.connect(":memory:")
+    connection.row_factory = sqlite3.Row
+    store = MemoryStore(connection)
+    with pytest.raises(ValueError, match="Secret-like field"):
+        store.put(
+            scope="TEAM", payload={secret_field: "not-a-real-secret"},
+            provenance={"test": "secret-field"}, created_by="owner",
+        )
+    connection.close()
