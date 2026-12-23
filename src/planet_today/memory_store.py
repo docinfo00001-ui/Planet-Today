@@ -1,8 +1,8 @@
-"""Durable, scoped newsroom memory backed by SQLite.
+"""Durable, scoped newsroom memory with SQLite and PostgreSQL backends.
 
-This module is a first local-runtime implementation. SQLite is suitable for a
-single-node deployment; multi-worker/cloud operation still requires a shared
-PostgreSQL-backed repository and synchronization service.
+SQLite supports local single-node use. PostgreSQL provides shared visibility
+across worker connections; production DSN provisioning and operations remain
+deployment responsibilities.
 """
 from __future__ import annotations
 
@@ -20,8 +20,8 @@ from typing import Any
 MEMORY_SCOPES = {"AGENT", "WORKFLOW", "TEAM", "TIMELINE"}
 TRUST_STATUSES = {"OWNER_APPROVED", "VALIDATED", "UNVERIFIED", "SYSTEM"}
 _SECRET_KEY = re.compile(
-    r"(api[_-]?key|access[_-]?token|refresh[_-]?token|password|passwd|"
-    r"client[_-]?secret|private[_-]?key|authorization|bearer)", re.I
+    r"(api[_-]?key|access[_-]?token|refresh[_-]?token|auth[_-]?token|token|"
+    r"password|passwd|secret|credential|private[_-]?key|authorization|bearer)", re.I
 )
 _SECRET_VALUE = re.compile(
     r"(?i)(?:bearer\s+[a-z0-9._~+/=-]{12,}|"
@@ -247,9 +247,9 @@ class MemoryStore:
         )
 
     def get_agent_memory(self, *, agent_id: str, requester_agent_id: str) -> list[dict[str, Any]]:
-        """An agent can read only its own private namespace via this API."""
+        """Guard private reads; caller IDs must originate from a trusted agent registry."""
         if not agent_id or not requester_agent_id:
-            raise PermissionError("Authenticated agent identity is required")
+            raise PermissionError("Agent identity is required")
         if agent_id != requester_agent_id:
             raise PermissionError("Agents cannot read another agent's private memory")
         return self._list("AGENT", f"agent:{agent_id}")
