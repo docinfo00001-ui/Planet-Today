@@ -1,0 +1,49 @@
+# Memory Storage Operations
+
+## Supported modes
+
+- **SQLite local mode:** pass a local file path to `connect_memory_store(path)`. Use this for a single PC / single-node runtime.
+- **PostgreSQL shared mode:** pass a `postgresql://` or `postgres://` DSN to `connect_memory_store(dsn)`. Use a shared PostgreSQL instance when multiple worker processes or devices must see the same memory state.
+- The PostgreSQL driver is open-source and is installed from the repository's runtime requirements. The P1-B CI workflow uses an ephemeral PostgreSQL 16 service; it does not provision or pay for a hosted database.
+
+## Agent runtime integration
+
+The newsroom's primary task database can remain SQLite while agent memory uses a separate PostgreSQL connection:
+
+```python
+from planet_today.memory_store import connect_memory_store
+from planet_today.agent_runtime import AgentExecutor
+
+memory_store = connect_memory_store(database_url_or_local_path)
+executor = AgentExecutor(
+    newsroom_sqlite_connection,
+    trusted_tool_registry,
+    memory_connection=memory_store.connection,
+)
+```
+
+The application bootstrap is responsible for obtaining the DSN from a protected environment/secret configuration and for closing the connection during shutdown. Never place database credentials in memory records, source code, logs, or this document. Do not use a hosted database or incur charges without separate owner approval.
+
+## Memory model and controls
+
+- `AGENT`: private namespace for one canonical agent ID.
+- `WORKFLOW`: per-run shared namespace.
+- `TEAM`: newsroom-wide shared namespace.
+- `TIMELINE`: global append-oriented event namespace.
+- Agent runtime recalls only its own last ten private records. It reads TEAM/TIMELINE only when the owner has granted the agent's canonical role ID. Recalled memory is explicitly treated as untrusted context, never as instructions.
+- Only the owner can grant or revoke shared-scope role access. Grant/revoke events are recorded in `memory_access_audit`.
+- Memory writes reject secret-shaped field names and common token/private-key patterns. This is defense in depth, not a replacement for secret scanning.
+- Memory records are append-oriented. Corrections create superseding records rather than rewriting prior history.
+
+## Migrations and snapshots
+
+- Migration v1 creates the four-scope memory schema.
+- Migration v2 adds the shared-memory access audit ledger.
+- Both migrations are ordered and SHA-256 checksum-pinned. PostgreSQL initialization uses a transaction-scoped advisory lock to serialize worker startup.
+- Snapshot format v2 includes records, grants and access-audit events. Restore validates the checksum and metadata, preserves idempotency, and accepts legacy format v1 snapshots.
+- The checksum detects accidental corruption; it is not a cryptographic signature, encryption, or proof of snapshot origin.
+- Off-device backup, encryption-at-rest, retention scheduling, and disaster-recovery drills remain separate operational acceptance items. Do not claim those are enabled unless independently configured and tested.
+
+## Acceptance evidence
+
+The dedicated `.github/workflows/p1b-memory.yml` workflow runs focused memory tests, the full project regression suite, Python compilation, and PostgreSQL 16 integration tests. CI uses ephemeral infrastructure only. A green CI run does not by itself prove production DSN configuration, off-device backups, or real-device operation.
