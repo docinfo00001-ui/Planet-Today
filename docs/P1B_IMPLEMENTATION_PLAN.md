@@ -64,7 +64,7 @@ Deliver a professional memory subsystem for all ten newsroom agents that preserv
 | P1-B-04 Synchronization | FOUNDATION IMPLEMENTED; CI VERIFIED | PostgreSQL cross-connection visibility, advisory-locked concurrent initialization and concurrent append tests; operational multi-host/network soak and recovery still pending |
 | P1-B-05 Backup/restore | IMPLEMENTED; SCHEDULING/DRILLS PENDING | Consistent snapshot export, atomic owner-only local backup files, restore CLI, SQLite reopen persistence, PostgreSQL restore/idempotency, audit-history restore, checksum validation and legacy v1 compatibility; OS schedule/off-device backup/drills not installed |
 | P1-B-06 Security/reliability | PARTIAL; STATIC SCANS VERIFIED | Secret-field rejection, checksum-pinned migrations, owner-only grants/revokes, access-change audit, Bandit clean, pip-audit clean with one documented temporary upstream Pillow advisory exception; read-attempt audit, retention and full threat review pending |
-| P1-B-07 Acceptance/integration | IN PROGRESS | Full CI and runtime revocation test passed: 486 passed / 4 skipped at code commit `1db52aa08d31326efe7dc897ec27906ac7cfb2f6`; final docs-head check, draft PR review and acceptance report pending |
+| P1-B-07 Acceptance/integration | CODE/CI COMPLETE; OPERATIONAL ACCEPTANCE PENDING | PR #35 is Draft; head `c844eed702d824a6db51e16d342b53486368e3ef`; two PR-head workflows each passed 130 focused tests, 494 full-suite tests, compilation and security checks; live host/worker/backup gates remain |
 
 ## Non-negotiable constraints
 
@@ -96,3 +96,7 @@ Deliver a professional memory subsystem for all ten newsroom agents that preserv
 
 - Added `scripts/backup_memory.py` for owner-scheduled local snapshot creation and additive restore. Snapshot export now uses one consistent read transaction; backup files are written atomically with owner-only POSIX permissions and the local backup folder is git-ignored. The OS schedule itself is not installed.
 - Security CI run `51403396783`: Bandit passed; pip-audit passed with only the documented temporary ignore for `GHSA-rr9w-vmjp-9cg9`. Pillow 13.0.0 remains the latest published release on 2026-12-23; upstream 13.1.0 is scheduled for 2027-01-02 and contains the fix. The app has no direct ImageMath call; CI enforces that no direct call is introduced. Remove the exception once the fixed release is available.
+
+- P1-B pull request opened as Draft: [PR #35](https://github.com/docinfo00001-ui/Planet-Today/pull/35), base `feat/agent-memory-skill-foundation`, head `c844eed702d824a6db51e16d342b53486368e3ef`.
+- Final PR-head push run `51403594930` and pull-request run `51403654337` both passed: 130 focused memory tests, 494 full regression tests, Python compilation, PostgreSQL 16 integration, Bandit and pip-audit (with the one documented temporary Pillow advisory exception).
+- P1-B code/CI acceptance is verified. Do not mark the full workstream Complete until the production PostgreSQL bootstrap, production worker integration, owner-scheduled backup, off-device/restore drills and remaining security/retention gates are verified.
