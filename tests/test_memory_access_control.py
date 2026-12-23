@@ -331,3 +331,29 @@ def test_get_agent_memory_uses_audited_private_read_path():
     assert {event["reason"] for event in events} == {
         "PRIVATE_OWNER", "PRIVATE_NAMESPACE_MISMATCH"
     }
+
+
+def test_shared_memory_storage_failure_is_recorded_as_read_error(monkeypatch):
+    connection = sqlite3.connect(":memory:")
+    connection.row_factory = sqlite3.Row
+    store = MemoryStore(connection)
+    store.grant_read(
+        scope="TEAM", requester_role="scriptwriter", granted_by="owner"
+    )
+
+    def fail_list(*args, **kwargs):
+        raise sqlite3.OperationalError("simulated storage failure")
+
+    monkeypatch.setattr(store, "_list", fail_list)
+    with pytest.raises(sqlite3.OperationalError, match="simulated storage failure"):
+        store.read_authorized(
+            scope="TEAM", requester_agent_id="scriptwriter",
+            requester_role="scriptwriter",
+        )
+
+    event = connection.execute(
+        "SELECT outcome,reason,record_count FROM memory_read_audit"
+    ).fetchone()
+    assert event["outcome"] == "ERROR"
+    assert event["reason"] == "STORAGE_ERROR"
+    assert event["record_count"] == 0
