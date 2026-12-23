@@ -2,7 +2,7 @@
 
 **Working branch:** `feat/p1b-professional-memory-system`  
 **Baseline:** `feat/agent-memory-skill-foundation` at `d214c0139c7d2dcafb46e7876a2261792dc692a1`  
-**Status:** IN PROGRESS — kickoff and implementation sequencing recorded; engineering changes and acceptance remain pending.  
+**Status:** IN PROGRESS — memory backend and worker integration implemented on the feature branch; latest-head CI and operational acceptance remain pending.  
 **Rule:** Extend the existing four-scope memory implementation. Do not rewrite it or claim production readiness from documentation or isolated unit tests.
 
 ## Objective
@@ -64,7 +64,7 @@ Deliver a professional memory subsystem for all ten newsroom agents that preserv
 | P1-B-04 Synchronization | FOUNDATION IMPLEMENTED; CI VERIFIED | PostgreSQL cross-connection visibility, advisory-locked concurrent initialization and concurrent append tests; operational multi-host/network soak and recovery still pending |
 | P1-B-05 Backup/restore | IMPLEMENTED; SCHEDULING/DRILLS PENDING | Consistent snapshot export, atomic owner-only local backup files, restore CLI, SQLite reopen persistence, PostgreSQL restore/idempotency, audit-history restore, checksum validation and legacy v1 compatibility; OS schedule/off-device backup/drills not installed |
 | P1-B-06 Security/reliability | PARTIAL; STATIC SCANS VERIFIED | Secret-field rejection, checksum-pinned migrations, owner-only grants/revokes, access-change audit, Bandit clean, pip-audit clean with one documented temporary upstream Pillow advisory exception; read-attempt audit, retention and full threat review pending |
-| P1-B-07 Acceptance/integration | CODE/CI COMPLETE; OPERATIONAL ACCEPTANCE PENDING | PR #35 is Draft; head `c844eed702d824a6db51e16d342b53486368e3ef`; two PR-head workflows each passed 130 focused tests, 494 full-suite tests, compilation and security checks; live host/worker/backup gates remain |
+| P1-B-07 Acceptance/integration | WORKER INTEGRATION IMPLEMENTED; LATEST CI PENDING | PR #35 is Draft; prior memory-only gate passed 130 focused tests and 494 full-suite tests; new production-worker tests and exact-head full regression are running; live host/worker/backup gates remain |
 
 ## Non-negotiable constraints
 
