@@ -213,15 +213,23 @@ def build_worker(database_path: str | Path, worker_id: str | None = None, *,
             raise TypeError("agent.execute input must be a JSON object")
 
         connection = connect_database(database_path)
+        memory_connection = None
         try:
             initialize_database(connection)
             register_default_agents(Supervisor(connection))
             catalog = LibraryCatalog(connection)
             broker = CapabilityBroker(connection, catalog, trusted_agent_tools)
+            memory_url = os.environ.get("PLANET_TODAY_MEMORY_DATABASE_URL", "").strip()
+            if memory_url:
+                if memory_url in {":memory:", "file::memory:"}:
+                    raise ValueError("Configured memory database must be durable")
+                from planet_today.memory_store import connect_memory_store
+                memory_connection = connect_memory_store(memory_url).connection
             executor = AgentExecutor(
                 connection, trusted_agent_tools,
                 model_call=agent_model_call,
                 capability_broker=broker,
+                memory_connection=memory_connection,
             )
             result = executor.execute(agent_id.strip(), input_payload)
             return {
@@ -230,6 +238,8 @@ def build_worker(database_path: str | Path, worker_id: str | None = None, *,
                 "owner_approval_required": True,
             }
         finally:
+            if memory_connection is not None:
+                memory_connection.close()
             connection.close()
 
     def collect_reviewed_feed(payload: dict) -> dict:
