@@ -93,3 +93,15 @@ def test_postgres_memory_is_visible_to_concurrent_connections():
         writer.connection.commit()
         writer.connection.close()
         reader.connection.close()
+
+
+def test_postgres_schema_initialization_is_safe_for_parallel_workers():
+    from concurrent.futures import ThreadPoolExecutor
+
+    def initialize_worker(_):
+        store = connect_memory_store(DSN)
+        store.connection.close()
+        return True
+
+    with ThreadPoolExecutor(max_workers=4) as executor:
+        assert all(executor.map(initialize_worker, range(4)))
