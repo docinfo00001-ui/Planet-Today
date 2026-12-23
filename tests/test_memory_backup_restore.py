@@ -252,3 +252,35 @@ def test_memory_backup_cli_creates_verified_snapshot_from_postgres_when_availabl
     snapshots = list(tmp_path.glob("planet-today-memory-*.json"))
     assert len(snapshots) == 1
     assert verify_recent_memory_backup(tmp_path, max_age_seconds=60) is True
+
+
+def test_memory_backup_cli_prunes_old_snapshots_after_successful_backup(tmp_path):
+    import os
+    import time
+    from scripts.backup_memory import main
+
+    database_path = tmp_path / "memory.sqlite3"
+    source = sqlite3.connect(database_path)
+    source.row_factory = sqlite3.Row
+    store = MemoryStore(source)
+    store.put(
+        scope="TEAM", payload={"rotation": "test"},
+        provenance={"source": "test"}, created_by="owner",
+    )
+    snapshot = store.export_snapshot()
+    backup_dir = tmp_path / "backups"
+    backup_dir.mkdir()
+    for index in range(3):
+        old_path = backup_dir / f"planet-today-memory-old-{index}.json"
+        old_path.write_text(snapshot, encoding="utf-8")
+        os.utime(old_path, (time.time() - (index + 10) * 86400,) * 2)
+    source.close()
+
+    assert main([
+        "--database", str(database_path), "--output-dir", str(backup_dir),
+        "--keep", "2",
+    ]) == 0
+
+    remaining = list(backup_dir.glob("planet-today-memory-*.json"))
+    assert len(remaining) == 2
+    assert any("old-0" not in item.name for item in remaining)
