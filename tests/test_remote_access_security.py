@@ -40,7 +40,7 @@ def test_remote_access_documentation_defers_device_acceptance():
 def test_windows_setup_has_safe_private_environment_initialization():
     script = (ROOT / "scripts/windows_remote_setup.ps1").read_text(encoding="utf-8")
     assert "InitializeEnvironment" in script
-    assert "Read-Host \"Create the private dashboard password" in script
+    assert 'Read-Host -AsSecureString -Prompt "Create the private dashboard password (20+ URL-safe characters)"' in script
     assert "-AsSecureString" in script
     assert "SecureStringToBSTR" in script
     assert "SetAccessRuleProtection" in script
