@@ -54,7 +54,9 @@ function Test-LoopbackBinding {
     if (-not $source.Contains('"127.0.0.1:8501:8501"')) {
         throw "Expected loopback-only dashboard binding in docker-compose.yml; refusing setup."
     }
-    if ($source.Contains('"0.0.0.0:8501:8501"') -or $source.Contains('"8501:8501"')) {
+    if ($source.Contains('"0.0.0.0:8501:8501"') -or
+        $source.Contains('"8501:8501"') -or
+        $source.Contains('"[::]:8501:8501"')) {
         throw "Public or wildcard dashboard binding detected; refusing setup."
     }
     & docker compose -f $composeFile config --quiet
