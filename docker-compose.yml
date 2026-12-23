@@ -115,7 +115,11 @@ services:
     volumes:
       - newsroom_data:/data
       - newsroom_backups:/backups
-      - ${PLANET_TODAY_OFFSITE_BACKUP_DIR:-./offsite-staging}:/offsite
+      - type: bind
+        source: ${PLANET_TODAY_OFFSITE_BACKUP_DIR:-./offsite-staging}
+        target: /offsite
+        bind:
+          create_host_path: true
     security_opt:
       - no-new-privileges:true
     read_only: true
