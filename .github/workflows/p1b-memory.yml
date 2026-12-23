@@ -9,6 +9,11 @@ on:
       - integration/production-readiness-all-stages
       - feat/agent-memory-skill-foundation
 
+# Keep only the newest acceptance run for each branch/PR ref.
+concurrency:
+  group: p1b-memory-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
