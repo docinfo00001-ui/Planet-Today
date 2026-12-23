@@ -59,12 +59,12 @@ Deliver a professional memory subsystem for all ten newsroom agents that preserv
 | Work item | Status | Evidence required next |
 |---|---|---|
 | P1-B-01 Architecture/contracts | COMPLETE (source inventory + contract documented) | Existing API, schema, migration, callers and focused tests inspected; four scopes and additive SQLite compatibility retained |
-| P1-B-02 PostgreSQL | NOT STARTED | Adapter, migrations and PostgreSQL integration evidence |
-| P1-B-03 Isolation | IMPLEMENTED; TEST VERIFICATION PENDING | Owner-only shared grant revocation API and tests added; ten-agent identity matrix still required |
-| P1-B-04 Synchronization | NOT STARTED | Multi-connection consistency/conflict tests |
-| P1-B-05 Backup/restore | BASELINE EXISTS; DRILLS PENDING | Clean-target restore and corruption/recovery tests |
-| P1-B-06 Security/reliability | NOT STARTED | Threat-focused tests and audit evidence |
-| P1-B-07 Acceptance/integration | NOT STARTED | Full green CI and evidence report |
+| P1-B-02 PostgreSQL | IMPLEMENTED; INTEGRATION CI VERIFIED | PostgreSQL adapter, checksum migrations, advisory-locked initialization, psycopg driver, and separate AgentExecutor memory connection; production DSN bootstrap/operations acceptance remains |
+| P1-B-03 Isolation | IMPLEMENTED; CI VERIFIED | Ten-agent private-memory isolation matrix, owner-only shared grants/revocation, access audit, private recall/write and owner-granted TEAM/TIMELINE context in AgentExecutor; final runtime revocation test pending |
+| P1-B-04 Synchronization | FOUNDATION IMPLEMENTED; CI VERIFIED | PostgreSQL cross-connection visibility, advisory-locked concurrent initialization and concurrent append tests; operational multi-host/network soak and recovery still pending |
+| P1-B-05 Backup/restore | IMPLEMENTED; CI VERIFIED | SQLite reopen persistence, PostgreSQL snapshot restore/idempotency, audit-history restore, checksum validation and legacy v1 compatibility; automated scheduled/off-device backup and disaster-recovery drills pending |
+| P1-B-06 Security/reliability | PARTIAL; CI VERIFIED | Secret-shaped data rejection, checksum-pinned v1/v2 migrations, owner-only grants/revokes and access-change audit; broader threat review, retention controls and operational audit review pending |
+| P1-B-07 Acceptance/integration | IN PROGRESS | Latest verified full CI: 486 passed / 4 skipped at `bdb30d873acb0d5509c40879e5e3671c58812502`; final head checks, runtime revocation test, PR review and acceptance report pending |
 
 ## Non-negotiable constraints
 
@@ -81,3 +81,13 @@ Deliver a professional memory subsystem for all ten newsroom agents that preserv
 - Added `.github/workflows/p1b-memory.yml` to run focused memory tests, full pytest regression and Python compilation on the P1-B branch.
 - The repository's existing `tests.yml` does not trigger on this feature branch, so the dedicated workflow was added.
 - Local execution is not yet verified: the available container could not resolve github.com for cloning, and GitHub Actions has not yet reported a run. Do not mark P1-B-03 complete until the focused and full suites pass.
+
+## Engineering log — 2026-12-23 (continued)
+
+- PostgreSQL shared-memory adapter is integrated into `AgentExecutor` through an optional dedicated `memory_connection`, so newsroom task state can remain local SQLite while memory uses shared PostgreSQL.
+- Agent runtime now recalls the last ten records from its own private namespace and appends completion/failure metadata to that namespace. Recalled memory is explicitly treated as untrusted context, not instructions.
+- Agent runtime reads TEAM and TIMELINE only when the owner has granted that agent's canonical role ID. Shared grant revocation is checked on each execution, so a revoked role no longer receives the shared context.
+- Snapshot format v2 contains records, grants and shared-access audit events; restore accepts legacy v1 snapshots, validates v2 audit metadata, and uses portable conflict handling for SQLite and PostgreSQL.
+- Added operational guidance at `docs/MEMORY_STORAGE_OPERATIONS.md`.
+- CI run `51401736948` on commit `bdb30d873acb0d5509c40879e5e3671c58812502`: focused memory tests passed (123); full project regression passed (486 passed, 4 skipped); Python compilation passed. The run includes PostgreSQL 16 service integration.
+- Remaining limits: no production PostgreSQL DSN has been configured or verified; no scheduled/off-device backup, encryption-at-rest, retention scheduler, disaster-recovery drill, multi-host soak, or live worker integration test has been accepted. The existing runtime worker does not yet construct `AgentExecutor`; this branch proves the memory-aware AgentExecutor path, not end-to-end newsroom-worker activation.
