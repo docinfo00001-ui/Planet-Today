@@ -171,3 +171,49 @@ def test_postgres_snapshot_restore_restores_records_and_grants():
         )
         store.connection.commit()
         store.connection.close()
+
+
+def test_agent_executor_can_store_workflow_memory_in_postgres():
+    import json
+    import sqlite3
+
+    from planet_today.agent_catalog import register_default_agents
+    from planet_today.agent_runtime import AgentExecutor, ToolRegistry
+    from planet_today.database import connect_database
+    from planet_today.memory_store import MemoryStore
+    from planet_today.supervisor import Supervisor
+
+    core_connection = connect_database(":memory:")
+    supervisor = Supervisor(core_connection)
+    register_default_agents(supervisor)
+    postgres_connection = connect_memory_store(DSN).connection
+    executor = AgentExecutor(
+        core_connection, ToolRegistry(),
+        model_call=lambda prompt: json.dumps({
+            "sources": ["source-1"], "claim_evidence_map": [],
+            "uncertainties": ["needs review"],
+        }),
+        memory_connection=postgres_connection,
+    )
+    try:
+        result = executor.execute("news_research", {"story_question": "Test"})
+        memory = MemoryStore(postgres_connection)
+        workflow = memory.list_scope(
+            actor="owner", scope="WORKFLOW", owner_id=result["run_id"]
+        )
+        assert workflow[-1]["payload"]["status"] == "COMPLETED"
+        assert core_connection.execute(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='memory_records'"
+        ).fetchone()[0] == 0
+        postgres_connection.execute(
+            "DELETE FROM memory_records WHERE scope=? AND namespace=?",
+            ("WORKFLOW", f"workflow:{result['run_id']}"),
+        )
+        postgres_connection.execute(
+            "DELETE FROM memory_records WHERE scope='TIMELINE' AND payload_json LIKE ?",
+            (f"%{result['run_id']}%",),
+        )
+        postgres_connection.commit()
+    finally:
+        postgres_connection.close()
+        core_connection.close()
