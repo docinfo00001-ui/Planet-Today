@@ -68,4 +68,5 @@ jobs:
       - name: Scan memory implementation for common Python security issues
         run: bandit -q -r src/planet_today/memory_store.py src/planet_today/agent_runtime.py scripts/backup_memory.py
       - name: Audit declared runtime dependencies
-        run: pip-audit -r requirements.txt
+        # Pillow's upstream fix is committed but 13.1.0 is not yet released; see docs/MEMORY_STORAGE_OPERATIONS.md.
+        run: pip-audit -r requirements.txt --ignore-vuln GHSA-rr9w-vmjp-9cg9
