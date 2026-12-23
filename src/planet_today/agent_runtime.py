@@ -304,7 +304,10 @@ class AgentExecutor:
                                          "error_type": type(exc).__name__},
                                 provenance=provenance, created_by="agent-runtime",
                                 trust_status="SYSTEM")
-            except Exception:
-                # Preserve the original execution failure; run status remains durable.
-                pass
+            except Exception as memory_error:
+                # Preserve the original execution failure and attach only the secondary error type.
+                exc.add_note(
+                    "Failure memory persistence also failed: "
+                    f"{type(memory_error).__name__}"
+                )
             raise
