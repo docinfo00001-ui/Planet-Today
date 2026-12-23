@@ -101,3 +101,7 @@ jobs:
         run: python -m pytest -q tests/test_memory_backup_restore.py -k "recent_memory_backup_verifier or memory_backup_cli_prunes_old_snapshots_after_successful_backup or memory_backup_cli_never_prunes_previous_snapshots_before_new_backup_verifies"
       - name: Verify owner-disabled agent policy remains durable
         run: python -m pytest -q tests/test_agent_runtime.py -k default_agent_registration_preserves_owner_disabled_state
+      - name: Verify memory read-attempt audit and migration v3
+        run: >-
+          python -m pytest -q tests/test_memory_access_control.py tests/test_memory_migrations.py
+          -k "read_attempts or cross_namespace_denial or admin_scope_listing or read_audit_migration"
