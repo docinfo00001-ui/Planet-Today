@@ -47,12 +47,13 @@ class AgentExecutor:
 
     def __init__(self, connection: sqlite3.Connection, tools: ToolRegistry,
                  model_call: Callable[[str], str] | None = None,
-                 max_tool_calls: int = 5, capability_broker=None):
+                 max_tool_calls: int = 5, capability_broker=None,
+                 memory_connection=None):
         if max_tool_calls < 1 or max_tool_calls > 10:
             raise ValueError("max_tool_calls must be between 1 and 10")
         self.connection = connection
         self.tools = tools
-        self.memory = MemoryStore(connection)
+        # Memory may use a dedicated PostgreSQL connection while newsroom state remains local SQLite.\n        self.memory = MemoryStore(memory_connection if memory_connection is not None else connection)
         self.model_call = model_call or call_configured_model
         self.max_tool_calls = max_tool_calls
         self.capability_broker = capability_broker
