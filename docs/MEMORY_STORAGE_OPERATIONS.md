@@ -92,3 +92,10 @@ The dedicated `.github/workflows/p1b-memory.yml` workflow runs focused memory te
 - For a PostgreSQL memory DSN, the sidecar needs private network access and the same DSN in its protected host environment. The sidecar does not provision PostgreSQL or off-site replication.
 
 - The sidecar invokes `scripts/backup_memory.py --keep 14`, so it retains the newest 14 daily memory snapshots and prunes older local snapshots only after the newly written snapshot passes full restore-integrity verification.
+
+
+## Worker startup validation
+
+- When `PLANET_TODAY_MEMORY_DATABASE_URL` is set, the runtime worker validates that the configured durable store can be opened, applies its memory schema migrations, executes `SELECT 1`, and closes the validation connection before entering the work loop.
+- A failed connection or migration fails worker startup rather than waiting for the first agent task. The DSN is never printed by the validation helper.
+- This check proves connection/bootstrap at process start only; it does not prove long-term network availability, multi-host queue semantics, encryption-at-rest, or a real owner-PC deployment.
