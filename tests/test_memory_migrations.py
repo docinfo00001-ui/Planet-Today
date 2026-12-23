@@ -76,3 +76,35 @@ def test_memory_schema_rejects_modified_access_audit_migration_checksum():
     with pytest.raises(RuntimeError, match="v2"):
         initialize_memory_schema(connection)
     connection.close()
+
+
+def test_memory_schema_records_read_attempt_audit_migration_v3():
+    connection = connect_database()
+    initialize_memory_schema(connection)
+    migration = connection.execute(
+        "SELECT migration_name,checksum FROM memory_schema_migrations "
+        "WHERE component='planet_today_memory' AND version=3"
+    ).fetchone()
+    assert migration["migration_name"] == "memory_read_attempt_audit"
+    assert len(migration["checksum"]) == 64
+    assert "memory_read_audit" in {
+        row["name"] for row in connection.execute(
+            "SELECT name FROM sqlite_master WHERE type='table'"
+        ).fetchall()
+    }
+    connection.close()
+
+
+def test_memory_schema_rejects_modified_read_audit_migration_checksum():
+    connection = connect_database()
+    initialize_memory_schema(connection)
+    connection.execute(
+        "UPDATE memory_schema_migrations SET checksum=? "
+        "WHERE component='planet_today_memory' AND version=3",
+        ("0" * 64,),
+    )
+    connection.commit()
+
+    with pytest.raises(RuntimeError, match="v3"):
+        initialize_memory_schema(connection)
+    connection.close()
