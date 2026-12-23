@@ -196,7 +196,9 @@ def test_worker_generates_unapproved_bilingual_script_draft_after_selection(tmp_
     )
     monkeypatch.setenv("PLANET_TODAY_LLM_API_KEY", "test-key")
 
+    prompts = []
     def fake_model(prompt):
+        prompts.append(prompt)
         if "research analyst" in prompt.lower():
             return json.dumps({
                 "summary": "A public institution issued a statement.",
@@ -228,6 +230,13 @@ def test_worker_generates_unapproved_bilingual_script_draft_after_selection(tmp_
     assert script["human_review_required"] is True
     assert script["publication_status"] == "NOT_PUBLISHED"
     assert "parity_review" not in script
+    assert any("private_agent_memory" in prompt for prompt in prompts)
+    from planet_today.memory_store import MemoryStore
+    writer_memory = MemoryStore(db).get_agent_memory(
+        agent_id="scriptwriter", requester_agent_id="scriptwriter"
+    )
+    assert any(record["payload"].get("event") == "AGENT_EXECUTION_COMPLETED"
+               for record in writer_memory)
 
 
 def test_script_scheduler_blocks_briefs_without_supported_fact_checks(tmp_path, monkeypatch):
