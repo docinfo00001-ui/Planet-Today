@@ -75,7 +75,10 @@ def test_retention_preview_preserves_superseded_history_and_audit_rows():
             scopes=["WORKFLOW"],
         )
 
-        assert preview == []
+        assert preview == [
+            {"scope": "WORKFLOW", "trust_status": "UNVERIFIED", "candidate_count": 1}
+        ]
+        # The superseded prior version is retained; only the current leaf is a preview candidate.
         assert connection.execute("SELECT COUNT(*) FROM memory_records").fetchone()[0] == 2
         assert connection.execute("SELECT COUNT(*) FROM memory_read_audit").fetchone()[0] == 0
     finally:
