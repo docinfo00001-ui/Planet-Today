@@ -315,3 +315,41 @@ def test_memory_backup_cli_never_prunes_previous_snapshots_before_new_backup_ver
 
     assert previous.exists()
     assert len(list(backup_dir.glob("planet-today-memory-*.json"))) == 2
+
+
+def test_snapshot_v3_round_trips_memory_read_attempt_audit():
+    source = sqlite3.connect(":memory:")
+    source.row_factory = sqlite3.Row
+    source_store = MemoryStore(source)
+    source_store.put(
+        scope="TEAM", payload={"policy": "audited"},
+        provenance={"source": "owner"}, created_by="owner",
+    )
+    with pytest.raises(PermissionError):
+        source_store.read_authorized(
+            scope="TEAM", requester_agent_id="scriptwriter",
+            requester_role="scriptwriter",
+        )
+    source_store.grant_read(
+        scope="TEAM", requester_role="scriptwriter", granted_by="owner"
+    )
+    source_store.read_authorized(
+        scope="TEAM", requester_agent_id="scriptwriter",
+        requester_role="scriptwriter",
+    )
+    snapshot = source_store.export_snapshot()
+    document = json.loads(snapshot)
+    assert document["format_version"] == 3
+    assert len(document["read_audit"]) == 2
+
+    target = sqlite3.connect(":memory:")
+    target.row_factory = sqlite3.Row
+    restored = MemoryStore(target)
+    assert restored.restore_snapshot(snapshot) == 1
+    rows = target.execute(
+        "SELECT outcome,reason FROM memory_read_audit ORDER BY occurred_at,event_id"
+    ).fetchall()
+    assert [row["outcome"] for row in rows] == ["DENIED", "ALLOWED"]
+    assert [row["reason"] for row in rows] == ["NO_OWNER_GRANT", "OWNER_GRANT"]
+    source.close()
+    target.close()
