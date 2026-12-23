@@ -154,7 +154,7 @@ Implemented on the P1-B branch:
 
 Verified CI evidence (P1-B branch):
 - Commit `bdb30d873acb0d5509c40879e5e3671c58812502`: focused memory tests 123 passed; full suite 486 passed, 4 skipped; Python compilation passed, using an ephemeral PostgreSQL 16 service.
-- Later CI runs are validating shared-memory revocation at the AgentExecutor prompt boundary and the final branch head. Update this register after those checks finish.
+- GitHub Actions run `51401761480` on code commit `1db52aa08d31326efe7dc897ec27906ac7cfb2f6` also passed: focused memory tests 123 passed; full suite 486 passed, 4 skipped; compilation passed. This includes runtime verification that owner revocation removes TEAM context on the next agent execution. Documentation-only commits followed; final branch-head CI remains a separate check.
 
 Still incomplete / not accepted:
 - P1-B branch is not merged; no production PostgreSQL DSN has been configured or verified.
