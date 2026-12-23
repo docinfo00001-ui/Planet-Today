@@ -540,7 +540,8 @@ def test_production_worker_executes_canonical_agent_with_persistent_private_memo
     from scripts.runtime_worker import build_worker
 
     path = tmp_path / "memory-aware-production-worker.sqlite3"
-    _database(path)
+    db = _database(path)
+    db.close()
     store = RuntimeTaskStore(path)
     observed_memory = []
 
