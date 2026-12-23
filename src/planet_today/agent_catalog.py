@@ -147,7 +147,11 @@ def register_default_agents(supervisor) -> tuple[AgentDefinition, ...]:
             existing = supervisor.registry.get(definition.agent_id)
         except KeyError:
             existing = None
-        if existing is not None and existing != definition:
+        # Owner-controlled enabled state is operational policy, not role drift.
+        # Canonical identity is the immutable name/role pair; never auto-reenable an agent.
+        if existing is not None and (
+            existing.name != definition.name or existing.role != definition.role
+        ):
             raise ValueError(
                 f"Registered agent differs from canonical role: {definition.agent_id}"
             )
