@@ -92,4 +92,4 @@ jobs:
       - name: Verify production worker agent-memory integration
         run: >-
           python -m pytest -q tests/test_runtime_worker.py
-          -k "production_worker_executes_canonical_agent_with_persistent_private_memory or production_worker_agent_task_fails_closed_for_unknown_agents or production_worker_uses_configured_separate_durable_memory_database or production_worker_rejects_ephemeral_configured_memory_database"
+          -k "production_worker_executes_canonical_agent_with_persistent_private_memory or production_worker_agent_task_fails_closed_for_unknown_agents or production_worker_uses_configured_separate_durable_memory_database or production_worker_rejects_ephemeral_configured_memory_database or production_worker_routes_agent_memory_to_postgres_when_configured"
