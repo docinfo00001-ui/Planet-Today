@@ -210,6 +210,28 @@ class MemoryStore:
         )
         self.connection.commit()
 
+    def revoke_read(
+        self, *, scope: str, requester_role: str, revoked_by: str,
+        owner_id: str | None = None,
+    ) -> bool:
+        """Revoke a shared-scope role grant; return False when no grant existed."""
+        if scope == "AGENT":
+            raise PermissionError("Private agent memory cannot be revoked through shared grants")
+        if scope not in {"WORKFLOW", "TEAM", "TIMELINE"}:
+            raise ValueError(f"Unsupported shared scope: {scope}")
+        if revoked_by != "owner":
+            raise PermissionError("Only the newsroom owner may revoke shared memory access")
+        if not isinstance(requester_role, str) or not requester_role.strip():
+            raise ValueError("requester_role is required")
+        namespace = self.namespace_for(scope, owner_id)
+        cursor = self.connection.execute(
+            """DELETE FROM memory_read_grants
+               WHERE scope=? AND namespace=? AND requester_role=?""",
+            (scope, namespace, requester_role),
+        )
+        self.connection.commit()
+        return cursor.rowcount > 0
+
     def read_authorized(
         self, *, scope: str, requester_agent_id: str,
         requester_role: str, owner_id: str | None = None,
