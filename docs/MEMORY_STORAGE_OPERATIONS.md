@@ -125,3 +125,24 @@ python scripts/inspect_memory_retention.py \
 - The preview reports aggregate candidate counts by memory scope and trust status; it never prints payloads.
 - Only old `UNVERIFIED` leaf records are candidates. Owner-approved records and superseded history are preserved.
 - The command is `DRY_RUN_ONLY`: it deletes zero records and zero audit events. No automatic purge or retention window is enabled. Any deletion requires a separate owner-approved, export-backed workflow with restore validation.
+
+
+## Signed audit export (tamper-evident off-host evidence)
+
+- `scripts/export_memory_audit.py` exports only the `memory_access_audit` and `memory_read_audit` metadata tables. It never exports memory payloads, grants, or credentials.
+- The export is canonicalized and authenticated with HMAC-SHA256. The signing key must be at least 32 random bytes, supplied as hexadecimal through `PLANET_TODAY_AUDIT_SIGNING_KEY_HEX`. Keep this key in a protected OS secret store, separately from the database and backup directory. Never commit it or place it in memory records.
+- Export from an existing database:
+  ```bash
+  export PLANET_TODAY_AUDIT_SIGNING_KEY_HEX="<64-or-more-hex-characters>"
+  python scripts/export_memory_audit.py \\
+    --database "/data/planet_today.sqlite3" \\
+    --output "/secure/audit-export/memory-audit.json"
+  ```
+- Verify an exported bundle on a separate trusted machine using the same protected key:
+  ```bash
+  PLANET_TODAY_AUDIT_SIGNING_KEY_HEX="<same-key>" \\
+    python scripts/export_memory_audit.py --verify "/secure/audit-export/memory-audit.json"
+  ```
+- The exporter creates the destination atomically and applies owner-only POSIX file permissions where supported. Keep the signing key outside the database host; copy the signed bundle to an independently controlled offline or approved storage destination. No cloud upload, account connection, or paid service is performed by this code.
+- HMAC detects modification when the verification key remains protected. It does not protect against an attacker who can obtain the signing key, and a bundle is not independently verifiable without that key. Rotate the key by securely archiving the old verification key with its exports and using a new key for subsequent exports.
+- This feature is repository engineering only until exact-head CI passes and the owner performs an operational export/verification drill. It does not make the existing local backup sidecar off-site or encrypted.
