@@ -586,7 +586,7 @@ def test_production_worker_executes_canonical_agent_with_persistent_private_memo
             agent_id="news_research", requester_agent_id="news_research"
         )
         assert len(private_records) >= 2
-        assert all(item["namespace"] == "news_research" for item in private_records)
+        assert all(item["namespace"] == "agent:news_research" for item in private_records)
     finally:
         db.close()
 
