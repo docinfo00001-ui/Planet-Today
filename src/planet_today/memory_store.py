@@ -135,22 +135,43 @@ def initialize_memory_schema(connection: Any) -> None:
     if dialect == "postgresql":
         # Serialize first-time initialization so parallel workers cannot race the ledger.
         connection.execute("SELECT pg_advisory_xact_lock(?)", (731904221,))
-    checksum = hashlib.sha256(schema_sql.encode("utf-8")).hexdigest()
-    existing = connection.execute(
-        "SELECT checksum FROM memory_schema_migrations "
-        "WHERE component='planet_today_memory' AND version=1"
-    ).fetchone()
-    if existing and existing["checksum"] != checksum:
-        raise RuntimeError("Memory migration checksum mismatch: planet_today_memory v1")
-    connection.executescript(schema_sql)
-    if existing is None:
-        connection.execute(
-            """INSERT INTO memory_schema_migrations
-               (component,version,migration_name,checksum,applied_at)
-               VALUES ('planet_today_memory',1,'four_scope_memory_baseline',?,?)""",
-            (checksum, _utc_now()),
-        )
-    connection.commit()
+    audit_sql = """
+    CREATE TABLE IF NOT EXISTS memory_access_audit (
+        event_id TEXT PRIMARY KEY,
+        action TEXT NOT NULL CHECK (action IN ('GRANT','REVOKE')),
+        actor TEXT NOT NULL,
+        scope TEXT NOT NULL CHECK (scope IN ('WORKFLOW','TEAM','TIMELINE')),
+        namespace TEXT NOT NULL,
+        requester_role TEXT NOT NULL,
+        occurred_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_memory_access_audit_scope_time
+      ON memory_access_audit(scope, namespace, occurred_at);
+    """
+    migrations = (
+        (1, "four_scope_memory_baseline", schema_sql),
+        (2, "shared_memory_access_audit", audit_sql),
+    )
+    for version, name, migration_sql in migrations:
+        checksum = hashlib.sha256(migration_sql.encode("utf-8")).hexdigest()
+        existing = connection.execute(
+            "SELECT checksum FROM memory_schema_migrations "
+            "WHERE component='planet_today_memory' AND version=?",
+            (version,),
+        ).fetchone()
+        if existing and existing["checksum"] != checksum:
+            raise RuntimeError(
+                f"Memory migration checksum mismatch: planet_today_memory v{version}"
+            )
+        connection.executescript(migration_sql)
+        if existing is None:
+            connection.execute(
+                """INSERT INTO memory_schema_migrations
+                   (component,version,migration_name,checksum,applied_at)
+                   VALUES ('planet_today_memory',?,?,?,?)""",
+                (version, name, checksum, _utc_now()),
+            )
+        connection.commit()
 
 
 class MemoryStore:
@@ -258,6 +279,13 @@ class MemoryStore:
                  granted_by=excluded.granted_by, granted_at=excluded.granted_at""",
             (scope, namespace, requester_role, granted_by, _utc_now()),
         )
+        self.connection.execute(
+            """INSERT INTO memory_access_audit
+               (event_id,action,actor,scope,namespace,requester_role,occurred_at)
+               VALUES (?,?,?,?,?,?,?)""",
+            (str(uuid.uuid4()), "GRANT", "owner", scope, namespace,
+             requester_role, _utc_now()),
+        )
         self.connection.commit()
 
     def revoke_read(
@@ -279,6 +307,14 @@ class MemoryStore:
                WHERE scope=? AND namespace=? AND requester_role=?""",
             (scope, namespace, requester_role),
         )
+        if cursor.rowcount > 0:
+            self.connection.execute(
+                """INSERT INTO memory_access_audit
+                   (event_id,action,actor,scope,namespace,requester_role,occurred_at)
+                   VALUES (?,?,?,?,?,?,?)""",
+                (str(uuid.uuid4()), "REVOKE", "owner", scope, namespace,
+                 requester_role, _utc_now()),
+            )
         self.connection.commit()
         return cursor.rowcount > 0
 
@@ -329,7 +365,10 @@ class MemoryStore:
         grants = [dict(row) for row in self.connection.execute(
             "SELECT * FROM memory_read_grants ORDER BY scope,namespace,requester_role"
         ).fetchall()]
-        payload = {"format_version": 1, "records": records, "grants": grants}
+        audit = [dict(row) for row in self.connection.execute(
+            "SELECT * FROM memory_access_audit ORDER BY event_id"
+        ).fetchall()]
+        payload = {"format_version": 2, "records": records, "grants": grants, "audit": audit}
         canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
         payload["checksum"] = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
         return json.dumps(payload, ensure_ascii=False, sort_keys=True)
@@ -340,7 +379,7 @@ class MemoryStore:
             document = json.loads(snapshot)
         except (TypeError, json.JSONDecodeError) as exc:
             raise ValueError("Invalid memory snapshot JSON") from exc
-        if not isinstance(document, dict) or document.get("format_version") != 1:
+        if not isinstance(document, dict) or document.get("format_version") not in {1, 2}:
             raise ValueError("Unsupported memory snapshot format")
         checksum = document.get("checksum")
         payload = {key: value for key, value in document.items() if key != "checksum"}
@@ -349,8 +388,9 @@ class MemoryStore:
         if not isinstance(checksum, str) or checksum != expected:
             raise ValueError("Memory snapshot checksum mismatch")
         records, grants = payload.get("records"), payload.get("grants")
-        if not isinstance(records, list) or not isinstance(grants, list):
-            raise ValueError("Snapshot records and grants must be lists")
+        audit = payload.get("audit", [])
+        if not isinstance(records, list) or not isinstance(grants, list) or not isinstance(audit, list):
+            raise ValueError("Snapshot records, grants and audit must be lists")
         restored = 0
         self.connection.execute("BEGIN")
         try:
@@ -435,6 +475,32 @@ class MemoryStore:
                     ON CONFLICT(scope,namespace,requester_role) DO NOTHING""",
                     (grant["scope"],grant["namespace"],grant["requester_role"],
                      grant["granted_by"],grant["granted_at"]),
+                )
+            for event in audit:
+                if not isinstance(event, dict):
+                    raise ValueError("Invalid memory access audit event in snapshot")
+                if event.get("action") not in {"GRANT", "REVOKE"}:
+                    raise ValueError("Invalid memory access audit action")
+                if event.get("scope") not in {"WORKFLOW", "TEAM", "TIMELINE"}:
+                    raise ValueError("Invalid memory access audit scope")
+                if event.get("actor") != "owner":
+                    raise ValueError("Memory access audit actor must be owner")
+                expected_namespace = self.namespace_for_snapshot(
+                    event["scope"], event.get("namespace")
+                )
+                if event.get("namespace") != expected_namespace:
+                    raise ValueError("Invalid memory access audit namespace")
+                for field in ("event_id", "requester_role", "occurred_at"):
+                    if not isinstance(event.get(field), str) or not event[field].strip():
+                        raise ValueError(f"Memory access audit {field} is required")
+                self.connection.execute(
+                    """INSERT INTO memory_access_audit
+                       (event_id,action,actor,scope,namespace,requester_role,occurred_at)
+                       VALUES (?,?,?,?,?,?,?)
+                       ON CONFLICT(event_id) DO NOTHING""",
+                    (event["event_id"], event["action"], event["actor"],
+                     event["scope"], event["namespace"], event["requester_role"],
+                     event["occurred_at"]),
                 )
             self.connection.commit()
         except Exception:
