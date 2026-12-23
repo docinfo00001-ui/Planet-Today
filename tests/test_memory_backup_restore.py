@@ -133,6 +133,9 @@ def test_snapshot_file_backup_and_restore_preserves_records_grants_and_audit(tmp
     backup_path = tmp_path / "memory" / "nightly.json"
     assert original.backup_to(backup_path) == str(backup_path)
     assert backup_path.is_file()
+    import os
+    if os.name == "posix":
+        assert backup_path.stat().st_mode & 0o777 == 0o600
 
     target = sqlite3.connect(":memory:")
     target.row_factory = sqlite3.Row
