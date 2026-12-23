@@ -218,3 +218,88 @@ def test_memory_rejects_generic_secret_and_credential_field_names(secret_field):
             provenance={"test": "secret-field"}, created_by="owner",
         )
     connection.close()
+
+
+def test_shared_memory_read_attempts_are_audited_without_payload_content():
+    connection = sqlite3.connect(":memory:")
+    connection.row_factory = sqlite3.Row
+    store = MemoryStore(connection)
+    store.put(
+        scope="TEAM", payload={"private_note": "do-not-copy-into-audit"},
+        provenance={"source": "owner"}, created_by="owner",
+    )
+
+    with pytest.raises(PermissionError):
+        store.read_authorized(
+            scope="TEAM", requester_agent_id="scriptwriter",
+            requester_role="scriptwriter",
+        )
+    store.grant_read(
+        scope="TEAM", requester_role="scriptwriter", granted_by="owner"
+    )
+    store.read_authorized(
+        scope="TEAM", requester_agent_id="scriptwriter",
+        requester_role="scriptwriter",
+    )
+
+    events = connection.execute(
+        """SELECT scope,namespace,requester_agent_id,requester_role,
+                  outcome,reason,record_count
+           FROM memory_read_audit ORDER BY occurred_at,event_id"""
+    ).fetchall()
+    assert [event["outcome"] for event in events] == ["DENIED", "ALLOWED"]
+    assert events[0]["reason"] == "NO_OWNER_GRANT"
+    assert events[1]["reason"] == "OWNER_GRANT"
+    assert events[1]["record_count"] == 1
+    assert "private_note" not in str([dict(event) for event in events])
+    columns = {
+        row["name"] for row in connection.execute(
+            "PRAGMA table_info(memory_read_audit)"
+        ).fetchall()
+    }
+    assert "payload_json" not in columns
+
+
+def test_private_memory_cross_namespace_denial_is_audited():
+    connection = sqlite3.connect(":memory:")
+    connection.row_factory = sqlite3.Row
+    store = MemoryStore(connection)
+    store.put_agent_memory(
+        agent_id="news_research", created_by="news_research",
+        payload={"note": "private"}, provenance={"source": "test"},
+    )
+
+    with pytest.raises(PermissionError, match="another agent"):
+        store.read_authorized(
+            scope="AGENT", owner_id="news_research",
+            requester_agent_id="scriptwriter", requester_role="scriptwriter",
+        )
+    store.read_authorized(
+        scope="AGENT", owner_id="news_research",
+        requester_agent_id="news_research", requester_role="news_research",
+    )
+    events = connection.execute(
+        "SELECT outcome,reason FROM memory_read_audit ORDER BY occurred_at,event_id"
+    ).fetchall()
+    assert [event["outcome"] for event in events] == ["DENIED", "ALLOWED"]
+    assert events[0]["reason"] == "PRIVATE_NAMESPACE_MISMATCH"
+    assert events[1]["reason"] == "PRIVATE_OWNER"
+
+
+def test_admin_scope_listing_requires_and_audits_privileged_identity():
+    connection = sqlite3.connect(":memory:")
+    connection.row_factory = sqlite3.Row
+    store = MemoryStore(connection)
+    store.put(scope="TEAM", payload={"policy": "owner"},
+              provenance={"source": "owner"}, created_by="owner")
+
+    with pytest.raises(PermissionError):
+        store.list_scope(scope="TEAM", actor="scriptwriter")
+    store.list_scope(scope="TEAM", actor="owner")
+
+    events = connection.execute(
+        "SELECT outcome,reason FROM memory_read_audit ORDER BY occurred_at,event_id"
+    ).fetchall()
+    assert [event["outcome"] for event in events] == ["DENIED", "ALLOWED"]
+    assert events[0]["reason"] == "ADMIN_SCOPE_FORBIDDEN"
+    assert events[1]["reason"] == "ADMIN_OWNER"
