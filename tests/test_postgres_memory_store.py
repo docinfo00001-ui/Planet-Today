@@ -224,3 +224,52 @@ def test_agent_executor_can_store_workflow_memory_in_postgres():
     finally:
         postgres_connection.close()
         core_connection.close()
+
+
+def test_postgres_shared_memory_preserves_parallel_worker_appends():
+    from concurrent.futures import ThreadPoolExecutor
+
+    workflow_id = f"p1b-writers-{uuid.uuid4()}"
+
+    def write_checkpoint(index):
+        store = connect_memory_store(DSN)
+        try:
+            return store.put(
+                scope="WORKFLOW", owner_id=workflow_id,
+                payload={"worker": index},
+                provenance={"test": "parallel-worker-write"},
+                created_by=f"worker-{index}",
+            )
+        finally:
+            store.connection.close()
+
+    with ThreadPoolExecutor(max_workers=4) as executor:
+        record_ids = list(executor.map(write_checkpoint, range(4)))
+
+    reader = connect_memory_store(DSN)
+    try:
+        reader.grant_read(
+            scope="WORKFLOW", owner_id=workflow_id,
+            requester_role="supervisor", granted_by="owner",
+        )
+        records = reader.read_authorized(
+            scope="WORKFLOW", owner_id=workflow_id,
+            requester_agent_id="supervisor-1", requester_role="supervisor",
+        )
+        assert {record["record_id"] for record in records} == set(record_ids)
+        assert {record["payload"]["worker"] for record in records} == {0, 1, 2, 3}
+    finally:
+        reader.connection.execute(
+            "DELETE FROM memory_records WHERE scope=? AND namespace=?",
+            ("WORKFLOW", f"workflow:{workflow_id}"),
+        )
+        reader.connection.execute(
+            "DELETE FROM memory_read_grants WHERE scope=? AND namespace=?",
+            ("WORKFLOW", f"workflow:{workflow_id}"),
+        )
+        reader.connection.execute(
+            "DELETE FROM memory_access_audit WHERE scope=? AND namespace=?",
+            ("WORKFLOW", f"workflow:{workflow_id}"),
+        )
+        reader.connection.commit()
+        reader.connection.close()
