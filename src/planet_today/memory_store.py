@@ -479,12 +479,19 @@ class MemoryStore:
                 if not provenance:
                     raise ValueError("Memory record provenance is required")
                 existing = self.connection.execute(
-                    "SELECT payload_json,provenance_json FROM memory_records WHERE record_id=?",
+                    """SELECT scope,namespace,payload_json,provenance_json,trust_status,
+                              schema_version,created_at,created_by,supersedes_id
+                       FROM memory_records WHERE record_id=?""",
                     (item["record_id"],),
                 ).fetchone()
                 if existing:
-                    if (existing["payload_json"] != item["payload_json"] or
-                        existing["provenance_json"] != item["provenance_json"]):
+                    immutable_fields = (
+                        "scope", "namespace", "payload_json", "provenance_json",
+                        "trust_status", "schema_version", "created_at", "created_by",
+                    )
+                    if any(existing[field] != item[field] for field in immutable_fields):
+                        raise ValueError("Snapshot conflicts with an existing memory record")
+                    if existing["supersedes_id"] != item.get("supersedes_id"):
                         raise ValueError("Snapshot conflicts with an existing memory record")
                     continue
                 self.connection.execute(
