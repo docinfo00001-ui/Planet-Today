@@ -159,5 +159,8 @@ Verified CI evidence (P1-B branch):
 Still incomplete / not accepted:
 - P1-B branch is not merged; no production PostgreSQL DSN has been configured or verified.
 - The existing production runtime worker does not yet instantiate `AgentExecutor`; current evidence validates the memory-aware AgentExecutor path, not full newsroom worker activation.
+
+- Added an atomic local snapshot/restore CLI at `scripts/backup_memory.py`; local backups are git-ignored and owner-only on POSIX. The OS schedule is not installed; off-device backup and disaster-recovery drills remain pending.
+- Security workflow: Bandit passed; pip-audit passed with a single documented temporary allowlist for Pillow `GHSA-rr9w-vmjp-9cg9` because the fixed 13.1.0 release is not yet published. CI prevents direct ImageMath calls; remove the exception after the upstream release.
 - Scheduled/off-device backup, encryption-at-rest, retention scheduling, disaster-recovery drills, multi-host network soak and production restart/recovery remain unverified.
 - Full Phase 1 acceptance remains separate and is not implied by these P1-B branch tests.
