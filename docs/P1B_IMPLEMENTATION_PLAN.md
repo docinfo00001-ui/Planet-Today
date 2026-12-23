@@ -133,3 +133,5 @@ Deliver a professional memory subsystem for all ten newsroom agents that preserv
 - Windows setup now has a secure `-InitializeEnvironment` path for creating the required local dashboard password file; setup and operator documentation covers startup task, private Tailscale Serve, Android Chrome access and recovery. Device acceptance remains deferred.
 - Added `scripts.inspect_memory_retention` as a non-destructive, aggregate-only preview for old UNVERIFIED leaf records. It preserves validated/approved/system records and superseded history; no records or audit rows are deleted. Owner retention policy and destructive purge design remain intentionally pending.
 - New remote-access and retention tests are part of the latest exact-head CI gate; no local PowerShell/Windows or Android execution is claimed.
+
+- Added `scripts/inspect_memory_retention.py` as a read-only dry-run report. It counts only old UNVERIFIED leaf records by scope, never prints payloads, preserves owner-approved records and superseded history, and reports zero deletions. Any purge remains a separate owner-approved workflow.
