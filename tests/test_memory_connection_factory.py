@@ -78,3 +78,13 @@ def test_remote_libpq_memory_dsn_requires_full_tls_verification():
     _validate_postgres_tls(
         "host=db.example.com dbname=planet user=agent sslmode=verify-full"
     )
+
+
+def test_non_loopback_container_hostname_also_requires_full_tls():
+    import pytest
+    from planet_today.memory_store import _validate_postgres_tls
+
+    with pytest.raises(ValueError, match="sslmode=verify-full"):
+        _validate_postgres_tls(
+            "postgresql://agent:secret@memory-postgres:5432/planet"
+        )
