@@ -164,3 +164,5 @@ Still incomplete / not accepted:
 - Security workflow: Bandit passed; pip-audit passed with a single documented temporary allowlist for Pillow `GHSA-rr9w-vmjp-9cg9` because the fixed 13.1.0 release is not yet published. CI prevents direct ImageMath calls; remove the exception after the upstream release.
 - Scheduled/off-device backup, encryption-at-rest, retention scheduling, disaster-recovery drills, multi-host network soak and production restart/recovery remain unverified.
 - Full Phase 1 acceptance remains separate and is not implied by these P1-B branch tests.
+
+- P1-B Draft PR #35: https://github.com/docinfo00001-ui/Planet-Today/pull/35 (base `feat/agent-memory-skill-foundation`, head `c844eed702d824a6db51e16d342b53486368e3ef`). Both push and pull-request CI runs passed: 130 focused tests, 494 full regression tests, compilation, PostgreSQL 16 integration, Bandit, and pip-audit with the one documented Pillow advisory exception. PR remains Draft and unmerged.
