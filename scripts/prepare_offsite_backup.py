@@ -51,6 +51,22 @@ def prepare_offsite_backups(
         if destination == source or source in destination.parents:
             raise ValueError("Encrypted destination must not be inside a source directory")
 
+    source_files = [
+        (source_dir, source)
+        for source_dir in sources
+        for source in sorted(source_dir.iterdir())
+        if source.is_file() and not source.is_symlink()
+    ]
+    if not source_files:
+        return {"encrypted": 0, "verified": 0, "retained": len(list(destination.glob("*.enc")))}
+
+    targets = [
+        f"{source_dir.name}--{source.name}.enc"
+        for source_dir, source in source_files
+    ]
+    if len(targets) != len(set(targets)):
+        raise ValueError("Backup source names collide in encrypted destination")
+
     key = _load_key()
     destination.mkdir(parents=True, exist_ok=True)
     encrypted_count = 0
@@ -60,15 +76,12 @@ def prepare_offsite_backups(
         staging = Path(temp)
         if os.name != "nt":
             os.chmod(staging, 0o700)
-        for source_dir in sources:
-            for source in sorted(source_dir.iterdir()):
-                if not source.is_file() or source.is_symlink():
-                    continue
-                target = destination / f"{source_dir.name}--{source.name}.enc"
-                if not _verified_copy(source, target, key, staging):
-                    raise RuntimeError(f"Encrypted backup verification failed for {source.name}")
-                encrypted_count += 1
-                verified_count += 1
+        for (source_dir, source), target_name in zip(source_files, targets):
+            target = destination / target_name
+            if not _verified_copy(source, target, key, staging):
+                raise RuntimeError(f"Encrypted backup verification failed for {source.name}")
+            encrypted_count += 1
+            verified_count += 1
 
     retained = sorted(
         destination.glob("*.enc"),
