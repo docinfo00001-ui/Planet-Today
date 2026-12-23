@@ -173,3 +173,5 @@ Still incomplete / not accepted:
 
 - Exact application-code head `526b7e396cb263bbd84c688f10a4ecb76feffa3c`: GitHub Actions passed 134 focused memory tests and 508 full regression tests, PostgreSQL 16 integration (including worker memory routing and memory backup CLI), Compose validation, Bandit, pip-audit with one documented temporary Pillow exception, and Python compilation.
 - The scheduled scriptwriter workflow now executes through AgentExecutor and receives private/shared memory as untrusted context. Private memory is not copied into the shared script draft; the existing LLM call count remains unchanged.
+
+- Latest P1-B code acceptance commit `e14a881be5ef9da9a6bbd9d134fdcf8ca249fcc4`: GitHub Actions run `51410099175` passed 135 focused tests and 509 full regression tests, including PostgreSQL memory backup CLI and verify-before-prune retention. Compose validation, Bandit, pip-audit and compilation also passed. Current branch has documentation-only follow-up after this code commit.
