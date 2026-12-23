@@ -105,3 +105,47 @@ def test_postgres_schema_initialization_is_safe_for_parallel_workers():
 
     with ThreadPoolExecutor(max_workers=4) as executor:
         assert all(executor.map(initialize_worker, range(4)))
+
+
+def test_postgres_snapshot_restore_restores_records_and_grants():
+    workflow_id = f"p1b-restore-{uuid.uuid4()}"
+    store = connect_memory_store(DSN)
+    try:
+        store.put(
+            scope="WORKFLOW", owner_id=workflow_id,
+            payload={"checkpoint": "backup"},
+            provenance={"test": "snapshot-restore"},
+            created_by="supervisor",
+        )
+        store.grant_read(
+            scope="WORKFLOW", owner_id=workflow_id,
+            requester_role="quality_assurance", granted_by="owner",
+        )
+        snapshot = store.export_snapshot()
+        namespace = f"workflow:{workflow_id}"
+        store.connection.execute(
+            "DELETE FROM memory_records WHERE scope=? AND namespace=?",
+            ("WORKFLOW", namespace),
+        )
+        store.connection.execute(
+            "DELETE FROM memory_read_grants WHERE scope=? AND namespace=?",
+            ("WORKFLOW", namespace),
+        )
+        store.connection.commit()
+        assert store.restore_snapshot(snapshot) == 1
+        restored = store.read_authorized(
+            scope="WORKFLOW", owner_id=workflow_id,
+            requester_agent_id="qa-1", requester_role="quality_assurance",
+        )
+        assert restored[0]["payload"] == {"checkpoint": "backup"}
+    finally:
+        store.connection.execute(
+            "DELETE FROM memory_records WHERE scope=? AND namespace=?",
+            ("WORKFLOW", f"workflow:{workflow_id}"),
+        )
+        store.connection.execute(
+            "DELETE FROM memory_read_grants WHERE scope=? AND namespace=?",
+            ("WORKFLOW", f"workflow:{workflow_id}"),
+        )
+        store.connection.commit()
+        store.connection.close()
