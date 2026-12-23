@@ -43,7 +43,7 @@ The application bootstrap is responsible for obtaining the DSN from a protected 
 - Both migrations are ordered and SHA-256 checksum-pinned. PostgreSQL initialization uses a transaction-scoped advisory lock to serialize worker startup.
 - Snapshot format v2 includes records, grants and access-audit events. Export pins a consistent database snapshot; `backup_to(path)` writes atomically and applies owner-only POSIX file permissions. `restore_from(path)` validates the checksum and metadata, preserves idempotency, and accepts legacy format v1 snapshots.
 - The checksum detects accidental corruption; it is not a cryptographic signature, encryption, or proof of snapshot origin.
-- The backup CLI can be scheduled by the owner, but no OS schedule is installed by this change. Off-device backup, encryption-at-rest, retention scheduling, and disaster-recovery drills remain separate operational acceptance items. Do not claim those are enabled unless independently configured and tested.
+- Docker Compose includes a daily backup sidecar. It backs up the newsroom SQLite database and, when a separate memory DSN is configured, creates a memory snapshot, retains 14 snapshots, and verifies freshness plus full restore integrity. The sidecar has not been started or verified on the owner's physical PC. Non-Compose deployments must schedule the CLI separately. Off-device backup, encryption-at-rest, and disaster-recovery drills remain separate operational acceptance items.
 
 ## Local backup scheduling
 
@@ -51,8 +51,13 @@ Create a timestamped local backup manually:
 
 ```bash
 python -m scripts.backup_memory \
+  --database "/data/planet_today.sqlite3" \
+  --output-dir "backups/memory" --keep 14
+
+# For a separate memory database, use its protected DSN instead:
+python -m scripts.backup_memory \
   --database "$PLANET_TODAY_MEMORY_DATABASE_URL" \
-  --output-dir "backups/memory"
+  --output-dir "backups/memory" --keep 14
 ```
 
 Restore a snapshot additively (it does not delete current records):
@@ -63,7 +68,7 @@ python -m scripts.backup_memory \
   --restore "backups/memory/planet-today-memory-YYYYMMDDTHHMMSSZ.json"
 ```
 
-For automatic local backups, schedule the same command using the host OS scheduler (for example, a daily cron entry or Windows Task Scheduler action) while the PC/server is on. Configure the database URL and backup directory in that scheduler's protected environment. The repository provides the CLI but does not silently install a schedule or upload snapshots off-device. Keep multiple dated snapshots and periodically test restore into a separate database.
+For Docker Compose deployments, the backup sidecar runs this daily and retains 14 snapshots. For non-Compose deployments, schedule the command using the host OS scheduler (for example, daily cron or Windows Task Scheduler) while the PC/server is on. Configure the database URL and backup directory in the scheduler's protected environment. No off-device upload is performed. Keep multiple dated snapshots and periodically test restore into a separate database.
 
 ## Acceptance evidence
 
