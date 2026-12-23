@@ -52,7 +52,7 @@ jobs:
       - name: Run full regression suite
         run: python -m pytest
       - name: Compile all Python source and tests
-        run: python -m compileall -q src tests
+        run: python -m compileall -q src tests scripts
 
   memory-security:
     runs-on: ubuntu-latest
