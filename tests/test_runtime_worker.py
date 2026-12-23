@@ -220,9 +220,10 @@ def test_worker_generates_unapproved_bilingual_script_draft_after_selection(tmp_
     result = worker.run_once(now=10)
 
     draft = db.execute(
-        "SELECT status,script_json FROM ai_script_drafts WHERE brief_id='brief-script-1'"
+        "SELECT status,script_json,analysis_json FROM ai_script_drafts WHERE brief_id='brief-script-1'"
     ).fetchone()
     script = json.loads(draft["script_json"])
+    saved_analysis = json.loads(draft["analysis_json"])
 
     assert result["status"] == "COMPLETED"
     assert draft["status"] == "DRAFT_REVIEW_REQUIRED"
@@ -237,6 +238,9 @@ def test_worker_generates_unapproved_bilingual_script_draft_after_selection(tmp_
     )
     assert any(record["payload"].get("event") == "AGENT_EXECUTION_COMPLETED"
                for record in writer_memory)
+    assert "private_agent_memory" not in saved_analysis
+    assert "shared_memory_context" not in saved_analysis
+    assert saved_analysis["agent_run_id"]
 
 
 def test_script_scheduler_blocks_briefs_without_supported_fact_checks(tmp_path, monkeypatch):
