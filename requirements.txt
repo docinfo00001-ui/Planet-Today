@@ -6,3 +6,4 @@ CairoSVG>=2.7,<3.0
 google-api-python-client>=2.100,<3
 google-auth>=2.25,<3
 google-auth-oauthlib>=1.2,<2
+psycopg[binary]>=3.2,<4
