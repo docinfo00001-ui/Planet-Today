@@ -360,3 +360,35 @@ def test_agent_runtime_reads_and_appends_its_private_memory():
         record["payload"]["run_id"] == first["run_id"]
         for record in prompts[-1]["agent_memory_context"]
     )
+
+
+def test_agent_runtime_includes_only_owner_granted_shared_memory():
+    from planet_today.memory_store import MemoryStore
+
+    prompts = []
+    def model(prompt):
+        prompts.append(json.loads(prompt))
+        return json.dumps({
+            "script": "Draft based on approved context.",
+            "attributions": ["source-1"],
+            "source_references": ["source-1"],
+        })
+
+    connection, executor, tools = setup_executor(model)
+    memory = MemoryStore(connection)
+    memory.put(
+        scope="TEAM", payload={"editorial_policy": "attribute every claim"},
+        provenance={"decision": "owner-approved"}, created_by="owner",
+        trust_status="OWNER_APPROVED",
+    )
+    memory.grant_read(
+        scope="TEAM", requester_role="scriptwriter", granted_by="owner"
+    )
+    executor.execute(
+        "scriptwriter",
+        {"approved_research_brief": {"source": "source-1"},
+         "editorial_decision": "approved"},
+    )
+    team_context = prompts[0]["shared_memory_context"]["TEAM"]
+    assert team_context[-1]["payload"]["editorial_policy"] == "attribute every claim"
+    assert prompts[0]["shared_memory_context"]["TIMELINE"] == []
