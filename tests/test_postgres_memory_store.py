@@ -1,0 +1,95 @@
+"""PostgreSQL integration tests for shared memory storage.
+
+These tests run against the ephemeral PostgreSQL service in the P1-B CI workflow.
+"""
+import os
+import uuid
+
+import pytest
+
+from planet_today.memory_store import connect_memory_store
+
+
+DSN = os.getenv("PLANET_TODAY_TEST_POSTGRES_DSN")
+pytestmark = pytest.mark.skipif(not DSN, reason="PostgreSQL integration DSN is not configured")
+
+
+def test_postgres_memory_persists_across_connections_and_honors_revocation():
+    workflow_id = f"p1b-{uuid.uuid4()}"
+    store = connect_memory_store(DSN)
+    try:
+        record_id = store.put(
+            scope="WORKFLOW", owner_id=workflow_id,
+            payload={"stage": "research"},
+            provenance={"test": "postgres-persistence"},
+            created_by="supervisor",
+        )
+        store.grant_read(
+            scope="WORKFLOW", owner_id=workflow_id,
+            requester_role="quality_assurance", granted_by="owner",
+        )
+    finally:
+        store.connection.close()
+
+    reopened = connect_memory_store(DSN)
+    try:
+        records = reopened.read_authorized(
+            scope="WORKFLOW", owner_id=workflow_id,
+            requester_agent_id="qa-1", requester_role="quality_assurance",
+        )
+        assert records[0]["record_id"] == record_id
+        assert records[0]["payload"] == {"stage": "research"}
+        assert reopened.revoke_read(
+            scope="WORKFLOW", owner_id=workflow_id,
+            requester_role="quality_assurance", revoked_by="owner",
+        ) is True
+        with pytest.raises(PermissionError):
+            reopened.read_authorized(
+                scope="WORKFLOW", owner_id=workflow_id,
+                requester_agent_id="qa-1", requester_role="quality_assurance",
+            )
+    finally:
+        reopened.connection.execute(
+            "DELETE FROM memory_records WHERE scope=? AND namespace=?",
+            ("WORKFLOW", f"workflow:{workflow_id}"),
+        )
+        reopened.connection.execute(
+            "DELETE FROM memory_read_grants WHERE scope=? AND namespace=?",
+            ("WORKFLOW", f"workflow:{workflow_id}"),
+        )
+        reopened.connection.commit()
+        reopened.connection.close()
+
+
+def test_postgres_memory_is_visible_to_concurrent_connections():
+    workflow_id = f"p1b-concurrent-{uuid.uuid4()}"
+    writer = connect_memory_store(DSN)
+    reader = connect_memory_store(DSN)
+    try:
+        writer.put(
+            scope="WORKFLOW", owner_id=workflow_id,
+            payload={"checkpoint": "durable"},
+            provenance={"test": "cross-connection"},
+            created_by="supervisor",
+        )
+        writer.grant_read(
+            scope="WORKFLOW", owner_id=workflow_id,
+            requester_role="supervisor", granted_by="owner",
+        )
+        records = reader.read_authorized(
+            scope="WORKFLOW", owner_id=workflow_id,
+            requester_agent_id="supervisor-1", requester_role="supervisor",
+        )
+        assert [item["payload"]["checkpoint"] for item in records] == ["durable"]
+    finally:
+        writer.connection.execute(
+            "DELETE FROM memory_records WHERE scope=? AND namespace=?",
+            ("WORKFLOW", f"workflow:{workflow_id}"),
+        )
+        writer.connection.execute(
+            "DELETE FROM memory_read_grants WHERE scope=? AND namespace=?",
+            ("WORKFLOW", f"workflow:{workflow_id}"),
+        )
+        writer.connection.commit()
+        writer.connection.close()
+        reader.connection.close()
