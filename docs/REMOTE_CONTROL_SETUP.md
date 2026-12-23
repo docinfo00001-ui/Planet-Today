@@ -32,7 +32,7 @@ Official vendor guidance: https://tailscale.com/docs/features/tailscale-serve an
 | `-ConfigureServe` | Configure private Tailscale Serve to local port 8501; requires a connected tailnet and any first-use HTTPS consent, but not an elevated shell for port forwarding. |
 | `-Verify` | Check Compose state, local port, Tailscale status and Serve mapping. |
 
-The script writes an operational log to `%LOCALAPPDATA%\PlanetToday\remote-access.log`. It does not store passwords, API keys, Tailscale auth keys or recovery codes.
+The script writes an operational log to `%LOCALAPPDATA%\PlanetToday\remote-access.log`. The log never stores passwords, API keys, Tailscale auth keys or recovery codes; the dashboard password is stored only in the ACL-protected local `.env` file.
 
 The scheduled task starts the stack after the owner signs in, with a short delay to allow Docker Desktop to start. Docker Desktop must be configured to start with the same Windows user. This deliberately avoids running Docker commands as SYSTEM, which may not have access to the user's Docker Desktop engine.
 
