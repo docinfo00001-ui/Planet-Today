@@ -346,6 +346,7 @@ def test_snapshot_v3_round_trips_memory_read_attempt_audit():
     target.row_factory = sqlite3.Row
     restored = MemoryStore(target)
     assert restored.restore_snapshot(snapshot) == 1
+    assert restored.restore_snapshot(snapshot) == 0
     rows = target.execute(
         "SELECT outcome,reason FROM memory_read_audit"
     ).fetchall()
