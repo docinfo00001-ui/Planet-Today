@@ -60,3 +60,8 @@ def test_windows_remote_setup_has_single_complete_secure_environment_branch():
     assert "SetAccessRuleProtection($true, $false)" in script
     assert "[System.IO.File]::Move($tempEnv, $envFile)" in script
     assert "Use at least 20 URL-safe characters" in script
+
+
+def test_temporary_private_environment_files_are_git_ignored():
+    ignore = (ROOT / ".gitignore").read_text(encoding="utf-8")
+    assert ".env.*.tmp" in ignore
