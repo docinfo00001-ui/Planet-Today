@@ -305,3 +305,29 @@ def test_admin_scope_listing_requires_and_audits_privileged_identity():
     assert {event["reason"] for event in events} == {
         "ADMIN_SCOPE_FORBIDDEN", "ADMIN_OWNER"
     }
+
+
+def test_get_agent_memory_uses_audited_private_read_path():
+    connection = sqlite3.connect(":memory:")
+    connection.row_factory = sqlite3.Row
+    store = MemoryStore(connection)
+    store.put_agent_memory(
+        agent_id="news_research", created_by="news_research",
+        payload={"note": "private"}, provenance={"source": "test"},
+    )
+
+    store.get_agent_memory(
+        agent_id="news_research", requester_agent_id="news_research"
+    )
+    with pytest.raises(PermissionError):
+        store.get_agent_memory(
+            agent_id="news_research", requester_agent_id="scriptwriter"
+        )
+
+    events = connection.execute(
+        "SELECT outcome,reason FROM memory_read_audit"
+    ).fetchall()
+    assert {event["outcome"] for event in events} == {"ALLOWED", "DENIED"}
+    assert {event["reason"] for event in events} == {
+        "PRIVATE_OWNER", "PRIVATE_NAMESPACE_MISMATCH"
+    }
