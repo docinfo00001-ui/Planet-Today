@@ -29,7 +29,7 @@ Official vendor guidance: https://tailscale.com/docs/features/tailscale-serve an
 | `-RemoveStartupTask` | Remove only that scheduled task; named data volumes are untouched. |
 | `-StartStack` | Wait for Docker Engine, validate loopback binding, then run Compose `up -d`. |
 | `-StopStack` | Stop Compose services without removing persistent volumes. |
-| `-ConfigureServe` | Configure private Tailscale Serve to local port 8501; requires elevated PowerShell and a connected tailnet. |
+| `-ConfigureServe` | Configure private Tailscale Serve to local port 8501; requires a connected tailnet and any first-use HTTPS consent, but not an elevated shell for port forwarding. |
 | `-Verify` | Check Compose state, local port, Tailscale status and Serve mapping. |
 
 The script writes an operational log to `%LOCALAPPDATA%\PlanetToday\remote-access.log`. It does not store passwords, API keys, Tailscale auth keys or recovery codes.
@@ -49,7 +49,7 @@ The scheduled task starts the stack after the owner signs in, with a short delay
    `docker compose up -d --build`
 6. Install the owner-logon startup task:
    `./scripts/windows_remote_setup.ps1 -InstallStartupTask`
-7. Configure private HTTPS Serve in elevated PowerShell:
+7. Configure private HTTPS Serve in normal PowerShell (port forwarding does not require elevation):
    `./scripts/windows_remote_setup.ps1 -ConfigureServe`
 8. Verify:
    `./scripts/windows_remote_setup.ps1 -Verify`
