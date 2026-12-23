@@ -175,7 +175,6 @@ def test_postgres_snapshot_restore_restores_records_and_grants():
 
 def test_agent_executor_can_store_workflow_memory_in_postgres():
     import json
-    import sqlite3
 
     from planet_today.agent_catalog import register_default_agents
     from planet_today.agent_runtime import AgentExecutor, ToolRegistry
@@ -202,6 +201,10 @@ def test_agent_executor_can_store_workflow_memory_in_postgres():
             actor="owner", scope="WORKFLOW", owner_id=result["run_id"]
         )
         assert workflow[-1]["payload"]["status"] == "COMPLETED"
+        private = memory.get_agent_memory(
+            agent_id="news_research", requester_agent_id="news_research"
+        )
+        assert private[-1]["payload"]["run_id"] == result["run_id"]
         assert core_connection.execute(
             "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='memory_records'"
         ).fetchone()[0] == 0
@@ -212,6 +215,10 @@ def test_agent_executor_can_store_workflow_memory_in_postgres():
         postgres_connection.execute(
             "DELETE FROM memory_records WHERE scope='TIMELINE' AND payload_json LIKE ?",
             (f"%{result['run_id']}%",),
+        )
+        postgres_connection.execute(
+            "DELETE FROM memory_records WHERE scope='AGENT' AND namespace=? AND payload_json LIKE ?",
+            ("agent:news_research", f"%{result['run_id']}%"),
         )
         postgres_connection.commit()
     finally:
