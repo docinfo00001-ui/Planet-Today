@@ -85,7 +85,7 @@ class PostgresConnectionAdapter:
 
 def _is_local_postgres_host(host: str) -> bool:
     value = host.strip().strip("[]").lower()
-    if value in {"localhost", "memory-postgres"} or value.startswith("/"):
+    if value == "localhost" or value.startswith("/"):
         return True
     try:
         return ipaddress.ip_address(value).is_loopback
