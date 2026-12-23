@@ -247,14 +247,6 @@ class AgentExecutor:
             self.connection.commit()
             provenance = {"run_id": run_id, "agent_id": agent_id,
                           "event": "AGENT_EXECUTION_COMPLETED"}
-            self.memory.put_agent_memory(
-                agent_id=agent_id, created_by=agent_id,
-                payload={"event": "AGENT_EXECUTION_COMPLETED",
-                         "run_id": run_id, "status": "COMPLETED",
-                         "output_sha256": output_hash, "tool_names": tool_names},
-                provenance={"source": "agent_runtime", "run_id": run_id},
-                trust_status="SYSTEM",
-            )
             self.memory.put(scope="WORKFLOW", owner_id=run_id,
                             payload={"agent_id": agent_id, "status": "COMPLETED",
                                      "output_sha256": output_hash,
@@ -267,6 +259,14 @@ class AgentExecutor:
                                      "output_sha256": output_hash},
                             provenance=provenance, created_by="agent-runtime",
                             trust_status="SYSTEM")
+            self.memory.put_agent_memory(
+                agent_id=agent_id, created_by=agent_id,
+                payload={"event": "AGENT_EXECUTION_COMPLETED",
+                         "run_id": run_id, "status": "COMPLETED",
+                         "output_sha256": output_hash, "tool_names": tool_names},
+                provenance={"source": "agent_runtime", "run_id": run_id},
+                trust_status="SYSTEM",
+            )
             return {
                 "run_id": run_id, "agent_id": agent_id,
                 "contract_version": row["contract_version"],
