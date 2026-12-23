@@ -121,6 +121,14 @@ def test_postgres_snapshot_restore_restores_records_and_grants():
             scope="WORKFLOW", owner_id=workflow_id,
             requester_role="quality_assurance", granted_by="owner",
         )
+        store.revoke_read(
+            scope="WORKFLOW", owner_id=workflow_id,
+            requester_role="quality_assurance", revoked_by="owner",
+        )
+        store.grant_read(
+            scope="WORKFLOW", owner_id=workflow_id,
+            requester_role="quality_assurance", granted_by="owner",
+        )
         snapshot = store.export_snapshot()
         namespace = f"workflow:{workflow_id}"
         store.connection.execute(
@@ -131,8 +139,18 @@ def test_postgres_snapshot_restore_restores_records_and_grants():
             "DELETE FROM memory_read_grants WHERE scope=? AND namespace=?",
             ("WORKFLOW", namespace),
         )
+        store.connection.execute(
+            "DELETE FROM memory_access_audit WHERE scope=? AND namespace=?",
+            ("WORKFLOW", namespace),
+        )
         store.connection.commit()
         assert store.restore_snapshot(snapshot) == 1
+        audit_actions = store.connection.execute(
+            """SELECT action FROM memory_access_audit
+               WHERE scope=? AND namespace=? ORDER BY occurred_at, event_id""",
+            ("WORKFLOW", namespace),
+        ).fetchall()
+        assert [event["action"] for event in audit_actions] == ["GRANT", "REVOKE", "GRANT"]
         restored = store.read_authorized(
             scope="WORKFLOW", owner_id=workflow_id,
             requester_agent_id="qa-1", requester_role="quality_assurance",
@@ -145,6 +163,10 @@ def test_postgres_snapshot_restore_restores_records_and_grants():
         )
         store.connection.execute(
             "DELETE FROM memory_read_grants WHERE scope=? AND namespace=?",
+            ("WORKFLOW", f"workflow:{workflow_id}"),
+        )
+        store.connection.execute(
+            "DELETE FROM memory_access_audit WHERE scope=? AND namespace=?",
             ("WORKFLOW", f"workflow:{workflow_id}"),
         )
         store.connection.commit()
