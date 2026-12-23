@@ -363,20 +363,33 @@ class MemoryStore:
         } for row in rows]
 
     def export_snapshot(self) -> str:
-        """Export memory and access grants with a checksum for corruption detection."""
-        records = [dict(row) for row in self.connection.execute(
-            "SELECT * FROM memory_records ORDER BY record_id"
-        ).fetchall()]
-        grants = [dict(row) for row in self.connection.execute(
-            "SELECT * FROM memory_read_grants ORDER BY scope,namespace,requester_role"
-        ).fetchall()]
-        audit = [dict(row) for row in self.connection.execute(
-            "SELECT * FROM memory_access_audit ORDER BY event_id"
-        ).fetchall()]
-        payload = {"format_version": 2, "records": records, "grants": grants, "audit": audit}
-        canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
-        payload["checksum"] = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
-        return json.dumps(payload, ensure_ascii=False, sort_keys=True)
+        """Export a transactionally consistent memory snapshot with a corruption checksum."""
+        # MemoryStore operations commit their own writes. End any read-only transaction
+        # left by a caller, then pin one snapshot across records, grants and audit rows.
+        self.connection.commit()
+        if getattr(self.connection, "dialect", "sqlite") == "postgresql":
+            self.connection.execute("BEGIN ISOLATION LEVEL REPEATABLE READ")
+        else:
+            self.connection.execute("BEGIN")
+        try:
+            records = [dict(row) for row in self.connection.execute(
+                "SELECT * FROM memory_records ORDER BY record_id"
+            ).fetchall()]
+            grants = [dict(row) for row in self.connection.execute(
+                "SELECT * FROM memory_read_grants ORDER BY scope,namespace,requester_role"
+            ).fetchall()]
+            audit = [dict(row) for row in self.connection.execute(
+                "SELECT * FROM memory_access_audit ORDER BY event_id"
+            ).fetchall()]
+            payload = {"format_version": 2, "records": records, "grants": grants, "audit": audit}
+            canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+            payload["checksum"] = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+            snapshot = json.dumps(payload, ensure_ascii=False, sort_keys=True)
+            self.connection.commit()
+            return snapshot
+        except Exception:
+            self.connection.rollback()
+            raise
 
     def backup_to(self, path: str | Path) -> str:
         """Atomically write a checksummed memory snapshot with owner-only POSIX permissions."""
