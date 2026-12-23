@@ -53,7 +53,8 @@ class AgentExecutor:
             raise ValueError("max_tool_calls must be between 1 and 10")
         self.connection = connection
         self.tools = tools
-        # Memory may use a dedicated PostgreSQL connection while newsroom state remains local SQLite.\n        self.memory = MemoryStore(memory_connection if memory_connection is not None else connection)
+        # Memory may use a dedicated PostgreSQL connection while newsroom state remains local SQLite.
+        self.memory = MemoryStore(memory_connection if memory_connection is not None else connection)
         self.model_call = model_call or call_configured_model
         self.max_tool_calls = max_tool_calls
         self.capability_broker = capability_broker
