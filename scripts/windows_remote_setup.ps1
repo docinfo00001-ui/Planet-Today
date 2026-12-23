@@ -229,11 +229,6 @@ if ($ConfigureServe -or $Verify) {
     Require-Command "tailscale"
     Test-LoopbackBinding
     if ($ConfigureServe) {
-        $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
-        $principal = [Security.Principal.WindowsPrincipal]::new($identity)
-        if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
-            throw "Run elevated PowerShell to configure Tailscale Serve."
-        }
         $port = Test-NetConnection -ComputerName 127.0.0.1 -Port 8501 -WarningAction SilentlyContinue
         if (-not $port.TcpTestSucceeded) {
             throw "Dashboard not listening on 127.0.0.1:8501. Start the stack first."
