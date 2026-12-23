@@ -106,30 +106,36 @@ def verify_offsite_backup_directory(
     *,
     max_age_seconds: int = 108000,
     now: float | None = None,
+    required_prefixes: list[str] | None = None,
 ) -> bool:
-    """Verify freshness and AEAD authentication of the newest encrypted artifact."""
+    """Verify freshness and AEAD authentication for every required backup category."""
     if max_age_seconds < 0:
         raise ValueError("max_age_seconds cannot be negative")
     destination = Path(destination_directory)
-    candidates = sorted(
-        destination.glob("*.enc"),
-        key=lambda item: item.stat().st_mtime,
-        reverse=True,
-    )
-    if not candidates:
-        return False
-    latest = candidates[0]
-    age = (time.time() if now is None else now) - latest.stat().st_mtime
-    if age < 0 or age > max_age_seconds:
-        return False
+    prefixes = required_prefixes or [""]
     key = _load_key()
     with tempfile.TemporaryDirectory(prefix=".pt-offsite-health-", dir=destination) as temp:
-        plaintext = Path(temp) / "healthcheck.tmp"
-        try:
-            decrypt_backup(latest, plaintext, key)
-            return True
-        except (OSError, ValueError):
-            return False
+        staging = Path(temp)
+        for index, prefix in enumerate(prefixes):
+            candidates = sorted(
+                destination.glob(f"{prefix}*.enc"),
+                key=lambda item: item.stat().st_mtime,
+                reverse=True,
+            )
+            if not candidates:
+                return False
+            latest = candidates[0]
+            age = (time.time() if now is None else now) - latest.stat().st_mtime
+            if age < 0 or age > max_age_seconds:
+                return False
+            plaintext = staging / f"healthcheck-{index}.tmp"
+            try:
+                decrypt_backup(latest, plaintext, key)
+            except (OSError, ValueError):
+                return False
+            finally:
+                plaintext.unlink(missing_ok=True)
+    return True
 
 
 def main(argv: list[str] | None = None) -> int:
