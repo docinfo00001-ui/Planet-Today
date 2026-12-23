@@ -43,6 +43,30 @@ from planet_today.runtime_queue import RuntimeTaskStore, RuntimeWorker
 from planet_today.newsroom_workflow import run_approved_newsroom_workflow
 
 
+def validate_memory_backend_startup() -> dict[str, object]:
+    """Fail fast when an explicitly configured durable memory backend is unavailable.
+
+    The connection is used only to validate connectivity and apply migrations;
+    task handlers open and close their own dedicated connections.
+    """
+    memory_url = os.environ.get("PLANET_TODAY_MEMORY_DATABASE_URL", "").strip()
+    if not memory_url:
+        return {"configured": False, "backend": "newsroom-sqlite"}
+    if memory_url in {":memory:", "file::memory:"}:
+        raise ValueError("Configured memory database must be durable")
+    from planet_today.memory_store import connect_memory_store
+
+    store = connect_memory_store(memory_url)
+    try:
+        store.connection.execute("SELECT 1").fetchone()
+    finally:
+        store.connection.close()
+    backend = "postgresql" if memory_url.startswith(
+        ("postgres://", "postgresql://")
+    ) else "sqlite"
+    return {"configured": True, "backend": backend}
+
+
 def enqueue_reviewed_feed_tasks(connection, store: RuntimeTaskStore, *, now: float,
                                 interval_seconds: int = 900) -> list[dict]:
     """Enqueue one idempotent collection task per active, human-reviewed feed."""
@@ -453,6 +477,7 @@ def run_forever(database_path: str | Path, *, poll_seconds: int = 5,
         raise ValueError("poll_seconds must be positive")
     if collection_interval_seconds < 60:
         raise ValueError("collection_interval_seconds must be at least 60")
+    validate_memory_backend_startup()
     database_path = Path(database_path)
     database_path.parent.mkdir(parents=True, exist_ok=True)
     connection = connect_database(database_path)
