@@ -166,3 +166,6 @@ Still incomplete / not accepted:
 - Full Phase 1 acceptance remains separate and is not implied by these P1-B branch tests.
 
 - P1-B Draft PR #35: https://github.com/docinfo00001-ui/Planet-Today/pull/35 (base `feat/agent-memory-skill-foundation`, head `c844eed702d824a6db51e16d342b53486368e3ef`). Both push and pull-request CI runs passed: 130 focused tests, 494 full regression tests, compilation, PostgreSQL 16 integration, Bandit, and pip-audit with the one documented Pillow advisory exception. PR remains Draft and unmerged.
+
+- The P1-B branch now adds a reserved `agent.execute` task type to `scripts/runtime_worker.py`. It initializes canonical role contracts and invokes `AgentExecutor` with private/shared memory and the capability broker. The default adapter registry is empty and fail-closed; trusted handlers must be explicitly injected. Agent results are marked `NOT_PUBLISHED` and retain owner approval requirements.
+- The worker defaults to the durable newsroom SQLite database for memory, or accepts optional `PLANET_TODAY_MEMORY_DATABASE_URL` for a separate durable SQLite/PostgreSQL store. Queue and newsroom state remain SQLite. The focused worker-memory CI gate passed on commit `ce0f64613ae277942109c94d14f75e92ce86d5fb`; exact-head PostgreSQL routing and full regression are pending.
