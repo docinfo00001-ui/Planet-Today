@@ -146,3 +146,41 @@ python scripts/inspect_memory_retention.py \
 - The exporter creates the destination atomically and applies owner-only POSIX file permissions where supported. Keep the signing key outside the database host; copy the signed bundle to an independently controlled offline or approved storage destination. No cloud upload, account connection, or paid service is performed by this code.
 - HMAC detects modification when the verification key remains protected. It does not protect against an attacker who can obtain the signing key, and a bundle is not independently verifiable without that key. Rotate the key by securely archiving the old verification key with its exports and using a new key for subsequent exports.
 - This feature is repository engineering only until exact-head CI passes and the owner performs an operational export/verification drill. It does not make the existing local backup sidecar off-site or encrypted.
+
+
+## Encrypted off-device backup preparation
+
+- `scripts/encrypt_backup.py` provides streaming AES-256-GCM encryption/decryption with authenticated headers, a random 96-bit nonce, and a 128-bit authentication tag. Wrong keys, truncation, and ciphertext modification are rejected. Decrypted output is published atomically only after authentication succeeds.
+- `scripts/prepare_offsite_backup.py` encrypts each file from one or more local backup directories into an owner-selected destination directory, decrypts each encrypted copy into a private temporary staging directory to verify SHA-256 equality, and only then prunes older encrypted copies beyond the configured retention count. It never deletes or modifies source backups and never uploads data.
+- Install the runtime dependencies from `requirements.txt`. Generate a fresh 32-byte key once and store it in an OS-protected secret store or password manager, separately from the PC and backup destination. Example key generation (run locally; do not paste the output into chat or commit it):
+  ```bash
+  openssl rand -hex 32
+  ```
+- Set `PLANET_TODAY_BACKUP_ENCRYPTION_KEY_HEX` to that key in the protected environment of the backup operator. Do not put the key in source control, the backup directory, the synced folder, memory records, or logs.
+- Example Windows PowerShell workflow after the existing local backup sidecar has produced fresh snapshots:
+  ```powershell
+  $env:PLANET_TODAY_BACKUP_ENCRYPTION_KEY_HEX = "<64 hex characters from your protected secret store>"
+  python scripts/prepare_offsite_backup.py `
+    --source-dir ".\\backups" `
+    --source-dir ".\\backups\\memory" `
+    --destination "D:\\OneDrive\\PlanetToday-Encrypted" `
+    --keep 14
+  ```
+- Example Linux workflow:
+  ```bash
+  export PLANET_TODAY_BACKUP_ENCRYPTION_KEY_HEX="<64 hex characters from your protected secret store>"
+  python scripts/prepare_offsite_backup.py \\
+    --source-dir /backups \\
+    --source-dir /backups/memory \\
+    --destination "/mnt/independent-sync/PlanetToday-Encrypted" \\
+    --keep 14
+  ```
+- The destination must be a separately controlled off-device sync folder, mounted network share, or removable drive. A normal local folder on the same disk is only an encrypted staging copy, not an off-device backup. Confirm the sync client has completed uploading before considering the copy off-device. No cloud account is connected or upload initiated by this utility.
+- Restore procedure: copy the encrypted `.enc` file to a trusted local folder, set the same key from the protected secret store, and run:
+  ```powershell
+  python scripts/encrypt_backup.py --decrypt ".\\restore-source.enc" --output ".\\restore-verified.json"
+  ```
+  For a database snapshot, restore the authenticated plaintext snapshot using the existing database-specific restore command only after checking the snapshot type and taking a fresh copy of the target database.
+- Windows temporary plaintext staging inherits the host directory ACL; protect the PC account and enable full-disk encryption (e.g. BitLocker) before running restore. POSIX temporary files are owner-only (0600) and staging directories are owner-only (0700).
+- Key loss means the encrypted backup cannot be recovered. Keep a protected recovery copy of the key independently from the off-device backup. Key compromise requires rotation and a fresh encrypted backup set; old backups remain dependent on their original key.
+- This is an engineering-ready encrypted-copy pipeline, not a verified cloud sync or disaster-recovery drill. The owner must choose and configure the destination, protect the key, and later perform a restore test on a separate device. No off-device upload, external account connection, or destructive source pruning is performed automatically.
