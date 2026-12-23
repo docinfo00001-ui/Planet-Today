@@ -42,7 +42,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
 
         output_dir = Path(args.output_dir)
-        timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
         backup_path = output_dir / f"planet-today-memory-{timestamp}.json"
         store.backup_to(backup_path)
         print(json.dumps({
