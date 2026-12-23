@@ -40,9 +40,9 @@ The application bootstrap is responsible for obtaining the DSN from a protected 
 - Migration v1 creates the four-scope memory schema.
 - Migration v2 adds the shared-memory access audit ledger.
 - Both migrations are ordered and SHA-256 checksum-pinned. PostgreSQL initialization uses a transaction-scoped advisory lock to serialize worker startup.
-- Snapshot format v2 includes records, grants and access-audit events. Restore validates the checksum and metadata, preserves idempotency, and accepts legacy format v1 snapshots.
+- Snapshot format v2 includes records, grants and access-audit events. Export pins a consistent database snapshot; `backup_to(path)` writes atomically and applies owner-only POSIX file permissions. `restore_from(path)` validates the checksum and metadata, preserves idempotency, and accepts legacy format v1 snapshots.
 - The checksum detects accidental corruption; it is not a cryptographic signature, encryption, or proof of snapshot origin.
-- Off-device backup, encryption-at-rest, retention scheduling, and disaster-recovery drills remain separate operational acceptance items. Do not claim those are enabled unless independently configured and tested.
+- A scheduler can call `backup_to(path)` or the future CLI wrapper, but no OS schedule is installed by this change. Off-device backup, encryption-at-rest, retention scheduling, and disaster-recovery drills remain separate operational acceptance items. Do not claim those are enabled unless independently configured and tested.
 
 ## Acceptance evidence
 
