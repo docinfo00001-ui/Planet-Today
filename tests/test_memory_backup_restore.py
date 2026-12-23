@@ -284,3 +284,34 @@ def test_memory_backup_cli_prunes_old_snapshots_after_successful_backup(tmp_path
     remaining = list(backup_dir.glob("planet-today-memory-*.json"))
     assert len(remaining) == 2
     assert any("old-0" not in item.name for item in remaining)
+
+
+def test_memory_backup_cli_never_prunes_previous_snapshots_before_new_backup_verifies(tmp_path, monkeypatch):
+    import scripts.backup_memory as backup_memory
+
+    database_path = tmp_path / "memory.sqlite3"
+    source = sqlite3.connect(database_path)
+    source.row_factory = sqlite3.Row
+    store = MemoryStore(source)
+    store.put(
+        scope="TEAM", payload={"rotation": "verify-before-prune"},
+        provenance={"source": "test"}, created_by="owner",
+    )
+    snapshot = store.export_snapshot()
+    backup_dir = tmp_path / "backups"
+    backup_dir.mkdir()
+    previous = backup_dir / "planet-today-memory-previous.json"
+    previous.write_text(snapshot, encoding="utf-8")
+    source.close()
+
+    monkeypatch.setattr(
+        backup_memory, "verify_recent_memory_backup", lambda *args, **kwargs: False
+    )
+    with pytest.raises(RuntimeError, match="failed verification"):
+        backup_memory.main([
+            "--database", str(database_path), "--output-dir", str(backup_dir),
+            "--keep", "1",
+        ])
+
+    assert previous.exists()
+    assert len(list(backup_dir.glob("planet-today-memory-*.json"))) == 2
