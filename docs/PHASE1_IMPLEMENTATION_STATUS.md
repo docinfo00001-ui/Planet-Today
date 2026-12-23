@@ -177,3 +177,6 @@ Still incomplete / not accepted:
 - Latest P1-B code acceptance commit `e14a881be5ef9da9a6bbd9d134fdcf8ca249fcc4`: GitHub Actions run `51410099175` passed 135 focused tests and 509 full regression tests, including PostgreSQL memory backup CLI and verify-before-prune retention. Compose validation, Bandit, pip-audit and compilation also passed. Current branch has documentation-only follow-up after this code commit.
 
 - Exact current P1-B branch head `f0e631acc7633f19bbe15ee79e853eb54910217b`: GitHub Actions PR run `51410534257` passed 135 focused memory tests, 509 full regression tests, PostgreSQL 16 integration, Compose validation, Bandit, pip-audit and compilation.
+
+- Memory schema migration v3 adds payload-free read-attempt audit for authorized, denied and storage-error reads through the supported private/shared/admin read APIs. Snapshot v3 carries the read ledger; restore remains compatible with v1/v2. Read-audit and snapshot-v3 acceptance tests are included.
+- Runtime worker startup now validates the configured memory backend and applies/checks migrations before polling tasks; an unavailable configured backend fails fast rather than silently falling back.
