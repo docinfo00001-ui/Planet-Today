@@ -21,10 +21,11 @@ function Invoke-Compose([string[]]$Arguments) {
  finally { Pop-Location }
 }
 function Test-LoopbackBinding {
- $config = (& docker compose -f $composeFile config 2>&1 | Out-String)
- if ($LASTEXITCODE -ne 0) { throw "docker compose config failed: $config" }
- if (-not $config.Contains("127.0.0.1:8501:8501")) { throw "Expected loopback-only binding; refusing setup." }
- if ($config.Contains("0.0.0.0:8501")) { throw "Public dashboard binding detected; refusing setup." }
+ $source = Get-Content -Path $composeFile -Raw
+ if (-not $source.Contains('"127.0.0.1:8501:8501"')) { throw "Expected loopback-only binding in docker-compose.yml; refusing setup." }
+ if ($source.Contains('"0.0.0.0:8501:8501"')) { throw "Public dashboard binding detected; refusing setup." }
+ & docker compose -f $composeFile config --quiet
+ if ($LASTEXITCODE -ne 0) { throw "docker compose config validation failed." }
 }
 function Wait-DockerReady {
  $deadline = (Get-Date).AddSeconds(120)
