@@ -63,7 +63,7 @@ Deliver a professional memory subsystem for all ten newsroom agents that preserv
 | P1-B-03 Isolation | IMPLEMENTED; CI VERIFIED | Ten-agent private-memory isolation matrix, owner-only shared grants/revocation, access audit, private recall/write and owner-granted TEAM/TIMELINE context in AgentExecutor; runtime revocation test passed |
 | P1-B-04 Synchronization | FOUNDATION IMPLEMENTED; CI VERIFIED | PostgreSQL cross-connection visibility, advisory-locked concurrent initialization and concurrent append tests; operational multi-host/network soak and recovery still pending |
 | P1-B-05 Backup/restore | IMPLEMENTED; COMPOSE SIDECAR CONFIGURED; HOST ACCEPTANCE PENDING | Consistent snapshots, atomic owner-only local backup files, restore CLI, 14-snapshot retention, newest-snapshot freshness/full-restore healthcheck, SQLite and PostgreSQL paths; sidecar not yet started on owner PC; off-device backup/drills pending |
-| P1-B-06 Security/reliability | PARTIAL; READ AUDIT IMPLEMENTED; STATIC SCANS VERIFIED | Secret-field rejection, checksum-pinned migrations v1-v3, owner-only grants/revokes, payload-free allowed/denied/error read-attempt audit, Bandit clean, pip-audit clean with one documented temporary upstream Pillow advisory exception; memory-record retention/deletion controls and full threat review pending |
+| P1-B-06 Security/reliability | PARTIAL; READ AUDIT IMPLEMENTED; STATIC SCANS VERIFIED | Secret-field rejection, checksum-pinned migrations v1-v3, owner-only grants/revokes, payload-free allowed/denied/error read-attempt audit, Bandit clean, pip-audit clean with one documented temporary upstream Pillow advisory exception; non-destructive retention preview implemented; owner-approved retention period and destructive deletion workflow remain pending; full threat review pending |
 | P1-B-07 Acceptance/integration | WORKER/COMPOSE/PREFLIGHT/READ AUDIT IMPLEMENTED; EXACT CI PENDING | Previous code run `51411534353` passed 142 focused and 518 full-suite tests, PostgreSQL 16, startup preflight, read-audit migration v3, worker acceptance, Compose config, Bandit and pip-audit; latest storage-error audit test and exact-head full regression are queued. Live host/backup gates remain |
 
 ## Non-negotiable constraints
@@ -126,3 +126,10 @@ Deliver a professional memory subsystem for all ten newsroom agents that preserv
 - Added the optional DSN to `.env.example` and updated storage operations documentation for migration v3 read-attempt auditing and startup preflight behavior.
 - Implementation commit: `c0632132a8aa14b21e9d8632ec7ba8b172fbc96c`. Exact commit push run `51411512461` was queued at last check; later documentation commits followed. The latest branch head must receive a fresh exact-head CI run before acceptance.
 - No production DSN was supplied or configured; no owner-PC PostgreSQL or Compose run has been performed. This is implementation only, not production bootstrap acceptance.
+
+
+## PC/Android engineering and retention preparation — 2026-12-23
+
+- Windows setup now has a secure `-InitializeEnvironment` path for creating the required local dashboard password file; setup and operator documentation covers startup task, private Tailscale Serve, Android Chrome access and recovery. Device acceptance remains deferred.
+- Added `scripts.inspect_memory_retention` as a non-destructive, aggregate-only preview for old UNVERIFIED leaf records. It preserves validated/approved/system records and superseded history; no records or audit rows are deleted. Owner retention policy and destructive purge design remain intentionally pending.
+- New remote-access and retention tests are part of the latest exact-head CI gate; no local PowerShell/Windows or Android execution is claimed.
