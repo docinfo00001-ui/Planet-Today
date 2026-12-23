@@ -84,14 +84,21 @@ def prepare_offsite_backups(
             encrypted_count += 1
             verified_count += 1
 
-    retained = sorted(
-        destination.glob("*.enc"),
-        key=lambda item: item.stat().st_mtime,
-        reverse=True,
-    )
-    for stale in retained[keep:]:
-        stale.unlink(missing_ok=True)
-    return {"encrypted": encrypted_count, "verified": verified_count, "retained": min(len(retained), keep)}
+    retained_count = 0
+    for prefix in sorted({f"{source_dir.name}--" for source_dir in sources}):
+        retained = sorted(
+            destination.glob(f"{prefix}*.enc"),
+            key=lambda item: item.stat().st_mtime,
+            reverse=True,
+        )
+        for stale in retained[keep:]:
+            stale.unlink(missing_ok=True)
+        retained_count += min(len(retained), keep)
+    return {
+        "encrypted": encrypted_count,
+        "verified": verified_count,
+        "retained": retained_count,
+    }
 
 
 def verify_offsite_backup_directory(
