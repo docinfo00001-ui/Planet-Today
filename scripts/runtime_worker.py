@@ -219,12 +219,17 @@ def build_worker(database_path: str | Path, worker_id: str | None = None, *,
                 raise ValueError("Configured memory database must be durable")
             from planet_today.memory_store import connect_memory_store
             memory_connection = connect_memory_store(memory_url).connection
-        executor = AgentExecutor(
-            connection, trusted_agent_tools,
-            model_call=model_call if model_call is not None else agent_model_call,
-            capability_broker=broker,
-            memory_connection=memory_connection,
-        )
+        try:
+            executor = AgentExecutor(
+                connection, trusted_agent_tools,
+                model_call=model_call if model_call is not None else agent_model_call,
+                capability_broker=broker,
+                memory_connection=memory_connection,
+            )
+        except Exception:
+            if memory_connection is not None:
+                memory_connection.close()
+            raise
         return executor, memory_connection
 
     def execute_agent_task(payload: dict) -> dict:
