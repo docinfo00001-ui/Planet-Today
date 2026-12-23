@@ -97,3 +97,20 @@ No paid service, purchase, subscription or credit is required by this design. No
 - The Compose dashboard password is mandatory. The LLM API key is optional for infrastructure and access checks; AI drafting remains unavailable until a free-first provider key is separately configured by the owner.
 - `PLANET_TODAY_MEMORY_DATABASE_URL` is optional. Leave it blank for the single-PC durable SQLite mode; do not configure a PostgreSQL DSN until the owner has provisioned and approved a database endpoint.
 - If an existing `.env` is present, the initializer will not overwrite it. Review and protect it manually rather than regenerating credentials during routine startup.
+
+
+## Optional encrypted off-device backups
+
+- Daily encrypted copies are supported by the existing backup sidecar but remain disabled until the owner configures a real destination and key.
+- Generate a 32-byte key locally with `python -c "import secrets; print(secrets.token_hex(32))"`. Save it in a password manager or OS-protected secret store; never paste it into chat, GitHub, or the sync folder.
+- In the private host `.env`, set:
+  ```dotenv
+  PLANET_TODAY_OFFSITE_BACKUP_ENABLED=true
+  PLANET_TODAY_OFFSITE_BACKUP_DIR=C:/Users/<owner>/OneDrive/PlanetToday-Encrypted
+  PLANET_TODAY_BACKUP_ENCRYPTION_KEY_HEX=<64 hex characters>
+  ```
+- The folder must be an owner-controlled sync destination, network share, or removable drive. The default `./offsite-staging` is on the PC and is not an off-device backup. The sync client must be signed in and report upload completion; the app does not log into Google Drive/OneDrive or upload to a cloud API.
+- Rebuild/restart the stack after configuration. Inspect `docker compose ps` and `docker compose logs --tail 100 backup`. The backup sidecar must be healthy; its healthcheck verifies recent authenticated encrypted copies for every configured source category.
+- The sidecar runs as the non-root `planet` container user (UID 10001). Ensure the host destination is writable through Docker Desktop's shared-folder permissions. Do not weaken permissions on unrelated folders.
+- Preserve a recovery copy of the key separately. Restore only after decrypting and authenticating the backup into a protected local folder; then use the database-specific restore process. The later owner acceptance must verify a restore on a separate device and confirm cloud sync completion.
+- No actual destination, secret key, sync account, or off-device restore has been configured or tested in this repository session.
