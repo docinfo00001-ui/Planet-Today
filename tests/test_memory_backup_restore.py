@@ -229,3 +229,26 @@ def test_recent_memory_backup_verifier_rejects_corrupt_latest_snapshot(tmp_path)
     assert verify_recent_memory_backup(
         backup_dir, max_age_seconds=3600
     ) is False
+
+
+def test_memory_backup_cli_creates_verified_snapshot_from_postgres_when_available(tmp_path, monkeypatch):
+    import os
+    from planet_today.memory_store import connect_memory_store
+    from scripts.backup_memory import main, verify_recent_memory_backup
+
+    dsn = os.environ.get("PLANET_TODAY_TEST_POSTGRES_DSN")
+    if not dsn:
+        pytest.skip("PostgreSQL integration DSN is not configured")
+    source = connect_memory_store(dsn)
+    try:
+        source.put(
+            scope="TEAM", payload={"backup_cli_test": "postgres"},
+            provenance={"source": "integration-test"}, created_by="owner",
+        )
+    finally:
+        source.connection.close()
+
+    assert main(["--database", dsn, "--output-dir", str(tmp_path)]) == 0
+    snapshots = list(tmp_path.glob("planet-today-memory-*.json"))
+    assert len(snapshots) == 1
+    assert verify_recent_memory_backup(tmp_path, max_age_seconds=60) is True
