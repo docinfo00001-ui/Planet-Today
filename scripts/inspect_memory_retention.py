@@ -8,9 +8,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-from pathlib import Path
-import sqlite3
-
 from planet_today.memory_store import connect_memory_store
 
 
