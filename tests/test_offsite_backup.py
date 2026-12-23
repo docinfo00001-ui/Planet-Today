@@ -48,3 +48,25 @@ def test_empty_source_does_not_prune_existing_verified_copies(tmp_path, monkeypa
 
     assert report["encrypted"] == 0
     assert preserved.exists()
+
+def test_offsite_backup_healthcheck_requires_fresh_authenticated_artifact(tmp_path, monkeypatch):
+    import time
+
+    from scripts.prepare_offsite_backup import verify_offsite_backup_directory
+
+    source = tmp_path / "local"
+    destination = tmp_path / "offsite"
+    source.mkdir()
+    (source / "db.json").write_bytes(b"database")
+    monkeypatch.setenv("PLANET_TODAY_BACKUP_ENCRYPTION_KEY_HEX", (b"v" * 32).hex())
+    prepare_offsite_backups([source], destination)
+
+    assert verify_offsite_backup_directory(destination, max_age_seconds=3600)
+    encrypted = next(destination.glob("*.enc"))
+    blob = bytearray(encrypted.read_bytes())
+    blob[-1] ^= 0x01
+    encrypted.write_bytes(blob)
+    assert not verify_offsite_backup_directory(destination, max_age_seconds=3600)
+
+    encrypted.write_bytes(b"")
+    assert not verify_offsite_backup_directory(destination, max_age_seconds=3600)
