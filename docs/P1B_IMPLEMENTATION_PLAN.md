@@ -58,9 +58,9 @@ Deliver a professional memory subsystem for all ten newsroom agents that preserv
 
 | Work item | Status | Evidence required next |
 |---|---|---|
-| P1-B-01 Architecture/contracts | IN PROGRESS | Source/test inventory and reviewed storage contract |
+| P1-B-01 Architecture/contracts | COMPLETE (source inventory + contract documented) | Existing API, schema, migration, callers and focused tests inspected; four scopes and additive SQLite compatibility retained |
 | P1-B-02 PostgreSQL | NOT STARTED | Adapter, migrations and PostgreSQL integration evidence |
-| P1-B-03 Isolation | BASELINE EXISTS; HARDENING PENDING | Ten-agent isolation matrix and revocation tests |
+| P1-B-03 Isolation | IMPLEMENTED; TEST VERIFICATION PENDING | Owner-only shared grant revocation API and tests added; ten-agent identity matrix still required |
 | P1-B-04 Synchronization | NOT STARTED | Multi-connection consistency/conflict tests |
 | P1-B-05 Backup/restore | BASELINE EXISTS; DRILLS PENDING | Clean-target restore and corruption/recovery tests |
 | P1-B-06 Security/reliability | NOT STARTED | Threat-focused tests and audit evidence |
@@ -73,3 +73,11 @@ Deliver a professional memory subsystem for all ten newsroom agents that preserv
 - Memory cannot approve content, bypass owner approval, grant tool privileges or authorize publishing.
 - Do not merge, deploy or claim completion without exact-head verification and acceptance evidence.
 - Maintain the project's Complete / Incomplete / In Progress / Blocked status vocabulary.
+
+## Engineering log — 2026-12-23
+
+- Added `MemoryStore.revoke_read`: only the owner can revoke a WORKFLOW, TEAM or TIMELINE role grant; AGENT memory cannot be revoked through shared grants; missing grants return `False` (idempotent); successful deletion returns `True`.
+- Added four focused tests for immediate revocation, non-owner denial, private-scope rejection and idempotency.
+- Added `.github/workflows/p1b-memory.yml` to run focused memory tests, full pytest regression and Python compilation on the P1-B branch.
+- The repository's existing `tests.yml` does not trigger on this feature branch, so the dedicated workflow was added.
+- Local execution is not yet verified: the available container could not resolve github.com for cloning, and GitHub Actions has not yet reported a run. Do not mark P1-B-03 complete until the focused and full suites pass.
