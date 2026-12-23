@@ -122,7 +122,7 @@ Deliver a professional memory subsystem for all ten newsroom agents that preserv
 ## Engineering log — 2026-12-23 (production backend bootstrap)
 
 - Added `validate_memory_backend_startup()` to the runtime worker. When `PLANET_TODAY_MEMORY_DATABASE_URL` is configured, startup now opens the durable memory store (thereby applying migrations), executes `SELECT 1`, and closes the validation connection before the work loop. A connectivity or migration failure now fails startup instead of waiting for the first agent task.
-- Added tests for successful PostgreSQL-style preflight and connection closure, and for fail-fast behavior when the configured store is unavailable. Tests were added before implementation (RED/GREEN sequence).
+- Added tests for successful PostgreSQL-style preflight and connection closure, and for fail-fast behavior when the configured store is unavailable. Tests were added before implementation (test-first sequence); a local RED run was unavailable in this environment, so CI must provide the first executable verification.
 - Added the optional DSN to `.env.example` and updated storage operations documentation for migration v3 read-attempt auditing and startup preflight behavior.
 - Implementation commit: `c0632132a8aa14b21e9d8632ec7ba8b172fbc96c`. Exact commit push run `51411512461` was queued at last check; later documentation commits followed. The latest branch head must receive a fresh exact-head CI run before acceptance.
 - No production DSN was supplied or configured; no owner-PC PostgreSQL or Compose run has been performed. This is implementation only, not production bootstrap acceptance.
