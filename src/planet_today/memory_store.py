@@ -317,7 +317,15 @@ class MemoryStore:
                 outcome="DENIED", reason="ADMIN_SCOPE_FORBIDDEN", record_count=0,
             )
             raise PermissionError("Administrative memory listing requires owner/service identity")
-        records = self._list(scope, namespace)
+        try:
+            records = self._list(scope, namespace)
+        except Exception:
+            self._record_read_attempt(
+                scope=scope, namespace=namespace,
+                requester_agent_id=actor, requester_role=actor,
+                outcome="ERROR", reason="STORAGE_ERROR", record_count=0,
+            )
+            raise
         self._record_read_attempt(
             scope=scope, namespace=namespace, requester_agent_id=actor,
             requester_role=actor, outcome="ALLOWED",
@@ -430,11 +438,19 @@ class MemoryStore:
                 record_count=len(records),
             )
             return records
-        grant = self.connection.execute(
-            """SELECT 1 FROM memory_read_grants
-               WHERE scope=? AND namespace=? AND requester_role=?""",
-            (scope, namespace, requester_role),
-        ).fetchone()
+        try:
+            grant = self.connection.execute(
+                """SELECT 1 FROM memory_read_grants
+                   WHERE scope=? AND namespace=? AND requester_role=?""",
+                (scope, namespace, requester_role),
+            ).fetchone()
+        except Exception:
+            self._record_read_attempt(
+                scope=scope, namespace=namespace,
+                requester_agent_id=audit_agent, requester_role=audit_role,
+                outcome="ERROR", reason="STORAGE_ERROR", record_count=0,
+            )
+            raise
         if grant is None:
             self._record_read_attempt(
                 scope=scope, namespace=namespace,
