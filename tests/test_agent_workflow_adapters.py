@@ -54,8 +54,8 @@ def test_external_side_effect_tools_are_never_registered_as_internal_adapters():
                           side_effect="PUBLICATION")
 
 
-def test_unclassified_tool_side_effect_fails_closed():
+def test_invalid_tool_side_effect_classification_fails_closed():
     registry = WorkflowAdapterRegistry()
-    with pytest.raises(ValueError, match="No explicit side-effect classification"):
+    with pytest.raises(ValueError, match="Unsupported workflow adapter side-effect classification"):
         registry.register("task.read", "chief_editor", lambda payload: {"ok": True},
                           side_effect="UNKNOWN")
