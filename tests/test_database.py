@@ -42,3 +42,30 @@ def test_editorial_decision_requires_existing_research_brief():
                VALUES ('d1', 'missing', 'SELECTED', 3, 'reason', 'editor')"""
         )
     connection.close()
+
+
+def test_database_schema_migration_version_is_recorded_and_idempotent():
+    connection = connect_database()
+    initialize_database(connection)
+    row = connection.execute(
+        "SELECT version, checksum FROM schema_migrations WHERE component='planet_today'"
+    ).fetchone()
+    assert row["version"] == 1
+    assert len(row["checksum"]) == 64
+    initialize_database(connection)
+    assert connection.execute(
+        "SELECT COUNT(*) FROM schema_migrations WHERE component='planet_today'"
+    ).fetchone()[0] == 1
+    connection.close()
+
+
+def test_database_rejects_migration_checksum_drift():
+    connection = connect_database()
+    initialize_database(connection)
+    connection.execute(
+        "UPDATE schema_migrations SET checksum='invalid' WHERE component='planet_today' AND version=1"
+    )
+    connection.commit()
+    with pytest.raises(RuntimeError, match="checksum mismatch"):
+        initialize_database(connection)
+    connection.close()

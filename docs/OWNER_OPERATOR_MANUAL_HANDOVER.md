@@ -2,6 +2,19 @@
 
 This checklist contains only actions that require the owner's Google/YouTube identity, human editorial judgment, or a real infrastructure account. Engineering code, tests and deployment configuration are maintained separately in the release candidate.
 
+## Windows PC + Android private access (engineering prepared; real-device acceptance later)
+
+- [ ] When ready, install Docker Desktop (WSL 2 backend) and Tailscale on the Windows PC; install Tailscale on Android and sign both into the owner's private tailnet.
+- [ ] At the repository root, run `./scripts/windows_remote_setup.ps1 -InitializeEnvironment` once and enter a strong dashboard password (minimum 20 characters). The script creates a local `.env`, does not overwrite an existing file, does not print the password, and applies a current-user/SYSTEM-only ACL.
+- [ ] Run `docker compose config --quiet`, then `docker compose up -d --build`.
+- [ ] Install owner-logon startup: `./scripts/windows_remote_setup.ps1 -InstallStartupTask`.
+- [ ] In elevated PowerShell, configure private Tailscale HTTPS: `./scripts/windows_remote_setup.ps1 -ConfigureServe`; then run `./scripts/windows_remote_setup.ps1 -Verify`.
+- [ ] Open the exact Serve URL shown by `tailscale serve status` in Android Chrome while connected to the same tailnet; later test mobile data with Wi-Fi disabled.
+- [ ] Verify dashboard password, access restrictions, worker/backup health, PC restart recovery, and Android disconnect behavior.
+- [ ] Never enable Tailscale Funnel, public port forwarding, public RDP/SSH/VNC, or Docker TCP. Do not use `docker compose down -v`.
+
+Engineering assets: `docs/REMOTE_CONTROL_SETUP.md`, `scripts/windows_remote_setup.ps1`, `tests/test_remote_access_security.py`, and the loopback-only Docker Compose configuration. All checks above that require the actual PC, tailnet, or Android device remain deferred; no live device test is claimed.
+
 ## Before the first real newsroom run
 
 - [ ] Review and merge the consolidated release candidate PR #23 only after its latest CI checks pass.

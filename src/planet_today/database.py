@@ -1,6 +1,8 @@
 """SQLite development database and initial schema."""
 from pathlib import Path
+import hashlib
 import sqlite3
+from datetime import datetime, timezone
 
 SCHEMA = """
 PRAGMA foreign_keys = ON;
@@ -138,8 +140,40 @@ def connect_database(path: str | Path = ":memory:") -> sqlite3.Connection:
     return connection
 
 def initialize_database(connection: sqlite3.Connection) -> None:
-    connection.executescript(SCHEMA)
+    """Apply ordered, checksum-pinned SQLite schema migrations idempotently."""
+    connection.execute("""
+        CREATE TABLE IF NOT EXISTS schema_migrations (
+          component TEXT NOT NULL,
+          version INTEGER NOT NULL CHECK(version > 0),
+          migration_name TEXT NOT NULL,
+          checksum TEXT NOT NULL,
+          applied_at TEXT NOT NULL,
+          PRIMARY KEY(component, version)
+        )
+    """)
     connection.commit()
+    migrations = ((1, "baseline_schema", SCHEMA),)
+    for version, name, sql in migrations:
+        checksum = hashlib.sha256(sql.encode("utf-8")).hexdigest()
+        existing = connection.execute(
+            "SELECT checksum FROM schema_migrations WHERE component=? AND version=?",
+            ("planet_today", version),
+        ).fetchone()
+        if existing:
+            if existing["checksum"] != checksum:
+                raise RuntimeError(
+                    f"Database migration checksum mismatch: planet_today v{version}"
+                )
+            continue
+        connection.executescript(sql)
+        connection.execute(
+            """INSERT INTO schema_migrations
+               (component,version,migration_name,checksum,applied_at)
+               VALUES (?,?,?,?,?)""",
+            ("planet_today",version,name,checksum,
+             datetime.now(timezone.utc).isoformat()),
+        )
+        connection.commit()
 
 def list_tables(connection: sqlite3.Connection) -> set[str]:
     rows = connection.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").fetchall()
