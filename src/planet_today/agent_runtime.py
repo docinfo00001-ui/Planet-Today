@@ -48,11 +48,12 @@ class AgentExecutor:
     def __init__(self, connection: sqlite3.Connection, tools: ToolRegistry,
                  model_call: Callable[[str], str] | None = None,
                  max_tool_calls: int = 5, capability_broker=None,
-                 memory_connection=None):
+                 memory_connection=None, workflow_adapters=None):
         if max_tool_calls < 1 or max_tool_calls > 10:
             raise ValueError("max_tool_calls must be between 1 and 10")
         self.connection = connection
         self.tools = tools
+        self.workflow_adapters = workflow_adapters
         # Memory may use a dedicated PostgreSQL connection while newsroom state remains local SQLite.
         self.memory = MemoryStore(memory_connection if memory_connection is not None else connection)
         self.model_call = model_call or call_configured_model
@@ -214,7 +215,10 @@ class AgentExecutor:
                         agent_id, name, arguments, task_context={"task_id": run_id}
                     )
                 else:
-                    handler, side_effect = self.tools.resolve(name)
+                    if self.workflow_adapters is not None:
+                        handler, side_effect = self.workflow_adapters.resolve_for_agent(agent_id, name)
+                    else:
+                        handler, side_effect = self.tools.resolve(name)
                     if side_effect in {"EXTERNAL_WRITE", "PUBLICATION"}:
                         raise PermissionError(
                             f"Tool side effect requires a separate owner approval gate: {name}"
