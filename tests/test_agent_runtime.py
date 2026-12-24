@@ -486,3 +486,49 @@ def test_production_worker_injects_concrete_workflow_services_into_agent_executo
     assert queue.get(task["task_id"])["status"] == "COMPLETED"
     assert outcome["result"]["tool_results"][0]["result"]["items"][0]["id"] == "item-1"
     assert outcome["result"]["publication_status"] == "NOT_PUBLISHED"
+
+
+def test_production_worker_defaults_to_real_role_adapters_and_persists_tool_evidence(tmp_path):
+    from planet_today.runtime_queue import RuntimeTaskStore
+    from scripts.runtime_worker import build_worker
+
+    db_path = tmp_path / "worker-default-adapters.sqlite3"
+    connection = connect_database(db_path)
+    connection.close()
+    queue = RuntimeTaskStore(db_path)
+    task = queue.enqueue(
+        "default-workflow-adapter-worker-test", "agent.execute",
+        {"agent_id": "chief_editor", "input": {
+            "approved_research_brief_or_task": {"brief_id": "brief-approved"}
+        }}, now=10,
+    )
+    calls = {"count": 0}
+    def model(prompt):
+        calls["count"] += 1
+        if calls["count"] == 1:
+            return json.dumps({"tool_calls": [{
+                "name": "workflow.plan", "arguments": {
+                    "approved_research_brief_or_task": {"brief_id": "brief-approved"}
+                }
+            }]})
+        return json.dumps({
+            "assignment_plan": [{"agent_id": "news_research"}],
+            "handoff_ids": [], "escalations": ["owner review required"]
+        })
+
+    worker = build_worker(db_path, "default-workflow-adapter-worker", agent_model_call=model)
+    outcome = worker.run_once(now=10)
+    assert outcome["status"] == "COMPLETED"
+    assert queue.get(task["task_id"])["status"] == "COMPLETED"
+    verify = connect_database(db_path)
+    try:
+        evidence = verify.execute(
+            "SELECT actor,action,target_type,target_id,details FROM audit_events "
+            "WHERE action='AGENT_TOOL_EXECUTION'"
+        ).fetchall()
+        assert len(evidence) == 1
+        assert evidence[0]["actor"] == "agent:chief_editor"
+        assert evidence[0]["target_id"] == "workflow.plan"
+        assert "approved_research_brief_or_task" not in evidence[0]["details"]
+    finally:
+        verify.close()
