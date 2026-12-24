@@ -421,3 +421,29 @@ def test_default_agent_registration_preserves_owner_disabled_state():
     ).fetchone()
     assert row["enabled"] == 0
     connection.close()
+
+
+def test_agent_executor_uses_role_scoped_workflow_adapter_registry():
+    calls = []
+    class AdapterRegistry:
+        def resolve_for_agent(self, agent_id, tool_name):
+            calls.append((agent_id, tool_name))
+            return (lambda args: {"adapter": "trusted", "feed_id": args["feed_id"]}, "READ_ONLY")
+
+    connection = connect_database(":memory:")
+    register_default_agents(Supervisor(connection))
+    tools = ToolRegistry()
+    def model(prompt):
+        return json.dumps({"tool_calls": [{
+            "name": "rss.read", "arguments": {"feed_id": "feed-1"}
+        }]}) if len(calls) == 0 else json.dumps({
+            "sources": ["source-1"], "claim_evidence_map": [],
+            "uncertainties": ["review required"]
+        })
+    executor = AgentExecutor(
+        connection, tools, model_call=model, workflow_adapters=AdapterRegistry()
+    )
+    result = executor.execute("news_research", {"story_question": "Test"})
+    assert result["status"] == "COMPLETED"
+    assert calls == [("news_research", "rss.read")]
+    assert result["tool_results"][0]["result"]["adapter"] == "trusted"
