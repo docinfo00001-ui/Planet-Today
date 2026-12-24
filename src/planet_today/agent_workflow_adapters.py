@@ -74,7 +74,9 @@ class WorkflowAdapterRegistry:
             raise PermissionError(f"{tool_name} is not allowed for {agent_id}")
         if not callable(handler):
             raise TypeError("Workflow adapter must be callable")
-        classified = side_effect or _SIDE_EFFECTS.get(tool_name, "READ_ONLY")
+        classified = side_effect or _SIDE_EFFECTS.get(tool_name)
+        if classified is None:
+            raise ValueError(f"No explicit side-effect classification for tool: {tool_name}")
         if classified in _FORBIDDEN_SIDE_EFFECTS:
             raise PermissionError("External writes and publication are never internal adapters")
         if classified not in {"READ_ONLY", "INTERNAL_WRITE"}:
