@@ -447,3 +447,42 @@ def test_agent_executor_uses_role_scoped_workflow_adapter_registry():
     assert result["status"] == "COMPLETED"
     assert calls == [("news_research", "rss.read")]
     assert result["tool_results"][0]["result"]["adapter"] == "trusted"
+
+
+def test_production_worker_injects_concrete_workflow_services_into_agent_executor(tmp_path):
+    from planet_today.runtime_queue import RuntimeTaskStore
+    from scripts.runtime_worker import build_worker
+
+    db_path = tmp_path / "worker-with-workflow-services.sqlite3"
+    connection = connect_database(db_path)
+    connection.close()
+    queue = RuntimeTaskStore(db_path)
+    task = queue.enqueue(
+        "workflow-adapter-worker-test", "agent.execute",
+        {"agent_id": "news_research", "input": {"story_question": "Test RSS adapter"}},
+        now=10,
+    )
+    model_calls = {"count": 0}
+    def model(prompt):
+        model_calls["count"] += 1
+        if model_calls["count"] == 1:
+            return json.dumps({"tool_calls": [{
+                "name": "rss.read", "arguments": {"feed_id": "bbc-world"}
+            }]})
+        return json.dumps({
+            "sources": ["bbc-world"], "claim_evidence_map": [],
+            "uncertainties": ["human verification required"]
+        })
+
+    worker = build_worker(
+        db_path, "workflow-adapter-worker",
+        agent_model_call=model,
+        workflow_services={"rss.read": lambda args: {
+            "feed_id": args["feed_id"], "items": [{"id": "item-1"}]
+        }},
+    )
+    outcome = worker.run_once(now=10)
+    assert outcome["status"] == "COMPLETED"
+    assert queue.get(task["task_id"])["status"] == "COMPLETED"
+    assert outcome["result"]["tool_results"][0]["result"]["items"][0]["id"] == "item-1"
+    assert outcome["result"]["publication_status"] == "NOT_PUBLISHED"
