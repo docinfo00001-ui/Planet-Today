@@ -210,7 +210,7 @@ def enqueue_approved_production_tasks(connection, store: RuntimeTaskStore, *,
 
 def build_worker(database_path: str | Path, worker_id: str | None = None, *,
                  extension_registry=None, agent_model_call=None,
-                 agent_tool_registry=None) -> RuntimeWorker:
+                 agent_tool_registry=None, workflow_services=None) -> RuntimeWorker:
     """Create the runtime worker and its safe, review-preserving handlers.
 
     The generic agent.execute queue handler runs canonical AgentExecutor
@@ -231,6 +231,10 @@ def build_worker(database_path: str | Path, worker_id: str | None = None, *,
     if agent_tool_registry is not None and not isinstance(agent_tool_registry, ToolRegistry):
         raise TypeError("agent_tool_registry must be a trusted ToolRegistry")
     trusted_agent_tools = agent_tool_registry or ToolRegistry()
+    workflow_adapters = None
+    if workflow_services is not None:
+        from planet_today.agent_workflow_adapters import build_workflow_adapter_registry
+        workflow_adapters = build_workflow_adapter_registry(workflow_services)
 
     def create_agent_executor(connection, *, model_call=None):
         register_default_agents(Supervisor(connection))
@@ -249,6 +253,7 @@ def build_worker(database_path: str | Path, worker_id: str | None = None, *,
                 model_call=model_call if model_call is not None else agent_model_call,
                 capability_broker=broker,
                 memory_connection=memory_connection,
+                workflow_adapters=workflow_adapters,
             )
         except Exception:
             if memory_connection is not None:
