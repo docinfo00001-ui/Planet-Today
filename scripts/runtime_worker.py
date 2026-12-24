@@ -231,15 +231,42 @@ def build_worker(database_path: str | Path, worker_id: str | None = None, *,
     if agent_tool_registry is not None and not isinstance(agent_tool_registry, ToolRegistry):
         raise TypeError("agent_tool_registry must be a trusted ToolRegistry")
     trusted_agent_tools = agent_tool_registry or ToolRegistry()
-    workflow_adapters = None
-    if workflow_services is not None:
-        from planet_today.agent_workflow_adapters import build_workflow_adapter_registry
-        workflow_adapters = build_workflow_adapter_registry(workflow_services)
-
     def create_agent_executor(connection, *, model_call=None):
         register_default_agents(Supervisor(connection))
         catalog = LibraryCatalog(connection)
         broker = CapabilityBroker(connection, catalog, trusted_agent_tools)
+        from planet_today.agent_workflow_adapters import build_workflow_adapter_registry
+        from planet_today.agent_workflow_services import build_default_workflow_services
+        if workflow_services is None:
+            concrete_services = build_default_workflow_services(
+                connection,
+                output_dir=os.environ.get("PLANET_TODAY_OUTPUT_DIR", "outputs/agent-workflows"),
+            )
+        elif callable(workflow_services):
+            concrete_services = workflow_services(connection)
+        else:
+            concrete_services = workflow_services
+
+        def persist_tool_evidence(event: dict) -> None:
+            details = {
+                "agent_id": event["agent_id"],
+                "tool": event["tool"],
+                "status": event["status"],
+                "error_type": event.get("error_type"),
+                "started_at": event["started_at"],
+                "finished_at": event["finished_at"],
+            }
+            connection.execute(
+                """INSERT INTO audit_events (actor,action,target_type,target_id,details)
+                   VALUES (?, 'AGENT_TOOL_EXECUTION', 'agent_tool', ?, ?)""",
+                (f"agent:{event['agent_id']}", event["tool"],
+                 json.dumps(details, sort_keys=True)),
+            )
+            connection.commit()
+
+        workflow_adapters = build_workflow_adapter_registry(
+            concrete_services, evidence_sink=persist_tool_evidence
+        )
         memory_connection = None
         memory_url = os.environ.get("PLANET_TODAY_MEMORY_DATABASE_URL", "").strip()
         if memory_url:
