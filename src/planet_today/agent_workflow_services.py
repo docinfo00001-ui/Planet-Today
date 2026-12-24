@@ -5,7 +5,6 @@ never publishes, schedules publication, or performs arbitrary outbound writes.
 """
 from __future__ import annotations
 
-import hashlib
 import json
 from pathlib import Path
 from typing import Any
@@ -148,9 +147,9 @@ def build_default_workflow_services(connection, *, output_dir: str | Path = "out
             raise PermissionError("Video assembly requires editorial approval")
         output_path = _contained_path(root, _required_string(args, "output_path"), "output_path")
         return assemble_video(
-            image_path=_required_string(args, "image_path"),
-            audio_path=_required_string(args, "audio_path"),
-            captions_path=_required_string(args, "captions_path"),
+            image_path=_contained_path(root, _required_string(args, "image_path"), "image_path"),
+            audio_path=_contained_path(root, _required_string(args, "audio_path"), "audio_path"),
+            captions_path=_contained_path(root, _required_string(args, "captions_path"), "captions_path"),
             output_path=output_path,
             language=_required_string(args, "language"),
             editorial_approved=True,
@@ -185,12 +184,12 @@ def build_default_workflow_services(connection, *, output_dir: str | Path = "out
 
     def qa_run(args):
         return inspect_media_package(
-            video_path=_required_string(args, "video_path"),
+            video_path=_contained_path(root, _required_string(args, "video_path"), "video_path"),
             language=_required_string(args, "language"),
             script_text=_required_string(args, "script_text"),
             source_ids=args.get("source_ids"),
             captions_language=_required_string(args, "captions_language"),
-            captions_path=_required_string(args, "captions_path"),
+            captions_path=_contained_path(root, _required_string(args, "captions_path"), "captions_path"),
             owner_approved=False,
         )
 
@@ -205,7 +204,8 @@ def build_default_workflow_services(connection, *, output_dir: str | Path = "out
         tags = package.get("tags", [])
         if not isinstance(tags, list) or any(not isinstance(tag, str) or not tag.strip() for tag in tags):
             errors.append("tags must be a list of non-empty strings")
-        if args.get("owner_approved_artifact_hash") and not isinstance(args["owner_approved_artifact_hash"], str):
+        if ("owner_approved_artifact_hash" in args
+                and not isinstance(args["owner_approved_artifact_hash"], str)):
             errors.append("owner_approved_artifact_hash must be a string")
         return {
             "valid": not errors, "errors": errors,
