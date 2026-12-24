@@ -1,24 +1,30 @@
-"""Durable, scoped newsroom memory backed by SQLite.
+"""Durable, scoped newsroom memory with SQLite and PostgreSQL backends.
 
-This module is a first local-runtime implementation. SQLite is suitable for a
-single-node deployment; multi-worker/cloud operation still requires a shared
-PostgreSQL-backed repository and synchronization service.
+SQLite supports local single-node use. PostgreSQL provides shared visibility
+across worker connections; production DSN provisioning and operations remain
+deployment responsibilities.
 """
 from __future__ import annotations
 
 import hashlib
+import ipaddress
 import json
+import os
 import re
 import sqlite3
+import shlex
+import tempfile
 import uuid
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qsl, urlsplit
 
 MEMORY_SCOPES = {"AGENT", "WORKFLOW", "TEAM", "TIMELINE"}
 TRUST_STATUSES = {"OWNER_APPROVED", "VALIDATED", "UNVERIFIED", "SYSTEM"}
 _SECRET_KEY = re.compile(
-    r"(api[_-]?key|access[_-]?token|refresh[_-]?token|password|passwd|"
-    r"client[_-]?secret|private[_-]?key|authorization|bearer)", re.I
+    r"(api[_-]?key|access[_-]?token|refresh[_-]?token|auth[_-]?token|token|"
+    r"password|passwd|secret|credential|private[_-]?key|authorization|bearer)", re.I
 )
 _SECRET_VALUE = re.compile(
     r"(?i)(?:bearer\s+[a-z0-9._~+/=-]{12,}|"
@@ -44,9 +50,108 @@ def _reject_secrets(value: Any, path: str = "payload") -> None:
         raise ValueError(f"Secret-like value is not allowed in memory: {path}")
 
 
-def initialize_memory_schema(connection: sqlite3.Connection) -> None:
+class PostgresConnectionAdapter:
+    """Small DB-API adapter so MemoryStore can retain qmark SQL across drivers."""
+
+    dialect = "postgresql"
+
+    def __init__(self, dsn: str):
+        try:
+            import psycopg
+            from psycopg.rows import dict_row
+        except ImportError as exc:
+            raise RuntimeError(
+                "PostgreSQL memory requires psycopg; install the project's runtime dependencies"
+            ) from exc
+        self._connection = psycopg.connect(dsn, row_factory=dict_row)
+
+    def execute(self, sql: str, parameters: tuple[Any, ...] = ()):
+        return self._connection.execute(sql.replace("?", "%s"), parameters)
+
+    def executescript(self, script: str) -> None:
+        for statement in script.split(";"):
+            if statement.strip():
+                self._connection.execute(statement)
+
+    def commit(self) -> None:
+        self._connection.commit()
+
+    def rollback(self) -> None:
+        self._connection.rollback()
+
+    def close(self) -> None:
+        self._connection.close()
+
+
+def _is_local_postgres_host(host: str) -> bool:
+    value = host.strip().strip("[]").lower()
+    if value == "localhost" or value.startswith("/"):
+        return True
+    try:
+        return ipaddress.ip_address(value).is_loopback
+    except ValueError:
+        return False
+
+
+def _validate_postgres_tls(database_url: str) -> None:
+    """Require hostname-verifying TLS for PostgreSQL hosts outside the local runtime."""
+    if "://" in database_url:
+        parsed = urlsplit(database_url)
+        options = dict(parse_qsl(parsed.query, keep_blank_values=True))
+        host = parsed.hostname or ""
+        hostaddr = options.get("hostaddr", "")
+        sslmode = options.get("sslmode", "").lower()
+    else:
+        options = {}
+        for token in shlex.split(database_url):
+            if "=" in token:
+                key, value = token.split("=", 1)
+                options[key.lower()] = value
+        host = options.get("host", "")
+        hostaddr = options.get("hostaddr", "")
+        sslmode = options.get("sslmode", "").lower()
+
+    hosts = [part for value in (host, hostaddr) for part in value.split(",") if part]
+    is_remote = any(not _is_local_postgres_host(value) for value in hosts)
+    if is_remote and sslmode != "verify-full":
+        raise ValueError(
+            "Remote PostgreSQL memory DSNs must set sslmode=verify-full "
+            "and trust the server certificate before connecting"
+        )
+
+
+def _is_ephemeral_sqlite_url(database_url: str) -> bool:
+    value = database_url.strip().lower()
+    return (
+        value.startswith(":memory:")
+        or value.startswith("file::memory:")
+        or (value.startswith("file:") and "mode=memory" in value)
+        or value.startswith("sqlite:///:memory:")
+        or value.startswith("sqlite://:memory:")
+    )
+
+
+def connect_memory_store(database_url: str) -> "MemoryStore":
+    """Create a memory store using PostgreSQL URLs or a local SQLite path."""
+    if not isinstance(database_url, str) or not database_url.strip():
+        raise ValueError("A database URL or SQLite path is required")
+    database_url = database_url.strip()
+    if _is_ephemeral_sqlite_url(database_url):
+        raise ValueError("Memory storage must use a durable database, not an ephemeral in-memory SQLite database")
+    if database_url.lower().startswith(("postgres://", "postgresql://")):
+        _validate_postgres_tls(database_url)
+        connection = PostgresConnectionAdapter(database_url)
+    else:
+        connection = sqlite3.connect(database_url, check_same_thread=False)
+        connection.row_factory = sqlite3.Row
+    return MemoryStore(connection)
+
+
+def initialize_memory_schema(connection: Any) -> None:
     """Create versioned memory storage and indexes without altering newsroom tables."""
-    connection.execute("PRAGMA foreign_keys = ON")
+    dialect = getattr(connection, "dialect", "sqlite")
+    if dialect == "sqlite":
+        connection.execute("PRAGMA foreign_keys = ON")
     schema_sql = """
     CREATE TABLE IF NOT EXISTS memory_records (
         record_id TEXT PRIMARY KEY,
@@ -85,28 +190,74 @@ def initialize_memory_schema(connection: sqlite3.Connection) -> None:
             PRIMARY KEY(component, version)
         )
     """)
-    checksum = hashlib.sha256(schema_sql.encode("utf-8")).hexdigest()
-    existing = connection.execute(
-        "SELECT checksum FROM memory_schema_migrations "
-        "WHERE component='planet_today_memory' AND version=1"
-    ).fetchone()
-    if existing and existing["checksum"] != checksum:
-        raise RuntimeError("Memory migration checksum mismatch: planet_today_memory v1")
-    connection.executescript(schema_sql)
-    if existing is None:
-        connection.execute(
-            """INSERT INTO memory_schema_migrations
-               (component,version,migration_name,checksum,applied_at)
-               VALUES ('planet_today_memory',1,'four_scope_memory_baseline',?,?)""",
-            (checksum, _utc_now()),
-        )
-    connection.commit()
+    if dialect == "postgresql":
+        # Serialize first-time initialization so parallel workers cannot race the ledger.
+        connection.execute("SELECT pg_advisory_xact_lock(?)", (731904221,))
+    audit_sql = """
+    CREATE TABLE IF NOT EXISTS memory_access_audit (
+        event_id TEXT PRIMARY KEY,
+        action TEXT NOT NULL CHECK (action IN ('GRANT','REVOKE')),
+        actor TEXT NOT NULL,
+        scope TEXT NOT NULL CHECK (scope IN ('WORKFLOW','TEAM','TIMELINE')),
+        namespace TEXT NOT NULL,
+        requester_role TEXT NOT NULL,
+        occurred_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_memory_access_audit_scope_time
+      ON memory_access_audit(scope, namespace, occurred_at);
+    """
+    read_audit_sql = """
+    CREATE TABLE IF NOT EXISTS memory_read_audit (
+        event_id TEXT PRIMARY KEY,
+        scope TEXT NOT NULL CHECK (scope IN ('AGENT','WORKFLOW','TEAM','TIMELINE')),
+        namespace TEXT NOT NULL,
+        requester_agent_id TEXT NOT NULL,
+        requester_role TEXT NOT NULL,
+        outcome TEXT NOT NULL CHECK (outcome IN ('ALLOWED','DENIED','ERROR')),
+        reason TEXT NOT NULL CHECK (reason IN (
+          'PRIVATE_OWNER','PRIVATE_NAMESPACE_MISMATCH','OWNER_GRANT',
+          'NO_OWNER_GRANT','MISSING_IDENTITY','ADMIN_OWNER',
+          'ADMIN_MEMORY_SERVICE','ADMIN_SCOPE_FORBIDDEN','STORAGE_ERROR'
+        )),
+        record_count INTEGER NOT NULL CHECK (record_count >= 0),
+        occurred_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_memory_read_audit_scope_time
+      ON memory_read_audit(scope, namespace, occurred_at);
+    CREATE INDEX IF NOT EXISTS idx_memory_read_audit_requester_time
+      ON memory_read_audit(requester_agent_id, requester_role, occurred_at);
+    """
+    migrations = (
+        (1, "four_scope_memory_baseline", schema_sql),
+        (2, "shared_memory_access_audit", audit_sql),
+        (3, "memory_read_attempt_audit", read_audit_sql),
+    )
+    for version, name, migration_sql in migrations:
+        checksum = hashlib.sha256(migration_sql.encode("utf-8")).hexdigest()
+        existing = connection.execute(
+            "SELECT checksum FROM memory_schema_migrations "
+            "WHERE component='planet_today_memory' AND version=?",
+            (version,),
+        ).fetchone()
+        if existing and existing["checksum"] != checksum:
+            raise RuntimeError(
+                f"Memory migration checksum mismatch: planet_today_memory v{version}"
+            )
+        connection.executescript(migration_sql)
+        if existing is None:
+            connection.execute(
+                """INSERT INTO memory_schema_migrations
+                   (component,version,migration_name,checksum,applied_at)
+                   VALUES ('planet_today_memory',?,?,?,?)""",
+                (version, name, checksum, _utc_now()),
+            )
+        connection.commit()
 
 
 class MemoryStore:
     """Append-oriented four-scope memory with namespace isolation."""
 
-    def __init__(self, connection: sqlite3.Connection):
+    def __init__(self, connection: Any):
         self.connection = connection
         initialize_memory_schema(connection)
 
@@ -173,18 +324,70 @@ class MemoryStore:
         )
 
     def get_agent_memory(self, *, agent_id: str, requester_agent_id: str) -> list[dict[str, Any]]:
-        """An agent can read only its own private namespace via this API."""
-        if agent_id != requester_agent_id:
-            raise PermissionError("Agents cannot read another agent's private memory")
-        return self._list("AGENT", f"agent:{agent_id}")
+        """Guard and audit private reads; caller IDs must come from the trusted agent registry."""
+        if not isinstance(agent_id, str) or not agent_id.strip():
+            self._record_read_attempt(
+                scope="AGENT", namespace="agent:<missing>",
+                requester_agent_id="<missing>", requester_role="<missing>",
+                outcome="DENIED", reason="MISSING_IDENTITY", record_count=0,
+            )
+            raise PermissionError("Agent identity is required")
+        if not isinstance(requester_agent_id, str) or not requester_agent_id.strip():
+            self._record_read_attempt(
+                scope="AGENT", namespace=f"agent:{agent_id}",
+                requester_agent_id="<missing>", requester_role="<missing>",
+                outcome="DENIED", reason="MISSING_IDENTITY", record_count=0,
+            )
+            raise PermissionError("Agent identity is required")
+        return self.read_authorized(
+            scope="AGENT", owner_id=agent_id,
+            requester_agent_id=requester_agent_id,
+            requester_role=requester_agent_id,
+        )
+
+    def _record_read_attempt(
+        self, *, scope: str, namespace: str, requester_agent_id: str,
+        requester_role: str, outcome: str, reason: str, record_count: int,
+    ) -> None:
+        self.connection.execute(
+            """INSERT INTO memory_read_audit
+               (event_id,scope,namespace,requester_agent_id,requester_role,
+                outcome,reason,record_count,occurred_at)
+               VALUES (?,?,?,?,?,?,?,?,?)""",
+            (str(uuid.uuid4()), scope, namespace,
+             requester_agent_id[:128], requester_role[:128],
+             outcome, reason, max(0, int(record_count)), _utc_now()),
+        )
+        self.connection.commit()
 
     def list_scope(self, *, scope: str, owner_id: str | None = None,
                    actor: str | None = None) -> list[dict[str, Any]]:
         """Privileged administrative retrieval; agent callers must use read_authorized."""
-        if actor not in {"owner", "memory-service"}:
-            raise PermissionError("Administrative memory listing requires owner/service identity")
         namespace = self.namespace_for(scope, owner_id)
-        return self._list(scope, namespace)
+        if actor not in {"owner", "memory-service"}:
+            self._record_read_attempt(
+                scope=scope, namespace=namespace,
+                requester_agent_id=actor if isinstance(actor, str) else "<missing>",
+                requester_role=actor if isinstance(actor, str) else "<missing>",
+                outcome="DENIED", reason="ADMIN_SCOPE_FORBIDDEN", record_count=0,
+            )
+            raise PermissionError("Administrative memory listing requires owner/service identity")
+        try:
+            records = self._list(scope, namespace)
+        except Exception:
+            self._record_read_attempt(
+                scope=scope, namespace=namespace,
+                requester_agent_id=actor, requester_role=actor,
+                outcome="ERROR", reason="STORAGE_ERROR", record_count=0,
+            )
+            raise
+        self._record_read_attempt(
+            scope=scope, namespace=namespace, requester_agent_id=actor,
+            requester_role=actor, outcome="ALLOWED",
+            reason="ADMIN_OWNER" if actor == "owner" else "ADMIN_MEMORY_SERVICE",
+            record_count=len(records),
+        )
+        return records
 
     def grant_read(
         self, *, scope: str, requester_role: str, granted_by: str,
@@ -208,34 +411,137 @@ class MemoryStore:
                  granted_by=excluded.granted_by, granted_at=excluded.granted_at""",
             (scope, namespace, requester_role, granted_by, _utc_now()),
         )
+        self.connection.execute(
+            """INSERT INTO memory_access_audit
+               (event_id,action,actor,scope,namespace,requester_role,occurred_at)
+               VALUES (?,?,?,?,?,?,?)""",
+            (str(uuid.uuid4()), "GRANT", "owner", scope, namespace,
+             requester_role, _utc_now()),
+        )
         self.connection.commit()
+
+    def revoke_read(
+        self, *, scope: str, requester_role: str, revoked_by: str,
+        owner_id: str | None = None,
+    ) -> bool:
+        """Revoke a shared-scope role grant; return False when no grant existed."""
+        if scope == "AGENT":
+            raise PermissionError("Private agent memory cannot be revoked through shared grants")
+        if scope not in {"WORKFLOW", "TEAM", "TIMELINE"}:
+            raise ValueError(f"Unsupported shared scope: {scope}")
+        if revoked_by != "owner":
+            raise PermissionError("Only the newsroom owner may revoke shared memory access")
+        if not isinstance(requester_role, str) or not requester_role.strip():
+            raise ValueError("requester_role is required")
+        namespace = self.namespace_for(scope, owner_id)
+        cursor = self.connection.execute(
+            """DELETE FROM memory_read_grants
+               WHERE scope=? AND namespace=? AND requester_role=?""",
+            (scope, namespace, requester_role),
+        )
+        if cursor.rowcount > 0:
+            self.connection.execute(
+                """INSERT INTO memory_access_audit
+                   (event_id,action,actor,scope,namespace,requester_role,occurred_at)
+                   VALUES (?,?,?,?,?,?,?)""",
+                (str(uuid.uuid4()), "REVOKE", "owner", scope, namespace,
+                 requester_role, _utc_now()),
+            )
+        self.connection.commit()
+        return cursor.rowcount > 0
 
     def read_authorized(
         self, *, scope: str, requester_agent_id: str,
         requester_role: str, owner_id: str | None = None,
     ) -> list[dict[str, Any]]:
-        """Apply namespace isolation and explicit role grants before retrieval."""
-        if not requester_agent_id or not requester_role:
-            raise PermissionError("Authenticated agent identity and role are required")
+        """Audit every authorized/denied read without recording memory payloads."""
         namespace = self.namespace_for(scope, owner_id)
+        valid_identity = (
+            isinstance(requester_agent_id, str) and bool(requester_agent_id.strip())
+            and isinstance(requester_role, str) and bool(requester_role.strip())
+        )
+        audit_agent = requester_agent_id if isinstance(requester_agent_id, str) else "<invalid>"
+        audit_role = requester_role if isinstance(requester_role, str) else "<invalid>"
+        if not valid_identity:
+            self._record_read_attempt(
+                scope=scope, namespace=namespace,
+                requester_agent_id=audit_agent, requester_role=audit_role,
+                outcome="DENIED", reason="MISSING_IDENTITY", record_count=0,
+            )
+            raise PermissionError("Authenticated agent identity and role are required")
         if scope == "AGENT":
             if owner_id != requester_agent_id:
+                self._record_read_attempt(
+                    scope=scope, namespace=namespace,
+                    requester_agent_id=audit_agent, requester_role=audit_role,
+                    outcome="DENIED", reason="PRIVATE_NAMESPACE_MISMATCH", record_count=0,
+                )
                 raise PermissionError("Agents cannot read another agent's private memory")
-            return self._list(scope, namespace)
-        grant = self.connection.execute(
-            """SELECT 1 FROM memory_read_grants
-               WHERE scope=? AND namespace=? AND requester_role=?""",
-            (scope, namespace, requester_role),
-        ).fetchone()
+            try:
+                records = self._list(scope, namespace)
+            except Exception:
+                self._record_read_attempt(
+                    scope=scope, namespace=namespace,
+                    requester_agent_id=audit_agent, requester_role=audit_role,
+                    outcome="ERROR", reason="STORAGE_ERROR", record_count=0,
+                )
+                raise
+            self._record_read_attempt(
+                scope=scope, namespace=namespace,
+                requester_agent_id=audit_agent, requester_role=audit_role,
+                outcome="ALLOWED", reason="PRIVATE_OWNER",
+                record_count=len(records),
+            )
+            return records
+        try:
+            grant = self.connection.execute(
+                """SELECT 1 FROM memory_read_grants
+                   WHERE scope=? AND namespace=? AND requester_role=?""",
+                (scope, namespace, requester_role),
+            ).fetchone()
+        except Exception:
+            self._record_read_attempt(
+                scope=scope, namespace=namespace,
+                requester_agent_id=audit_agent, requester_role=audit_role,
+                outcome="ERROR", reason="STORAGE_ERROR", record_count=0,
+            )
+            raise
         if grant is None:
+            self._record_read_attempt(
+                scope=scope, namespace=namespace,
+                requester_agent_id=audit_agent, requester_role=audit_role,
+                outcome="DENIED", reason="NO_OWNER_GRANT", record_count=0,
+            )
             raise PermissionError("No owner-approved memory read grant for this role")
-        return self._list(scope, namespace)
+        try:
+            records = self._list(scope, namespace)
+        except Exception:
+            self._record_read_attempt(
+                scope=scope, namespace=namespace,
+                requester_agent_id=audit_agent, requester_role=audit_role,
+                outcome="ERROR", reason="STORAGE_ERROR", record_count=0,
+            )
+            raise
+        self._record_read_attempt(
+            scope=scope, namespace=namespace,
+            requester_agent_id=audit_agent, requester_role=audit_role,
+            outcome="ALLOWED", reason="OWNER_GRANT",
+            record_count=len(records),
+        )
+        return records
 
     def _list(self, scope: str, namespace: str) -> list[dict[str, Any]]:
-        rows = self.connection.execute(
-            """SELECT * FROM memory_records WHERE scope=? AND namespace=?
-               ORDER BY created_at, rowid""", (scope, namespace)
-        ).fetchall()
+        # Keep both dialect-specific orderings static; all data values remain bound.
+        if getattr(self.connection, "dialect", "sqlite") == "postgresql":
+            rows = self.connection.execute(
+                """SELECT * FROM memory_records WHERE scope=? AND namespace=?
+                   ORDER BY created_at, record_id""", (scope, namespace)
+            ).fetchall()
+        else:
+            rows = self.connection.execute(
+                """SELECT * FROM memory_records WHERE scope=? AND namespace=?
+                   ORDER BY created_at, rowid""", (scope, namespace)
+            ).fetchall()
         return [{
             "record_id": row["record_id"], "scope": row["scope"],
             "namespace": row["namespace"],
@@ -248,17 +554,67 @@ class MemoryStore:
         } for row in rows]
 
     def export_snapshot(self) -> str:
-        """Export memory and access grants with a checksum for corruption detection."""
-        records = [dict(row) for row in self.connection.execute(
-            "SELECT * FROM memory_records ORDER BY record_id"
-        ).fetchall()]
-        grants = [dict(row) for row in self.connection.execute(
-            "SELECT * FROM memory_read_grants ORDER BY scope,namespace,requester_role"
-        ).fetchall()]
-        payload = {"format_version": 1, "records": records, "grants": grants}
-        canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
-        payload["checksum"] = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
-        return json.dumps(payload, ensure_ascii=False, sort_keys=True)
+        """Export a transactionally consistent memory snapshot with a corruption checksum."""
+        # MemoryStore operations commit their own writes. End any read-only transaction
+        # left by a caller, then pin one snapshot across records, grants and audit rows.
+        self.connection.commit()
+        if getattr(self.connection, "dialect", "sqlite") == "postgresql":
+            self.connection.execute("BEGIN ISOLATION LEVEL REPEATABLE READ")
+        else:
+            self.connection.execute("BEGIN")
+        try:
+            records = [dict(row) for row in self.connection.execute(
+                "SELECT * FROM memory_records ORDER BY record_id"
+            ).fetchall()]
+            grants = [dict(row) for row in self.connection.execute(
+                "SELECT * FROM memory_read_grants ORDER BY scope,namespace,requester_role"
+            ).fetchall()]
+            audit = [dict(row) for row in self.connection.execute(
+                "SELECT * FROM memory_access_audit ORDER BY event_id"
+            ).fetchall()]
+            read_audit = [dict(row) for row in self.connection.execute(
+                "SELECT * FROM memory_read_audit ORDER BY event_id"
+            ).fetchall()]
+            payload = {
+                "format_version": 3, "records": records, "grants": grants,
+                "audit": audit, "read_audit": read_audit,
+            }
+            canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+            payload["checksum"] = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+            snapshot = json.dumps(payload, ensure_ascii=False, sort_keys=True)
+            self.connection.commit()
+            return snapshot
+        except Exception:
+            self.connection.rollback()
+            raise
+
+    def backup_to(self, path: str | Path) -> str:
+        """Atomically write a checksummed memory snapshot with owner-only POSIX permissions."""
+        target = Path(path)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        temporary_path: Path | None = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                mode="w", encoding="utf-8", dir=target.parent,
+                prefix=f".{target.name}.", suffix=".tmp", delete=False,
+            ) as handle:
+                temporary_path = Path(handle.name)
+                handle.write(self.export_snapshot())
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(temporary_path, target)
+            if os.name == "posix":
+                os.chmod(target, 0o600)
+            return str(target)
+        except Exception:
+            if temporary_path is not None:
+                temporary_path.unlink(missing_ok=True)
+            raise
+
+    def restore_from(self, path: str | Path) -> int:
+        """Restore a snapshot file using the same checksum and metadata validation."""
+        snapshot = Path(path).read_text(encoding="utf-8")
+        return self.restore_snapshot(snapshot)
 
     def restore_snapshot(self, snapshot: str) -> int:
         """Validate and idempotently restore a snapshot; checksum is not a signature."""
@@ -266,7 +622,7 @@ class MemoryStore:
             document = json.loads(snapshot)
         except (TypeError, json.JSONDecodeError) as exc:
             raise ValueError("Invalid memory snapshot JSON") from exc
-        if not isinstance(document, dict) or document.get("format_version") != 1:
+        if not isinstance(document, dict) or document.get("format_version") not in {1, 2, 3}:
             raise ValueError("Unsupported memory snapshot format")
         checksum = document.get("checksum")
         payload = {key: value for key, value in document.items() if key != "checksum"}
@@ -275,8 +631,13 @@ class MemoryStore:
         if not isinstance(checksum, str) or checksum != expected:
             raise ValueError("Memory snapshot checksum mismatch")
         records, grants = payload.get("records"), payload.get("grants")
-        if not isinstance(records, list) or not isinstance(grants, list):
-            raise ValueError("Snapshot records and grants must be lists")
+        audit = payload.get("audit", [])
+        read_audit = payload.get("read_audit", [])
+        if (
+            not isinstance(records, list) or not isinstance(grants, list)
+            or not isinstance(audit, list) or not isinstance(read_audit, list)
+        ):
+            raise ValueError("Snapshot records, grants and audit collections must be lists")
         restored = 0
         self.connection.execute("BEGIN")
         try:
@@ -314,12 +675,19 @@ class MemoryStore:
                 if not provenance:
                     raise ValueError("Memory record provenance is required")
                 existing = self.connection.execute(
-                    "SELECT payload_json,provenance_json FROM memory_records WHERE record_id=?",
+                    """SELECT scope,namespace,payload_json,provenance_json,trust_status,
+                              schema_version,created_at,created_by,supersedes_id
+                       FROM memory_records WHERE record_id=?""",
                     (item["record_id"],),
                 ).fetchone()
                 if existing:
-                    if (existing["payload_json"] != item["payload_json"] or
-                        existing["provenance_json"] != item["provenance_json"]):
+                    immutable_fields = (
+                        "scope", "namespace", "payload_json", "provenance_json",
+                        "trust_status", "schema_version", "created_at", "created_by",
+                    )
+                    if any(existing[field] != item[field] for field in immutable_fields):
+                        raise ValueError("Snapshot conflicts with an existing memory record")
+                    if existing["supersedes_id"] != item.get("supersedes_id"):
                         raise ValueError("Snapshot conflicts with an existing memory record")
                     continue
                 self.connection.execute(
@@ -355,11 +723,74 @@ class MemoryStore:
                 if not isinstance(grant.get("granted_at"), str) or not grant["granted_at"].strip():
                     raise ValueError("Memory grant granted_at is required")
                 self.connection.execute(
-                    """INSERT OR IGNORE INTO memory_read_grants
+                    """INSERT INTO memory_read_grants
                     (scope,namespace,requester_role,granted_by,granted_at)
-                    VALUES (?,?,?,?,?)""",
+                    VALUES (?,?,?,?,?)
+                    ON CONFLICT(scope,namespace,requester_role) DO NOTHING""",
                     (grant["scope"],grant["namespace"],grant["requester_role"],
                      grant["granted_by"],grant["granted_at"]),
+                )
+            for event in audit:
+                if not isinstance(event, dict):
+                    raise ValueError("Invalid memory access audit event in snapshot")
+                if event.get("action") not in {"GRANT", "REVOKE"}:
+                    raise ValueError("Invalid memory access audit action")
+                if event.get("scope") not in {"WORKFLOW", "TEAM", "TIMELINE"}:
+                    raise ValueError("Invalid memory access audit scope")
+                if event.get("actor") != "owner":
+                    raise ValueError("Memory access audit actor must be owner")
+                expected_namespace = self.namespace_for_snapshot(
+                    event["scope"], event.get("namespace")
+                )
+                if event.get("namespace") != expected_namespace:
+                    raise ValueError("Invalid memory access audit namespace")
+                for field in ("event_id", "requester_role", "occurred_at"):
+                    if not isinstance(event.get(field), str) or not event[field].strip():
+                        raise ValueError(f"Memory access audit {field} is required")
+                self.connection.execute(
+                    """INSERT INTO memory_access_audit
+                       (event_id,action,actor,scope,namespace,requester_role,occurred_at)
+                       VALUES (?,?,?,?,?,?,?)
+                       ON CONFLICT(event_id) DO NOTHING""",
+                    (event["event_id"], event["action"], event["actor"],
+                     event["scope"], event["namespace"], event["requester_role"],
+                     event["occurred_at"]),
+                )
+            for event in read_audit:
+                if not isinstance(event, dict):
+                    raise ValueError("Invalid memory read audit event in snapshot")
+                if event.get("scope") not in MEMORY_SCOPES:
+                    raise ValueError("Invalid memory read audit scope")
+                expected_namespace = self.namespace_for_snapshot(
+                    event["scope"], event.get("namespace")
+                )
+                if event.get("namespace") != expected_namespace:
+                    raise ValueError("Invalid memory read audit namespace")
+                if event.get("outcome") not in {"ALLOWED", "DENIED", "ERROR"}:
+                    raise ValueError("Invalid memory read audit outcome")
+                if event.get("reason") not in {
+                    "PRIVATE_OWNER", "PRIVATE_NAMESPACE_MISMATCH", "OWNER_GRANT",
+                    "NO_OWNER_GRANT", "MISSING_IDENTITY", "ADMIN_OWNER",
+                    "ADMIN_MEMORY_SERVICE", "ADMIN_SCOPE_FORBIDDEN", "STORAGE_ERROR",
+                }:
+                    raise ValueError("Invalid memory read audit reason")
+                for field in (
+                    "event_id", "requester_agent_id", "requester_role", "occurred_at",
+                ):
+                    if not isinstance(event.get(field), str) or not event[field].strip():
+                        raise ValueError(f"Memory read audit {field} is required")
+                if not isinstance(event.get("record_count"), int) or event["record_count"] < 0:
+                    raise ValueError("Memory read audit record_count must be non-negative")
+                self.connection.execute(
+                    """INSERT INTO memory_read_audit
+                       (event_id,scope,namespace,requester_agent_id,requester_role,
+                        outcome,reason,record_count,occurred_at)
+                       VALUES (?,?,?,?,?,?,?,?,?)
+                       ON CONFLICT(event_id) DO NOTHING""",
+                    (event["event_id"], event["scope"], event["namespace"],
+                     event["requester_agent_id"], event["requester_role"],
+                     event["outcome"], event["reason"], event["record_count"],
+                     event["occurred_at"]),
                 )
             self.connection.commit()
         except Exception:

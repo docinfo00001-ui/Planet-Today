@@ -303,3 +303,232 @@ def test_agent_runtime_validates_personal_kit_request_arguments():
             "voice_audio",
             {"approved_script": "Test", "language": "en", "voice_profile": "approved"},
         )
+
+
+def test_agent_executor_can_use_a_separate_durable_memory_database():
+    from planet_today.memory_store import MemoryStore
+
+    core_connection, supervisor = connect_database(":memory:"), None
+    supervisor = Supervisor(core_connection)
+    register_default_agents(supervisor)
+    memory_connection = connect_database(":memory:")
+    executor = AgentExecutor(
+        core_connection, ToolRegistry(),
+        model_call=lambda prompt: json.dumps({
+            "sources": ["source-1"], "claim_evidence_map": [],
+            "uncertainties": ["needs review"],
+        }),
+        memory_connection=memory_connection,
+    )
+
+    result = executor.execute("news_research", {"story_question": "Test"})
+    memory = MemoryStore(memory_connection)
+    workflow = memory.list_scope(
+        actor="owner", scope="WORKFLOW", owner_id=result["run_id"]
+    )
+    assert workflow[-1]["payload"]["status"] == "COMPLETED"
+    assert core_connection.execute(
+        "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='memory_records'"
+    ).fetchone()[0] == 0
+    memory_connection.close()
+    core_connection.close()
+
+
+def test_agent_runtime_reads_and_appends_its_private_memory():
+    from planet_today.memory_store import MemoryStore
+
+    prompts = []
+    def model(prompt):
+        prompts.append(json.loads(prompt))
+        return json.dumps({
+            "sources": ["source-1"], "claim_evidence_map": [],
+            "uncertainties": ["needs review"],
+        })
+
+    connection, executor, tools = setup_executor(model)
+    first = executor.execute("news_research", {"story_question": "First test"})
+    memory = MemoryStore(connection)
+    private_records = memory.get_agent_memory(
+        agent_id="news_research", requester_agent_id="news_research"
+    )
+    assert private_records[-1]["payload"]["run_id"] == first["run_id"]
+    assert private_records[-1]["payload"]["status"] == "COMPLETED"
+
+    second = executor.execute("news_research", {"story_question": "Second test"})
+    assert second["status"] == "COMPLETED"
+    assert any(
+        record["payload"]["run_id"] == first["run_id"]
+        for record in prompts[-1]["agent_memory_context"]
+    )
+
+
+def test_agent_runtime_includes_only_owner_granted_shared_memory():
+    from planet_today.memory_store import MemoryStore
+
+    prompts = []
+    def model(prompt):
+        prompts.append(json.loads(prompt))
+        return json.dumps({
+            "script": "Draft based on approved context.",
+            "attributions": ["source-1"],
+            "source_references": ["source-1"],
+        })
+
+    connection, executor, tools = setup_executor(model)
+    memory = MemoryStore(connection)
+    memory.put(
+        scope="TEAM", payload={"editorial_policy": "attribute every claim"},
+        provenance={"decision": "owner-approved"}, created_by="owner",
+        trust_status="OWNER_APPROVED",
+    )
+    memory.grant_read(
+        scope="TEAM", requester_role="scriptwriter", granted_by="owner"
+    )
+    executor.execute(
+        "scriptwriter",
+        {"approved_research_brief": {"source": "source-1"},
+         "editorial_decision": "approved"},
+    )
+    team_context = prompts[0]["shared_memory_context"]["TEAM"]
+    assert team_context[-1]["payload"]["editorial_policy"] == "attribute every claim"
+    assert prompts[0]["shared_memory_context"]["TIMELINE"] == []
+
+    memory.revoke_read(
+        scope="TEAM", requester_role="scriptwriter", revoked_by="owner"
+    )
+    executor.execute(
+        "scriptwriter",
+        {"approved_research_brief": {"source": "source-1"},
+         "editorial_decision": "approved"},
+    )
+    assert prompts[-1]["shared_memory_context"]["TEAM"] == []
+
+
+def test_default_agent_registration_preserves_owner_disabled_state():
+    connection = connect_database(":memory:")
+    supervisor = Supervisor(connection)
+    register_default_agents(supervisor)
+    connection.execute(
+        "UPDATE agents SET enabled=0 WHERE agent_id='news_research'"
+    )
+    connection.commit()
+
+    refreshed_supervisor = Supervisor(connection)
+    register_default_agents(refreshed_supervisor)
+
+    row = connection.execute(
+        "SELECT enabled FROM agents WHERE agent_id='news_research'"
+    ).fetchone()
+    assert row["enabled"] == 0
+    connection.close()
+
+
+def test_agent_executor_uses_role_scoped_workflow_adapter_registry():
+    calls = []
+    class AdapterRegistry:
+        def resolve_for_agent(self, agent_id, tool_name):
+            calls.append((agent_id, tool_name))
+            return (lambda args: {"adapter": "trusted", "feed_id": args["feed_id"]}, "READ_ONLY")
+
+    connection = connect_database(":memory:")
+    register_default_agents(Supervisor(connection))
+    tools = ToolRegistry()
+    def model(prompt):
+        return json.dumps({"tool_calls": [{
+            "name": "rss.read", "arguments": {"feed_id": "feed-1"}
+        }]}) if len(calls) == 0 else json.dumps({
+            "sources": ["source-1"], "claim_evidence_map": [],
+            "uncertainties": ["review required"]
+        })
+    executor = AgentExecutor(
+        connection, tools, model_call=model, workflow_adapters=AdapterRegistry()
+    )
+    result = executor.execute("news_research", {"story_question": "Test"})
+    assert result["status"] == "COMPLETED"
+    assert calls == [("news_research", "rss.read")]
+    assert result["tool_results"][0]["result"]["adapter"] == "trusted"
+
+
+def test_production_worker_injects_concrete_workflow_services_into_agent_executor(tmp_path):
+    from planet_today.runtime_queue import RuntimeTaskStore
+    from scripts.runtime_worker import build_worker
+
+    db_path = tmp_path / "worker-with-workflow-services.sqlite3"
+    connection = connect_database(db_path)
+    connection.close()
+    queue = RuntimeTaskStore(db_path)
+    task = queue.enqueue(
+        "workflow-adapter-worker-test", "agent.execute",
+        {"agent_id": "news_research", "input": {"story_question": "Test RSS adapter"}},
+        now=10,
+    )
+    model_calls = {"count": 0}
+    def model(prompt):
+        model_calls["count"] += 1
+        if model_calls["count"] == 1:
+            return json.dumps({"tool_calls": [{
+                "name": "rss.read", "arguments": {"feed_id": "bbc-world"}
+            }]})
+        return json.dumps({
+            "sources": ["bbc-world"], "claim_evidence_map": [],
+            "uncertainties": ["human verification required"]
+        })
+
+    worker = build_worker(
+        db_path, "workflow-adapter-worker",
+        agent_model_call=model,
+        workflow_services={"rss.read": lambda args: {
+            "feed_id": args["feed_id"], "items": [{"id": "item-1"}]
+        }},
+    )
+    outcome = worker.run_once(now=10)
+    assert outcome["status"] == "COMPLETED"
+    assert queue.get(task["task_id"])["status"] == "COMPLETED"
+    assert outcome["result"]["tool_results"][0]["result"]["items"][0]["id"] == "item-1"
+    assert outcome["result"]["publication_status"] == "NOT_PUBLISHED"
+
+
+def test_production_worker_defaults_to_real_role_adapters_and_persists_tool_evidence(tmp_path):
+    from planet_today.runtime_queue import RuntimeTaskStore
+    from scripts.runtime_worker import build_worker
+
+    db_path = tmp_path / "worker-default-adapters.sqlite3"
+    connection = connect_database(db_path)
+    connection.close()
+    queue = RuntimeTaskStore(db_path)
+    task = queue.enqueue(
+        "default-workflow-adapter-worker-test", "agent.execute",
+        {"agent_id": "chief_editor", "input": {
+            "approved_research_brief_or_task": {"brief_id": "brief-approved"}
+        }}, now=10,
+    )
+    calls = {"count": 0}
+    def model(prompt):
+        calls["count"] += 1
+        if calls["count"] == 1:
+            return json.dumps({"tool_calls": [{
+                "name": "workflow.plan", "arguments": {
+                    "approved_research_brief_or_task": {"brief_id": "brief-approved"}
+                }
+            }]})
+        return json.dumps({
+            "assignment_plan": [{"agent_id": "news_research"}],
+            "handoff_ids": [], "escalations": ["owner review required"]
+        })
+
+    worker = build_worker(db_path, "default-workflow-adapter-worker", agent_model_call=model)
+    outcome = worker.run_once(now=10)
+    assert outcome["status"] == "COMPLETED"
+    assert queue.get(task["task_id"])["status"] == "COMPLETED"
+    verify = connect_database(db_path)
+    try:
+        evidence = verify.execute(
+            "SELECT actor,action,target_type,target_id,details FROM audit_events "
+            "WHERE action='AGENT_TOOL_EXECUTION'"
+        ).fetchall()
+        assert len(evidence) == 1
+        assert evidence[0]["actor"] == "agent:chief_editor"
+        assert evidence[0]["target_id"] == "workflow.plan"
+        assert "approved_research_brief_or_task" not in evidence[0]["details"]
+    finally:
+        verify.close()
