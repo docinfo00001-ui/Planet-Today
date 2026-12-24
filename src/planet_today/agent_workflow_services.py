@@ -85,8 +85,12 @@ def build_default_workflow_services(connection, *, output_dir: str | Path = "out
         }
 
     def script_generate(args):
-        brief_id = _required_string(args, "brief_id")
-        decision_id = _required_string(args, "decision_id")
+        brief_input = args.get("approved_research_brief")
+        decision_input = args.get("editorial_decision")
+        if not isinstance(brief_input, dict) or not isinstance(decision_input, dict):
+            raise TypeError("approved_research_brief and editorial_decision must be objects")
+        brief_id = _required_string(brief_input, "brief_id")
+        decision_id = _required_string(decision_input, "decision_id")
         row = connection.execute(
             "SELECT payload_json,editorial_status FROM research_briefs WHERE brief_id=?",
             (brief_id,),
@@ -153,7 +157,8 @@ def build_default_workflow_services(connection, *, output_dir: str | Path = "out
             output_path=output_path,
             language=_required_string(args, "language"),
             editorial_approved=True,
-            scene_images=args.get("scene_images"),
+            scene_images=[_contained_path(root, item, "scene_images")
+                          for item in args.get("scene_images", [])] or None,
             scene_durations=args.get("scene_durations"),
         )
 
